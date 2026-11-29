@@ -1,0 +1,3 @@
+node_modules/
+# Names this example's app (no secrets); keep it out of the repository.
+asyx.json

@@ -1,0 +1,68 @@
+{
+  "name": "@asyx/tunnel",
+  "version": "0.2.2",
+  "description": "Open an Asyx HTTP tunnel from a Node.js app with the app's own identity (asyx app create).",
+  "type": "module",
+  "main": "src/index.js",
+  "types": "src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    }
+  },
+  "imports": {
+    "#tunnel-core/*": "./vendor/tunnel-core/dist/*"
+  },
+  "files": [
+    "src/",
+    "AGENTS.md",
+    "README.md",
+    "LICENSE",
+    "NOTICE",
+    "vendor/"
+  ],
+  "engines": {
+    "node": ">=18.17"
+  },
+  "scripts": {
+    "test": "node --experimental-vm-modules node_modules/.bin/jest --runInBand",
+    "prepack": "node scripts/prepack.mjs",
+    "postpack": "node scripts/postpack.mjs",
+    "release:smoke": "node scripts/release-smoke.mjs",
+    "prepublishOnly": "npm test -- --silent --reporters=summary && npm run release:smoke"
+  },
+  "dependencies": {
+    "@asyx/mqtt-core": "^0.1.2",
+    "@peculiar/x509": "^1.14.0",
+    "hw-fingerprint": "^3.2.0",
+    "jose": "^5.10.0",
+    "mqtt": "^5.3.4",
+    "ulid": "^2.4.0",
+    "ws": "^8.14.2",
+    "zod": "3.23.8"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0"
+  },
+  "jest": {
+    "testEnvironment": "node",
+    "transform": {},
+    "testMatch": [
+      "**/tests/**/*.test.js"
+    ]
+  },
+  "keywords": [
+    "asyx",
+    "tunnel",
+    "ngrok-alternative",
+    "http"
+  ],
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/asyx-ai/asyx",
+    "directory": "packages/tunnel"
+  },
+  "homepage": "https://www.asyx.ai/docs"
+}

@@ -1,0 +1,109 @@
+#!/usr/bin/env node
+import { createRequire } from 'node:module';
+import cmdSetup from "./commands/setup.js";
+import cmdSts from "./commands/sts.js";
+const require = createRequire(import.meta.url);
+const pkg = require("../package.json");
+export const CLI_VERSION = pkg.version;
+if (!process.env.ASYX_CLIENT_VERSION)
+    process.env.ASYX_CLIENT_VERSION = `asyx-cli@${CLI_VERSION}`;
+export const CLI_DESCRIPTION = pkg.description;
+process.on('unhandledRejection', (err) => {
+    console.error('Unexpected error:', err?.message ?? err);
+    process.exit(1);
+});
+const handleFailure = (label) => (err) => {
+    console.error(`${label} failed:`, err?.message ?? err);
+    process.exit(1);
+};
+async function run() {
+    const cmd = process.argv[2];
+    if (!cmd || cmd === "help" || cmd === "--help" || cmd === "-h") {
+        console.log(`asyx ${CLI_VERSION}
+
+Usage: asyx <command>
+
+  Commands:
+    setup                Enroll this machine (prints an approval link; opens your browser)
+    name check <name>    Is <name>.tunnel.asyx.ai available? (works before setup)
+    name add <name>      Add <name>.tunnel.asyx.ai to your account as a new address
+    port release --tcp|--udp <port>
+                         Give a port back to your account's block (not while a tunnel runs on it)
+    tunnel               Open an HTTP, TCP or UDP tunnel to a local port
+    app create <name>    Create an app identity (its own key, certificate and address) from this device
+    app export <name>    Hand an app's credentials over (--out <path>, a pipe, or --print)
+    app list             The apps kept on this machine
+    help                 Show this help
+
+  Examples:
+    asyx setup
+    asyx setup --hostname orders-api      (or --random; add --json for agents)
+    asyx setup --address fast             (use one of your addresses as this device's default)
+    asyx name check orders-api
+    asyx name add orders-api
+    asyx tunnel --http --port 3000 --to orders-api.tunnel.asyx.ai
+    asyx tunnel --tcp --port 5432 --to orders-api.tunnel.asyx.ai
+    asyx tunnel --udp --port 27015 --to orders-api.tunnel.asyx.ai
+    asyx app create orders-api            (--hostname <label>, --random or --address <existing>)
+    asyx tunnel --http --port 3000 --app orders-api
+    asyx app list                         (each app's state: active, revoked or deleted)
+    asyx app forget orders-api            (remove this computer's copy of its credentials)
+
+  Options for each tunnel type: asyx tunnel --help
+  Documentation: https://www.asyx.ai/docs
+`);
+        process.exit(0);
+    }
+    if (cmd === "--version" || cmd === "-v") {
+        console.log(`asyx ${CLI_VERSION}`);
+        process.exit(0);
+    }
+    if (cmd === "setup") {
+        cmdSetup(process.argv.slice(2)).catch(handleFailure('Setup'));
+    }
+    else if (cmd === "name") {
+        const { default: cmdName } = await import("./commands/name.js");
+        cmdName(process.argv.slice(3)).then((code) => process.exit(code), handleFailure('Name'));
+    }
+    else if (cmd === "port") {
+        const { cmdPort } = await import("./commands/account.js");
+        cmdPort(process.argv.slice(3)).then((code) => process.exit(code), handleFailure('Port release'));
+    }
+    else if (cmd === "sts") {
+        cmdSts(process.argv.slice(2)).catch(handleFailure('STS'));
+    }
+    else if (cmd === "mqtt") {
+        const { default: mqttCommand } = await import("./commands/mqtt.js");
+        mqttCommand().catch(handleFailure('MQTT'));
+    }
+    else if (cmd === "app") {
+        const { default: cmdApp } = await import("./commands/app.js");
+        cmdApp(process.argv.slice(3)).then((code) => process.exit(code), handleFailure('App'));
+    }
+    else if (cmd === "tunnel") {
+        let args = process.argv.slice(3);
+        const at = args.indexOf("--app");
+        if (at !== -1) {
+            const { appIdForTunnel, appRefusalForTunnel, reconcileApps } = await import("./commands/app.js");
+            const name = args[at + 1];
+            const rec = appIdForTunnel(name) ? null : await reconcileApps({ out: console.error });
+            const appId = appIdForTunnel(name);
+            if (!appId) {
+                const gone = rec?.removed?.includes(String(name || '').trim().toLowerCase());
+                if (!gone)
+                    console.error(appRefusalForTunnel(name));
+                process.exit(gone || /revoked/.test(appRefusalForTunnel(name) || '') ? 1 : 2);
+            }
+            process.env.ASYX_CLIENT_ID = appId;
+            process.env.ASYX_APP_ID = appId;
+            args = [...args.slice(0, at), ...args.slice(at + 2)];
+        }
+        const { default: tunnelCommand } = await import("./commands/tunnel.js");
+        tunnelCommand(args).catch(handleFailure('Tunnel'));
+    }
+    else {
+        console.log(`Unknown command: ${cmd}\nRun "asyx help" for the list of commands.`);
+        process.exit(1);
+    }
+}
+run();

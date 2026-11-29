@@ -1,0 +1,43 @@
+# Asyx tunnels from code: instructions for coding agents
+
+Use these rules when you add an Asyx tunnel to a project with `@asyx/tunnel` or the `asyx` CLI.
+
+## Create the app identity (once, on a set-up computer)
+
+    asyx app create <name>                 # new address <name>.tunnel.asyx.ai
+    asyx app create <name> --address fast  # or pin it to an existing address of the account
+
+This writes `asyx.json` (no secrets) in the project and keeps the credentials in
+`~/.asyx/apps/<appId>/` on this computer only.
+
+## Credentials: never in the project
+
+- Never copy the private key into the repository, a `.env` file that is committed, logs, issues or chat.
+- Never print the key. `asyx app export <name>` refuses to print to a terminal without `--print`.
+- Hand credentials to a server with `asyx app export <name> --out <path>` (an owner-only file) or a
+  pipe into your secret store, then set `ASYX_CREDENTIALS` to that JSON (or to the file's path).
+- `asyx.json` is safe to commit: it names the app and its address only.
+
+## Open the tunnel
+
+    import { Asyx } from '@asyx/tunnel';
+    const asyx = await Asyx.connect({ credentials: Asyx.credentialsFromEnv() });
+    const tunnel = await asyx.http({ port: 3000 });  // serves https://<the app's address>
+    // ...
+    await tunnel.close();                              // releases the lease at once
+
+- An app serves only its own address. Passing another `hostname` throws `HostnameNotAssignedError`.
+- If the address already has a live tunnel, `http()` throws `AddressInUseError` (see `error.details`);
+  pass `replace: true` only when taking over is intended.
+- The SDK never calls `process.exit` and never logs credentials or request bodies. Pass a `logger` to see
+  what it does; it is quiet by default.
+- Port mode only: your app keeps listening on its own port; the tunnel forwards to `localhost:<port>`.
+
+## Rotate the certificate (when the developer asks for it)
+
+- `await asyx.rotate({ save })` replaces the key and certificate. Close this app's tunnels first and
+  reopen them after.
+- `save(creds)` must store the new credentials where the app reads them (never in the repository);
+  `rotate()` refuses without it. If `save` throws, the current certificate keeps working.
+- Devices do not rotate this way; they run `asyx setup` again.
+

@@ -1,0 +1,50 @@
+{
+  "name": "@asyx/mqtt-broker-aws",
+  "version": "0.1.2",
+  "description": "AWS IoT Core transport adapter for Asyx MQTT clients.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/asyx-ai/asyx",
+    "directory": "packages/mqtt-broker-aws"
+  },
+  "engines": {
+    "node": ">=18.17"
+  },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE",
+    "NOTICE",
+    "package.json"
+  ],
+  "scripts": {
+    "clean": "rm -rf dist",
+    "build": "tsc -p tsconfig.json",
+    "test": "NODE_OPTIONS=--experimental-vm-modules jest --runInBand",
+    "pack:verify": "npm pack --dry-run >/dev/null",
+    "guard:no-internal-imports": "grep -R \"@asyx-internal/\" src && (echo '❌ private import found' && exit 1) || echo 'ok'",
+    "prepublishOnly": "npm run clean && npm run build && npm run guard:no-internal-imports && npm run pack:verify"
+  },
+  "dependencies": {
+    "@asyx/mqtt-core": "^0.1.2",
+    "mqtt": "^5.3.4"
+  },
+  "devDependencies": {
+    "@jest/globals": "^29.7.0",
+    "@types/jest": "^30.0.0",
+    "@types/node": "^20.12.12",
+    "jest": "^29.7.0",
+    "ts-jest": "^29.4.5",
+    "typescript": "^5.6.3"
+  }
+}

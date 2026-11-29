@@ -1,0 +1,44 @@
+{
+  "name": "@asyx/mqtt-client",
+  "version": "0.1.2",
+  "description": "Asyx MQTT client layer: client-only TopicMap & Policy on top of @asyx/mqtt-core.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/asyx-ai/asyx",
+    "directory": "packages/mqtt-client"
+  },
+  "engines": {
+    "node": ">=18.17"
+  },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE",
+    "NOTICE",
+    "package.json"
+  ],
+  "scripts": {
+    "clean": "rm -rf dist",
+    "build": "tsc -p tsconfig.json",
+    "test": "node --test --test-reporter=spec",
+    "guard:no-internal-imports": "grep -R \"@asyx-internal/\" src && (echo '❌ private import found' && exit 1) || echo 'ok'",
+    "prepublishOnly": "npm run clean && npm run build && npm run guard:no-internal-imports && npm pack --dry-run >/dev/null"
+  },
+  "dependencies": {
+    "@asyx/mqtt-core": "^0.1.2"
+  },
+  "devDependencies": {
+    "@types/node": "^20.12.12",
+    "typescript": "^5.6.3"
+  }
+}

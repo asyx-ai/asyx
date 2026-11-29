@@ -1,0 +1,1372 @@
+import WebSocket from 'ws';
+import crypto from 'node:crypto';
+import { sendControlAndWaitAck, dispatchControlFrame, clearAllWaiters } from './ws-control.js';
+import { LocalPortSink } from './request-sink.js';
+import { HTTPWS_V2_TARGET_CHUNK_BYTES, HTTPWS_V2_MAX_CHUNK_BYTES, HTTP_BODY_CHUNK } from './httpws-constants.js';
+const V2_THRESHOLD_BYTES = 8 * 1024 * 1024;
+const RELAY_MAX_MESSAGE_BYTES = 16 * 1024 * 1024;
+const V1_MAX_FRAME_BYTES = RELAY_MAX_MESSAGE_BYTES - 64 * 1024;
+const HELLO_RETRY_MS = 3000;
+const HELLO_MAX_ATTEMPTS = 3;
+const TUNNEL_DROP_HEADERS = new Set([
+    'connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization',
+    'te', 'trailers', 'transfer-encoding', 'upgrade',
+    'sec-websocket-key', 'sec-websocket-version',
+    'forwarded', 'x-forwarded-host'
+]);
+function headersToObject(headers) {
+    const out = {};
+    if (Array.isArray(headers)) {
+        for (const pair of headers) {
+            if (!Array.isArray(pair) || pair.length < 2)
+                continue;
+            const name = String(pair[0]).toLowerCase();
+            const value = pair[1];
+            out[name] = Array.isArray(value) ? value.map((part) => String(part)).join(', ') : (value == null ? '' : String(value));
+        }
+        return out;
+    }
+    if (headers && typeof headers === 'object') {
+        for (const [name, value] of Object.entries(headers)) {
+            out[String(name).toLowerCase()] = value;
+        }
+    }
+    return out;
+}
+function sanitizeLocalRequest(url, headers, bodyBuffer, localPort) {
+    if (typeof url !== 'string' || !url.startsWith('/') || url.startsWith('//') || /[\r\n]/.test(url)) {
+        return { error: 400 };
+    }
+    const source = headersToObject(headers);
+    const out = {};
+    for (const [name, value] of Object.entries(source)) {
+        if (TUNNEL_DROP_HEADERS.has(name))
+            continue;
+        if (/[\r\n]/.test(name))
+            return { error: 400 };
+        const parts = Array.isArray(value) ? value : [value];
+        if (parts.some((part) => typeof part === 'string' && /[\r\n]/.test(part))) {
+            return { error: 400 };
+        }
+        out[name] = value;
+    }
+    const host = out.host == null ? '' : String(out.host);
+    if (!host || /[\r\n]/.test(host)) {
+        out.host = `localhost:${localPort}`;
+    }
+    delete out['transfer-encoding'];
+    if (bodyBuffer && bodyBuffer.length > 0) {
+        out['content-length'] = String(bodyBuffer.length);
+    }
+    return { path: url, headers: out };
+}
+export const LOCAL_UNAVAILABLE_PAGE = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Service not reachable</title></head><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem;color:#334155"><h1 style="font-size:1.4rem;color:#0f172a">This service is not reachable right now</h1><p>The tunnel is up, but the app behind it is not answering. It may be restarting; try again in a moment.</p></body></html>';
+export class HttpTunnel {
+    constructor({ relayUrl, jwt, deviceId, requestId, localPort, log, coordinatorCore, coordinatorIngress, isControlPlaneConnected = () => true, waitForControlPlane = () => Promise.resolve(), getLastMqttError = () => null, getForceReconnect = () => null, controlPlaneTimeoutMs = 60000, secGroupSlug = null, instanceId = null, onFatal = null, onNotice = null, onLeaseClosed = null, requestSink = null, }) {
+        this.requestSink = requestSink || new LocalPortSink(localPort);
+        this.onFatal = onFatal;
+        this.onLeaseClosed = onLeaseClosed;
+        this.onNotice = onNotice;
+        this.relayUrl = relayUrl;
+        this.jwt = jwt;
+        this.deviceId = deviceId;
+        this.requestId = requestId;
+        this.localPort = localPort;
+        this.log = log;
+        this.ws = null;
+        this.secGroupSlug = secGroupSlug;
+        this.instanceId = instanceId;
+        this.coordinatorCore = coordinatorCore;
+        this.coordinatorIngress = coordinatorIngress;
+        this.isControlPlaneConnected = isControlPlaneConnected;
+        this.waitForControlPlane = waitForControlPlane;
+        this.getLastMqttError = getLastMqttError;
+        this.getForceReconnect = getForceReconnect;
+        this.controlPlaneTimeoutMs = Number(controlPlaneTimeoutMs) || 60000;
+        this.heartbeatTimer = null;
+        this.lastActivityMs = Date.now();
+        this.shouldReconnect = true;
+        this.retryCount = 0;
+        this.maxRetries = parseInt(process.env.ASYX_TUNNEL_MAX_RETRIES || "60", 10);
+        this.reconnectTimer = null;
+        this.headers = null;
+        this.refreshState = 'idle';
+        this.refreshAttempts = 0;
+        this.refreshMaxAttempts = parseInt(process.env.ASYX_TUNNEL_REFRESH_MAX_RETRIES || '3', 10);
+        this.refreshRetryTimer = null;
+        this.refreshDeadline = null;
+        this.refreshRetryCount = 0;
+        this.refreshRetryMaxDelay = 30000;
+        this.refreshTimer = null;
+        this.jwtMeta = null;
+        this.LEAD_MS = Number(process.env.ASYX_REFRESH_LEAD_MS || 180000);
+        this.reauthAckTimeoutMs = Number(process.env.CLI_REAUTH_ACK_TIMEOUT_MS || 3000);
+        this.reauthInFlight = null;
+        this.httpWsVersion = null;
+        this.activeV2Responses = new Map();
+    }
+    _decodeJwtExp(token) {
+        try {
+            if (!token || typeof token !== 'string') {
+                return null;
+            }
+            const parts = token.split('.');
+            if (parts.length !== 3) {
+                return null;
+            }
+            const payload = Buffer.from(parts[1].replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8');
+            const parsed = JSON.parse(payload);
+            if (!parsed.exp || typeof parsed.exp !== 'number') {
+                return null;
+            }
+            const expMs = parsed.exp * 1000;
+            const nowMs = Date.now();
+            const issuedAtMs = parsed.iat ? parsed.iat * 1000 : null;
+            const skewMs = expMs - nowMs;
+            return { expMs, issuedAtMs, skewMs };
+        }
+        catch (err) {
+            return null;
+        }
+    }
+    _extractJti(token) {
+        try {
+            if (!token || typeof token !== 'string') {
+                return null;
+            }
+            const parts = token.split('.');
+            if (parts.length !== 3) {
+                return null;
+            }
+            const payload = Buffer.from(parts[1].replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8');
+            const parsed = JSON.parse(payload);
+            return parsed.jti || null;
+        }
+        catch (err) {
+            return null;
+        }
+    }
+    scheduleRefresh(token, context = 'unknown') {
+        if (this.refreshTimer) {
+            clearTimeout(this.refreshTimer);
+            this.refreshTimer = null;
+        }
+        const decoded = this._decodeJwtExp(token);
+        if (!decoded) {
+            this.log.warn('jwt.refresh.schedule.invalid_token', { context });
+            return;
+        }
+        const { expMs, issuedAtMs, skewMs } = decoded;
+        const nowMs = Date.now();
+        const ttlMs = expMs - (issuedAtMs ?? expMs - this.LEAD_MS);
+        if (ttlMs <= this.LEAD_MS) {
+            const adjusted = Math.max(30000, Math.floor(ttlMs / 4));
+            if (adjusted !== this.LEAD_MS) {
+                this.log.warn('jwt.refresh.lead_adjusted', { context, originalLeadMs: this.LEAD_MS, adjustedLeadMs: adjusted, ttlMs });
+                this.LEAD_MS = adjusted;
+            }
+        }
+        if (skewMs < this.LEAD_MS) {
+            this.log.warn('jwt.refresh.schedule.skew_warning', {
+                expEpochMs: expMs,
+                leadMs: this.LEAD_MS,
+                skewMs,
+                context
+            });
+        }
+        const refreshAt = Math.min(expMs - this.LEAD_MS, issuedAtMs ? Math.max(issuedAtMs + 1000, expMs - this.LEAD_MS) : expMs - this.LEAD_MS, expMs - 30000);
+        this.jwtMeta = { token, expMs };
+        if (nowMs >= refreshAt) {
+            this.log.info('jwt.refresh.schedule.immediate', {
+                expEpochMs: expMs,
+                leadMs: this.LEAD_MS,
+                refreshAtEpochMs: refreshAt,
+                skewMs,
+                context
+            });
+            this.attemptJwtRefresh().catch(err => {
+                this.log.error('jwt.refresh.immediate.failure', { error: err.message });
+            });
+            return;
+        }
+        const delayMs = refreshAt - nowMs;
+        this.refreshTimer = setTimeout(() => {
+            this.refreshTimer = null;
+            this.log.info('jwt.refresh.schedule.trigger', {
+                expEpochMs: expMs,
+                leadMs: this.LEAD_MS,
+                context: 'timer'
+            });
+            this.attemptJwtRefresh().catch(err => {
+                this.log.error('jwt.refresh.scheduled.failure', { error: err.message });
+            });
+        }, delayMs);
+        this.log.info('jwt.refresh.schedule', {
+            expEpochMs: expMs,
+            leadMs: this.LEAD_MS,
+            refreshAtEpochMs: refreshAt,
+            skewMs,
+            context
+        });
+    }
+    async reauthInBand(newJwt, prevJti, trigger = 'timer') {
+        if (this.reauthInFlight) {
+            return this.reauthInFlight;
+        }
+        const { getAssignment } = await import('../state/assignment.js');
+        const assignment = getAssignment(this.instanceId);
+        if (!assignment || !assignment.leaseId) {
+            this.log.warn('jwt.reauth.error', { code: 'no_assignment', instanceId: this.instanceId });
+            return false;
+        }
+        const decoded = this._decodeJwtExp(newJwt);
+        const leadSeconds = decoded ? Math.floor((decoded.expMs - Date.now()) / 1000) : undefined;
+        const payload = JSON.stringify({
+            op: 'reauth',
+            leaseId: assignment.leaseId,
+            jwt: newJwt,
+            prev: { jti: prevJti || null }
+        });
+        this.log.info('jwt.reauth.scheduled', {
+            leadSeconds,
+            trigger,
+            leaseId: assignment.leaseId
+        });
+        const reauthPromise = (async () => {
+            try {
+                const ack = await sendControlAndWaitAck(this.ws, payload, 'reauth_ack', this.reauthAckTimeoutMs);
+                if (ack?.status === 'ok') {
+                    this.jwt = newJwt;
+                    const expMs = ack.active?.exp ? ack.active.exp * 1000 : (decoded?.expMs || null);
+                    this.jwtMeta = { token: newJwt, expMs };
+                    this.headers = {
+                        'Authorization': `Bearer ${this.jwt}`,
+                        'X-Asyx-DeviceId': this.deviceId,
+                        'X-Asyx-RequestId': assignment.requestId
+                    };
+                    this.scheduleRefresh(this.jwt, 'reauth_success');
+                    const ackLeadSeconds = ack.active?.exp
+                        ? Math.floor((ack.active.exp * 1000 - Date.now()) / 1000)
+                        : leadSeconds;
+                    this.log.info('jwt.reauth.ok', {
+                        leadSeconds: ackLeadSeconds,
+                        exp: ack.active?.exp,
+                        relayId: assignment.relayId
+                    });
+                    return true;
+                }
+                const errorCode = ack?.error || 'timeout';
+                this.log.warn('jwt.reauth.error', {
+                    code: errorCode,
+                    retryCount: this.refreshAttempts
+                });
+                return false;
+            }
+            catch (error) {
+                this.log.warn('jwt.reauth.error', {
+                    code: 'exception',
+                    error: error.message,
+                    retryCount: this.refreshAttempts
+                });
+                return false;
+            }
+            finally {
+                if (this.reauthInFlight === reauthPromise) {
+                    this.reauthInFlight = null;
+                }
+            }
+        })();
+        this.reauthInFlight = reauthPromise;
+        return reauthPromise;
+    }
+    _checkRefreshLeadWindow() {
+        if (!this.jwtMeta || !this.jwtMeta.expMs) {
+            return false;
+        }
+        const nowMs = Date.now();
+        const { expMs } = this.jwtMeta;
+        if (nowMs + this.LEAD_MS >= expMs) {
+            this.log.info('jwt.refresh.schedule.immediate', {
+                expEpochMs: expMs,
+                leadMs: this.LEAD_MS,
+                refreshAtEpochMs: expMs - this.LEAD_MS,
+                skewMs: expMs - nowMs,
+                context: 'reconnect_lead_window'
+            });
+            this.attemptJwtRefresh().catch(err => {
+                this.log.error('jwt.refresh.reconnect.failure', { error: err.message });
+            });
+            return true;
+        }
+        return false;
+    }
+    async _ensureControlPlane(reason, forceWait = false) {
+        if (!forceWait && this.isControlPlaneConnected())
+            return true;
+        const mqttReason = this.isControlPlaneConnected() ? 'connected' : 'offline';
+        this.log.warn({ reason, mqttReason }, "Control-plane offline, waiting for reconnect");
+        try {
+            await this.waitForControlPlane();
+            const lastMqttError = this.getLastMqttError ? this.getLastMqttError() : null;
+            const sessionClientId = lastMqttError?.clientId || 'unknown';
+            this.log.info({ reason, sessionClientId }, "Control-plane reconnected");
+            return true;
+        }
+        catch (err) {
+            const lastMqttError = this.getLastMqttError ? this.getLastMqttError() : null;
+            const mqttReasonCode = lastMqttError?.code;
+            const mqttReason = lastMqttError?.reason || this._extractMqttReasonFromError(lastMqttError);
+            let mqttErrorReason = 'unknown';
+            if (err.name === 'WaitForConnectError') {
+                mqttErrorReason = err.reason || 'timeout';
+                if (mqttErrorReason === 'timeout' && this.getForceReconnect) {
+                    const forceReconnect = this.getForceReconnect();
+                    if (forceReconnect) {
+                        this.log.info('mqtt.transport.force_reconnect.attempt', { reason, attempt: 1 });
+                        try {
+                            await forceReconnect();
+                            const maxRetries = 3;
+                            const retryDelayMs = 5000;
+                            for (let attempt = 1; attempt <= maxRetries; attempt++) {
+                                try {
+                                    await new Promise(resolve => setTimeout(resolve, retryDelayMs));
+                                    await this.waitForControlPlane();
+                                    this.log.info('mqtt.transport.force_reconnect.success', { reason, attempt });
+                                    this.log.info({ reason }, "Control-plane reconnected after force reconnect");
+                                    return true;
+                                }
+                                catch (retryErr) {
+                                    if (attempt < maxRetries) {
+                                        this.log.warn('mqtt.transport.force_reconnect.retry', { reason, attempt: attempt + 1, error: retryErr.message });
+                                    }
+                                    else {
+                                        this.log.warn('mqtt.transport.force_reconnect.exhausted', { reason, attempts: maxRetries });
+                                    }
+                                }
+                            }
+                        }
+                        catch (forceErr) {
+                            this.log.warn('mqtt.transport.force_reconnect.failed', { reason, error: forceErr.message });
+                        }
+                    }
+                }
+                this.log.warn('mqtt.transport.wait_for_connect.failed', {
+                    reason,
+                    mqttReason: mqttErrorReason,
+                    mqttErrorCode: mqttReasonCode,
+                    mqttErrorReason: mqttReason,
+                    mqttEvent: lastMqttError?.event,
+                    error: err.message
+                });
+                this._notice('control_plane_offline', { reason: mqttErrorReason, mqttReason });
+                return false;
+            }
+            if (err.message === "control_plane_timeout") {
+                this.log.warn('mqtt.transport.wait_for_connect.timeout', {
+                    reason,
+                    mqttErrorCode: mqttReasonCode,
+                    mqttErrorReason: mqttReason,
+                    mqttEvent: lastMqttError?.event
+                });
+                this._notice('control_plane_timeout', { mqttReason });
+                return false;
+            }
+            throw err;
+        }
+    }
+    _extractMqttReasonFromError(mqttError) {
+        if (!mqttError)
+            return 'unknown';
+        if (mqttError.reason)
+            return mqttError.reason;
+        if (mqttError.code) {
+            const codeNum = typeof mqttError.code === 'string' ? parseInt(mqttError.code, 10) : mqttError.code;
+            const reasonMap = {
+                4: 'bad_username_password',
+                5: 'identifier_in_use',
+                6: 'server_unavailable',
+                7: 'bad_username_password',
+                8: 'not_authorized'
+            };
+            return reasonMap[codeNum] || `code_${codeNum}`;
+        }
+        return 'unknown';
+    }
+    _fatal(code, details = {}) {
+        if (this.onFatal) {
+            this.onFatal(code, details);
+            return undefined;
+        }
+        throw new Error(`http tunnel ended: ${code}`);
+    }
+    _notice(code, details = {}) {
+        if (this.onNotice)
+            this.onNotice(code, details);
+    }
+    _localUnreachable(err) {
+        if (this.localServiceDown) {
+            this.log.debug({ port: this.localPort, code: err?.code }, 'local_service.still_unreachable');
+            return;
+        }
+        this.localServiceDown = true;
+        this.log.warn({ port: this.localPort, code: err?.code }, 'local_service.unreachable');
+        this._notice('local_service_unreachable', { port: this.localPort, errorCode: err?.code || null });
+    }
+    _localReachable() {
+        if (!this.localServiceDown)
+            return;
+        this.localServiceDown = false;
+        this.log.info({ port: this.localPort }, 'local_service.back');
+        this._notice('local_service_back', { port: this.localPort });
+    }
+    sendLocalUnavailable(requestId) {
+        const responseData = {
+            t: 'http_response',
+            rid: requestId,
+            s: 502,
+            h: [['content-type', 'text/html; charset=utf-8'], ['cache-control', 'no-store']],
+            b: Buffer.from(LOCAL_UNAVAILABLE_PAGE, 'utf8').toString('base64')
+        };
+        if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+            this.ws.send(JSON.stringify(responseData));
+        }
+    }
+    async open() {
+        return this._attemptConnect();
+    }
+    async _attemptConnect() {
+        return new Promise((resolve, reject) => {
+            if (!this.headers) {
+                this.headers = {
+                    'Authorization': `Bearer ${this.jwt}`,
+                    'X-Asyx-DeviceId': this.deviceId,
+                    'X-Asyx-RequestId': this.requestId
+                };
+            }
+            if (this.ws) {
+                const old = this.ws;
+                old.removeAllListeners();
+                old.on('error', () => { });
+                try {
+                    if (old.readyState === WebSocket.OPEN || old.readyState === WebSocket.CONNECTING)
+                        old.terminate?.();
+                }
+                catch (_) { }
+                this.ws = null;
+            }
+            this.ws = new WebSocket(this.relayUrl, {
+                headers: this.headers,
+                rejectUnauthorized: process.env.ASYX_TLS_INSECURE !== '1'
+            });
+            this.ws.on('open', () => {
+                this.log.info({ relayUrl: this.relayUrl, localPort: this.localPort }, 'Tunnel WS open - proxy mode active');
+                this.retryCount = 0;
+                this.httpWsVersion = null;
+                this._helloAttempts = 0;
+                this._sendHello();
+                this._checkRefreshLeadWindow();
+                this.startHeartbeat();
+                resolve();
+            });
+            this.ws.on('pong', () => { this.lastInboundMs = Date.now(); });
+            this.ws.on('message', (data, isBinary) => {
+                this.lastActivityMs = Date.now();
+                this.lastInboundMs = this.lastActivityMs;
+                if (!isBinary) {
+                    try {
+                        const msg = JSON.parse(data.toString());
+                        if (msg.op && typeof msg.op === 'string') {
+                            if (dispatchControlFrame(msg)) {
+                                return;
+                            }
+                            this.log.debug('jwt.reauth.unknown_control', { op: msg.op });
+                            return;
+                        }
+                        if (msg.t === 'pong') {
+                            this.log.debug('tunnel heartbeat pong received');
+                            return;
+                        }
+                        if (msg.type === 'hello_ack') {
+                            this._handleHelloAck(msg);
+                            return;
+                        }
+                        if (msg.type === 'ping') {
+                            this.ws.send(JSON.stringify({ type: 'pong' }));
+                            return;
+                        }
+                        if (msg.type === 'http_request' || msg.t === 'http_request') {
+                            this.handleHttpRequest(msg);
+                            return;
+                        }
+                    }
+                    catch (_) { }
+                }
+                const dataStr = data.toString();
+                if (dataStr.startsWith('GET ') || dataStr.startsWith('POST ') || dataStr.startsWith('PUT ') ||
+                    dataStr.startsWith('DELETE ') || dataStr.startsWith('PATCH ') || dataStr.startsWith('HEAD ') ||
+                    dataStr.startsWith('OPTIONS ')) {
+                    this.handleHttpRequestBuffer(Buffer.from((data)));
+                }
+                else {
+                    this.log.debug('Ignoring binary message (likely HTTP response)');
+                }
+            });
+            this.ws.on('close', (code, reason) => {
+                const reasonStr = reason?.toString() || '';
+                const isNormalClose = code === 1000 && (reasonStr === 'closing' || reasonStr === '');
+                if (isNormalClose) {
+                    this.log.debug({ code, reason: reasonStr }, 'Tunnel WS closed');
+                }
+                else {
+                    this.log.warn({ code, reason: reasonStr }, 'Tunnel WS closed');
+                }
+                this.stopHeartbeat();
+                clearAllWaiters();
+                this.reauthInFlight = null;
+                if (code === 4000 && reasonStr === 'lease_closed' && this.onLeaseClosed && this.shouldReconnect) {
+                    this.onLeaseClosed().then((ok) => {
+                        if (!ok)
+                            this._fatal('lease_closed_reopen_refused');
+                    }).catch(() => this._fatal('lease_closed_reopen_refused'));
+                    return;
+                }
+                this.scheduleReconnect(code, reason);
+            });
+            this.ws.on('error', (err) => {
+                this.log.error({ err }, 'Tunnel WS error');
+                this.stopHeartbeat();
+                this.scheduleReconnect(null, err.message);
+            });
+        });
+    }
+    scheduleReconnect(code, reason) {
+        if (!this.shouldReconnect) {
+            this.log.info('Reconnect disabled, returning');
+            return;
+        }
+        if (this.reconnectTimer) {
+            this.log.debug({ code, reason }, 'Reconnect already scheduled');
+            return;
+        }
+        if (this.retryCount >= this.maxRetries) {
+            this.log.error({ retryCount: this.retryCount, maxRetries: this.maxRetries }, "Control-plane reconnect attempts exhausted; please restart the CLI");
+            return this._fatal('reconnect_exhausted');
+        }
+        const reasonStr = reason?.toString() || '';
+        const lower = reasonStr.toLowerCase();
+        const isJwtInvalid = code === 1000 && lower.includes('jwt_invalid');
+        const isJwtExpired = code === 1008 && lower.includes('ejwt_expired');
+        if (isJwtInvalid || isJwtExpired) {
+            const triggerReason = isJwtInvalid ? 'jwt_invalid' : 'ejwt_expired';
+            this.log.warn('jwt.refresh.trigger', { triggerReason, code, reason: reasonStr });
+            this.attemptJwtRefresh();
+            return;
+        }
+        const baseDelay = Math.min(1000 * Math.pow(2, this.retryCount), 30000);
+        const jitter = Math.random() * 0.4 - 0.2;
+        const delay = Math.max(1000, Math.floor(baseDelay * (1 + jitter)));
+        this.retryCount++;
+        const isNormalClose = code === 1000 && (reasonStr === 'closing' || reasonStr === '');
+        if (isNormalClose) {
+            this.log.debug({
+                delay,
+                retryCount: this.retryCount,
+                maxRetries: this.maxRetries,
+                code,
+                reason: reasonStr
+            }, 'Tunnel WS reconnect scheduled');
+        }
+        else {
+            this.log.warn({
+                delay,
+                retryCount: this.retryCount,
+                maxRetries: this.maxRetries,
+                code,
+                reason: reasonStr
+            }, 'Tunnel WS reconnect scheduled');
+        }
+        this.reconnectTimer = setTimeout(() => {
+            this.reconnectTimer = null;
+            this.attemptReconnect();
+        }, delay);
+    }
+    async attemptReconnect() {
+        try {
+            this.log.info({ retryCount: this.retryCount }, 'Attempting to reconnect...');
+            await this._attemptConnect();
+            this.log.info('Reconnected successfully');
+            if (this.reconnectTimer) {
+                clearTimeout(this.reconnectTimer);
+                this.reconnectTimer = null;
+            }
+        }
+        catch (error) {
+            this.log.error({ error: error.message, retryCount: this.retryCount }, 'Reconnect attempt failed');
+        }
+    }
+    _scheduleRefreshRetry(reason) {
+        if (this.refreshRetryTimer) {
+            clearTimeout(this.refreshRetryTimer);
+            this.refreshRetryTimer = null;
+        }
+        if (this.refreshDeadline && Date.now() >= this.refreshDeadline) {
+            if (!this.isControlPlaneConnected()) {
+                this.log.error('jwt.refresh.expired', {
+                    retryCount: this.refreshRetryCount,
+                    deadline: this.refreshDeadline,
+                    elapsed: Date.now() - (this.refreshDeadline - this.LEAD_MS)
+                });
+                this.refreshState = 'failed';
+                this._notice('jwt_expired_offline');
+                return this._fatal('jwt_expired_offline');
+            }
+            else {
+                this.log.info('jwt.refresh.deadline_extended', {
+                    retryCount: this.refreshRetryCount,
+                    oldDeadline: this.refreshDeadline
+                });
+                this.refreshDeadline = Date.now() + 90000;
+            }
+        }
+        this.refreshRetryCount += 1;
+        const baseDelay = 5000;
+        const delayMs = Math.min(baseDelay * Math.pow(2, this.refreshRetryCount - 1), this.refreshRetryMaxDelay);
+        this.log.info('jwt.refresh.delay', {
+            reason: 'control_plane_offline',
+            retryCount: this.refreshRetryCount,
+            nextDelayMs: delayMs,
+            deadline: this.refreshDeadline ? new Date(this.refreshDeadline).toISOString() : null
+        });
+        this._notice('quickpass_refresh_delayed', { retry: this.refreshRetryCount });
+        this.refreshState = 'retry_scheduled';
+        this.refreshRetryTimer = setTimeout(() => {
+            this.refreshRetryTimer = null;
+            this.attemptJwtRefresh().catch(err => {
+                this.log.error('jwt.refresh.retry.failed', { error: err.message, retryCount: this.refreshRetryCount });
+            });
+        }, delayMs);
+    }
+    _cancelRefreshRetry() {
+        if (this.refreshRetryTimer) {
+            clearTimeout(this.refreshRetryTimer);
+            this.refreshRetryTimer = null;
+        }
+        if (this.refreshState === 'retry_scheduled' || this.refreshState === 'waiting_control_plane') {
+            this.log.info('jwt.refresh.resumed', { retryCount: this.refreshRetryCount });
+            this.refreshState = 'pending';
+        }
+    }
+    async attemptJwtRefresh() {
+        try {
+            if (this.refreshAttempts >= this.refreshMaxAttempts && this.refreshState !== 'retry_scheduled' && this.refreshState !== 'waiting_control_plane') {
+                this.log.error('jwt.refresh.exhausted', { retryCount: this.refreshAttempts });
+                this.refreshState = 'failed';
+                return this._fatal('refresh_exhausted');
+            }
+            if (this.refreshState === 'idle' && this.jwtMeta?.expMs) {
+                const safetyMargin = 90000;
+                this.refreshDeadline = this.jwtMeta.expMs - safetyMargin;
+                this.refreshRetryCount = 0;
+            }
+            this.refreshAttempts += 1;
+            this.refreshState = 'pending';
+            this.log.info('jwt.refresh.start', { retryCount: this.refreshAttempts });
+            const ready = await this._ensureControlPlane("jwt_refresh");
+            if (!ready) {
+                this.refreshState = 'waiting_control_plane';
+                this._scheduleRefreshRetry('control_plane_offline');
+                return;
+            }
+            this._cancelRefreshRetry();
+            if (!this.coordinatorCore || !this.coordinatorIngress) {
+                this.log.error('jwt.refresh.no_coordinator');
+                return this._fatal('refresh_no_coordinator');
+            }
+            const { getAssignment } = await import('../state/assignment.js');
+            const { getFpHash } = await import('../lib/fingerprint.js');
+            const currentAssignment = getAssignment(this.instanceId);
+            if (!currentAssignment) {
+                this.log.error('jwt.refresh.no_current_assignment', { instanceId: this.instanceId });
+                return this._fatal('refresh_no_current_assignment');
+            }
+            const refreshRequestId = `refresh-${crypto.randomUUID()}`;
+            const leaseId = currentAssignment.leaseId;
+            if (!leaseId) {
+                this.log.error('jwt.refresh.no_lease_id');
+                return this._fatal('refresh_no_lease_id');
+            }
+            const fingerprint = await getFpHash(this.deviceId);
+            const refreshPayload = {
+                requestId: refreshRequestId,
+                refreshOf: leaseId,
+                proto: 'http',
+                localPort: this.localPort,
+                clientId: this.deviceId,
+                ...fingerprint
+            };
+            if (this.secGroupSlug) {
+                refreshPayload.secGroupSlug = this.secGroupSlug;
+            }
+            const cmdOpenTopic = `asyx/tunnel/clients/${this.deviceId}/cmd/open`;
+            const ackPromise = this.coordinatorIngress.registerAwaiter((message) => {
+                try {
+                    const parsed = message.payload;
+                    return parsed && (parsed.type === 'open_ack' || parsed.type === 'open_reject') && parsed.requestId === refreshRequestId;
+                }
+                catch (e) {
+                    return false;
+                }
+            }, 10000);
+            let ackMsg = null;
+            try {
+                await this.coordinatorCore.publish({
+                    topic: cmdOpenTopic,
+                    payload: JSON.stringify(refreshPayload),
+                    qos: 1,
+                    retain: false
+                });
+                this.log.info('jwt.refresh.request.sent', { refreshRequestId, retryCount: this.refreshAttempts });
+                try {
+                    ackMsg = await ackPromise;
+                }
+                catch (timeoutError) {
+                    if ((timeoutError?.code === 'LEASE_CLOSED' || timeoutError?.reason === 'lease_closed') && this.onLeaseClosed) {
+                        this.log.warn('jwt.refresh.lease_closed', { retryCount: this.refreshAttempts });
+                        const ok = await this.onLeaseClosed().catch(() => false);
+                        if (!ok)
+                            return this._fatal('lease_closed_reopen_refused');
+                        return;
+                    }
+                    this.log.warn('jwt.refresh.timeout', { retryCount: this.refreshAttempts, error: timeoutError.message });
+                    await this._fallbackToFreshTunnel();
+                    return;
+                }
+            }
+            catch (publishError) {
+                this.log.warn('jwt.refresh.publish_failed', { retryCount: this.refreshAttempts, error: publishError.message });
+                await this._ensureControlPlane('jwt_refresh_retry', true);
+                await this._fallbackToFreshTunnel();
+                return;
+            }
+            const rejected = ackMsg?.payload?.type === 'open_reject' ? ackMsg.payload : null;
+            if (rejected) {
+                const why = String(rejected.data?.reason || rejected.reason || '').toLowerCase();
+                if (why === 'lease_closed' && this.onLeaseClosed) {
+                    this.log.warn('jwt.refresh.lease_closed', { retryCount: this.refreshAttempts });
+                    const ok = await this.onLeaseClosed().catch(() => false);
+                    if (!ok)
+                        return this._fatal('lease_closed_reopen_refused');
+                    return;
+                }
+                this.log.error('jwt.refresh.refused', { reason: why });
+                return this._fatal('refresh_refused', { reason: why });
+            }
+            const newAssignment = getAssignment(this.instanceId);
+            if (!newAssignment) {
+                this.log.error('jwt.refresh.no_new_assignment', { instanceId: this.instanceId });
+                return this._fatal('refresh_no_new_assignment');
+            }
+            const prevJti = this.jwtMeta?.token ? this._extractJti(this.jwtMeta.token) : null;
+            const newJwt = newAssignment.jwt;
+            if (this.ws && this.ws.readyState === 1) {
+                try {
+                    const reauthSuccess = await this.reauthInBand(newJwt, prevJti, 'timer');
+                    if (reauthSuccess) {
+                        this.requestId = newAssignment.requestId;
+                        this.relayUrl = newAssignment.relayUrl;
+                        this.headers = {
+                            'Authorization': `Bearer ${this.jwt}`,
+                            'X-Asyx-DeviceId': this.deviceId,
+                            'X-Asyx-RequestId': this.requestId
+                        };
+                        const { recordRefresh } = await import('../state/assignment.js');
+                        const deltaMs = recordRefresh(this.instanceId, Date.now());
+                        this.log.info('jwt.refresh.delta', { deltaMs });
+                        this.log.info('jwt.refresh.success', { retryCount: this.refreshAttempts, leaseId: newAssignment.leaseId, method: 'in_band' });
+                        this.refreshState = 'idle';
+                        this.refreshAttempts = 0;
+                        this.refreshRetryCount = 0;
+                        this.refreshDeadline = null;
+                        this._cancelRefreshRetry();
+                        return;
+                    }
+                    this.log.info('jwt.reauth.fallback_reconnect', { retryCount: this.refreshAttempts });
+                }
+                catch (reauthError) {
+                    this.log.warn('jwt.reauth.exception', { error: reauthError.message });
+                    this.log.info('jwt.reauth.fallback_reconnect', { retryCount: this.refreshAttempts });
+                }
+            }
+            this.jwt = newJwt;
+            this.requestId = newAssignment.requestId;
+            this.relayUrl = newAssignment.relayUrl;
+            this.headers = {
+                'Authorization': `Bearer ${this.jwt}`,
+                'X-Asyx-DeviceId': this.deviceId,
+                'X-Asyx-RequestId': newAssignment.requestId
+            };
+            const { recordRefresh } = await import('../state/assignment.js');
+            const deltaMs = recordRefresh(this.instanceId, Date.now());
+            this.log.info('jwt.refresh.delta', { deltaMs });
+            this.log.info('jwt.refresh.success', { retryCount: this.refreshAttempts, leaseId: newAssignment.leaseId, method: 'reconnect' });
+            this.refreshState = 'idle';
+            this.refreshAttempts = 0;
+            this.refreshRetryCount = 0;
+            this.refreshDeadline = null;
+            this._cancelRefreshRetry();
+            this.scheduleRefresh(this.jwt, 'refresh_success');
+            await this._attemptConnect();
+        }
+        catch (error) {
+            this.log.error('jwt.refresh.failure', { error: error.message, retryCount: this.refreshAttempts });
+            this.refreshState = 'failed';
+            return this._fatal('refresh_failed');
+        }
+    }
+    async _fallbackToFreshTunnel() {
+        this.refreshState = 'fallback';
+        const { getAssignment } = await import('../state/assignment.js');
+        const currentAssignment = getAssignment(this.instanceId);
+        if (!currentAssignment) {
+            this.log.error('jwt.refresh.fallback.no_assignment', { error: 'no_current_assignment', instanceId: this.instanceId });
+            return this._fatal('refresh_fallback_no_assignment');
+        }
+        const leaseId = currentAssignment.leaseId;
+        const relayId = currentAssignment.relayId;
+        if (!leaseId) {
+            this.log.error('jwt.refresh.fallback.no_lease_id', { error: 'lease_id_missing' });
+            return this._fatal('refresh_fallback_no_lease_id');
+        }
+        this.log.info('jwt.refresh.fallback.start', { reason: 'refresh_timeout_or_publish_failure', leaseId, relayId });
+        let retryCount = 0;
+        const maxFallbackRetries = this.refreshMaxAttempts;
+        while (retryCount < maxFallbackRetries) {
+            try {
+                const ready = await this._ensureControlPlane('jwt_refresh_fallback');
+                if (!ready) {
+                    this.log.warn('jwt.refresh.fallback.control_plane_timeout', { retryCount, leaseId });
+                    try {
+                        await this.waitForControlPlane();
+                        this.log.info('jwt.refresh.fallback.control_plane_recovered', { leaseId });
+                    }
+                    catch (waitError) {
+                        this.log.warn('jwt.refresh.fallback.control_plane_wait_failed', {
+                            error: waitError.message,
+                            retryCount,
+                            leaseId
+                        });
+                        this._scheduleRefreshRetry('fallback_control_plane_offline');
+                        return;
+                    }
+                }
+                const { getFpHash } = await import('../lib/fingerprint.js');
+                const fingerprint = await getFpHash(this.deviceId);
+                const refreshRequestId = `refresh-${crypto.randomUUID()}`;
+                const refreshPayload = {
+                    requestId: refreshRequestId,
+                    refreshOf: leaseId,
+                    reconnect: false,
+                    proto: 'http',
+                    localPort: this.localPort,
+                    clientId: this.deviceId,
+                    ...fingerprint
+                };
+                const cmdOpenTopic = `asyx/tunnel/clients/${this.deviceId}/cmd/open`;
+                const ackPromise = this.coordinatorIngress.registerAwaiter((message) => {
+                    try {
+                        const parsed = message.payload;
+                        return parsed && parsed.type === 'open_ack' && parsed.requestId === refreshRequestId;
+                    }
+                    catch (e) {
+                        return false;
+                    }
+                }, 10000);
+                try {
+                    await this.coordinatorCore.publish({
+                        topic: cmdOpenTopic,
+                        payload: JSON.stringify(refreshPayload),
+                        qos: 1,
+                        retain: false
+                    });
+                    this.log.info('jwt.refresh.fallback.request.sent', {
+                        refreshRequestId,
+                        leaseId,
+                        relayId,
+                        retryCount: retryCount + 1
+                    });
+                    try {
+                        await ackPromise;
+                    }
+                    catch (timeoutError) {
+                        retryCount++;
+                        this.log.warn('jwt.refresh.fallback.timeout', {
+                            retryCount,
+                            leaseId,
+                            error: timeoutError.message
+                        });
+                        if (retryCount >= maxFallbackRetries) {
+                            this.log.error('jwt.refresh.fallback.failure', {
+                                error: 'ack_timeout_exhausted',
+                                retryCount,
+                                leaseId
+                            });
+                            this.refreshState = 'failed';
+                            return this._fatal('refresh_fallback_failed');
+                        }
+                        continue;
+                    }
+                }
+                catch (publishError) {
+                    retryCount++;
+                    this.log.warn('jwt.refresh.fallback.publish_failed', {
+                        retryCount,
+                        leaseId,
+                        error: publishError.message
+                    });
+                    if (retryCount >= maxFallbackRetries) {
+                        this.log.error('jwt.refresh.fallback.failure', {
+                            error: 'publish_failed_exhausted',
+                            retryCount,
+                            leaseId
+                        });
+                        this.refreshState = 'failed';
+                        return this._fatal('refresh_fallback_failed');
+                    }
+                    await new Promise(resolve => setTimeout(resolve, 1000));
+                    continue;
+                }
+                const newAssignment = getAssignment(this.instanceId);
+                if (!newAssignment) {
+                    retryCount++;
+                    this.log.warn('jwt.refresh.fallback.no_new_assignment', { retryCount, leaseId, instanceId: this.instanceId });
+                    if (retryCount >= maxFallbackRetries) {
+                        this.log.error('jwt.refresh.fallback.failure', {
+                            error: 'no_assignment_after_ack',
+                            retryCount,
+                            leaseId
+                        });
+                        this.refreshState = 'failed';
+                        return this._fatal('refresh_fallback_failed');
+                    }
+                    continue;
+                }
+                this.jwt = newAssignment.jwt;
+                this.requestId = newAssignment.requestId;
+                this.relayUrl = newAssignment.relayUrl;
+                this.headers = {
+                    'Authorization': `Bearer ${this.jwt}`,
+                    'X-Asyx-DeviceId': this.deviceId,
+                    'X-Asyx-RequestId': newAssignment.requestId
+                };
+                const { recordRefresh } = await import('../state/assignment.js');
+                const deltaMs = recordRefresh(this.instanceId, Date.now());
+                this.log.info('jwt.refresh.delta', { deltaMs });
+                this.log.info('jwt.refresh.fallback.success', {
+                    leaseId: newAssignment.leaseId || leaseId,
+                    relayId: newAssignment.relayId || relayId,
+                    deltaMs
+                });
+                this.refreshState = 'idle';
+                this.refreshAttempts = 0;
+                this.scheduleRefresh(this.jwt, 'fallback_success');
+                await this._attemptConnect();
+                return;
+            }
+            catch (error) {
+                retryCount++;
+                this.log.warn('jwt.refresh.fallback.retry', {
+                    error: error.message,
+                    retryCount,
+                    leaseId
+                });
+                if (retryCount >= maxFallbackRetries) {
+                    this.log.error('jwt.refresh.fallback.failure', {
+                        error: error.message,
+                        retryCount,
+                        leaseId
+                    });
+                    this.refreshState = 'failed';
+                    return this._fatal('refresh_fallback_failed');
+                }
+                await new Promise(resolve => setTimeout(resolve, 1000));
+            }
+        }
+    }
+    sendTunnelError(requestId, status) {
+        const responseData = {
+            t: 'http_response',
+            rid: requestId,
+            s: status,
+            h: [['content-type', 'text/plain']],
+            b: ''
+        };
+        if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+            this.ws.send(JSON.stringify(responseData));
+        }
+    }
+    handleHttpRequest(msg) {
+        this.lastActivityMs = Date.now();
+        const { t, rid, m, u, h, b } = msg;
+        const requestId = rid;
+        const method = m;
+        const bodyBuffer = b ? Buffer.from(b, 'base64') : null;
+        const sanitized = sanitizeLocalRequest(u, h, bodyBuffer, this.localPort);
+        if (sanitized.error) {
+            this.sendTunnelError(requestId, sanitized.error);
+            return;
+        }
+        const url = sanitized.path;
+        const headers = sanitized.headers;
+        const options = { path: url, method, headers };
+        let proxyReq;
+        let localAnswered = false;
+        try {
+            proxyReq = this.requestSink.request(options, (proxyRes) => {
+                localAnswered = true;
+                this._localReachable();
+                const contentLength = proxyRes.headers['content-length']
+                    ? parseInt(proxyRes.headers['content-length'], 10)
+                    : null;
+                const isChunked = proxyRes.headers['transfer-encoding']?.toLowerCase() === 'chunked';
+                const selectedMode = this._selectResponseMode(contentLength, isChunked);
+                const useV2 = selectedMode === 'v2' && this._canUseV2();
+                if (useV2) {
+                    this._handleV2Response(proxyRes, requestId);
+                }
+                else {
+                    this._handleV1Response(proxyRes, requestId);
+                }
+            });
+            proxyReq.on('error', (err) => {
+                if (!localAnswered) {
+                    this._localUnreachable(err);
+                    this.sendLocalUnavailable(requestId);
+                }
+                else {
+                    this.log.error({ err, requestId }, 'Proxy request error');
+                }
+            });
+            if (bodyBuffer && bodyBuffer.length > 0) {
+                proxyReq.write(bodyBuffer);
+            }
+            proxyReq.end();
+        }
+        catch (err) {
+            if (err && (err.code === 'ERR_INVALID_CHAR' || err.code === 'ERR_INVALID_HTTP_TOKEN')) {
+                this.sendTunnelError(requestId, 400);
+                return;
+            }
+            this.log.error({ err, requestId }, 'Proxy request error');
+            this.sendTunnelError(requestId, 502);
+        }
+    }
+    handleHttpRequestBuffer(buffer) {
+        const httpString = buffer.toString();
+        const lines = httpString.split('\r\n');
+        const [method, rawUrl] = lines[0].split(' ');
+        const parsedHeaders = {};
+        let bodyStart = 0;
+        for (let i = 1; i < lines.length; i++) {
+            if (lines[i] === '') {
+                bodyStart = i + 1;
+                break;
+            }
+            const [key, value] = lines[i].split(': ');
+            if (key) {
+                parsedHeaders[key.toLowerCase()] = value;
+            }
+        }
+        const body = lines.slice(bodyStart).join('\r\n');
+        const bodyBuffer = Buffer.from(body);
+        const sanitized = sanitizeLocalRequest(rawUrl, parsedHeaders, bodyBuffer, this.localPort);
+        if (sanitized.error) {
+            this.log.warn({ method }, 'Rejected raw tunnel request');
+            return;
+        }
+        const options = { path: sanitized.path, method, headers: sanitized.headers };
+        let proxyReq;
+        let localAnswered = false;
+        try {
+            proxyReq = this.requestSink.request(options, (proxyRes) => {
+                localAnswered = true;
+                this._localReachable();
+                let responseBuffer = Buffer.from(`HTTP/1.1 ${proxyRes.statusCode} ${proxyRes.statusMessage}\r\n`);
+                for (const [key, value] of Object.entries(proxyRes.headers)) {
+                    responseBuffer = Buffer.concat([responseBuffer, Buffer.from(`${key}: ${value}\r\n`)]);
+                }
+                responseBuffer = Buffer.concat([responseBuffer, Buffer.from('\r\n')]);
+                proxyRes.on('data', chunk => {
+                    responseBuffer = Buffer.concat([responseBuffer, chunk]);
+                });
+                proxyRes.on('end', () => {
+                    this.ws.send(responseBuffer);
+                });
+            });
+            proxyReq.on('error', (err) => {
+                if (!localAnswered) {
+                    this._localUnreachable(err);
+                    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+                        const page = Buffer.from(LOCAL_UNAVAILABLE_PAGE, 'utf8');
+                        this.ws.send(Buffer.concat([Buffer.from(`HTTP/1.1 502 Bad Gateway\r\ncontent-type: text/html; charset=utf-8\r\ncache-control: no-store\r\ncontent-length: ${page.length}\r\n\r\n`), page]));
+                    }
+                }
+                else {
+                    this.log.error({ err }, 'Proxy request error (buffer mode)');
+                }
+            });
+            if (body) {
+                proxyReq.write(body);
+            }
+            proxyReq.end();
+        }
+        catch (err) {
+            if (err && (err.code === 'ERR_INVALID_CHAR' || err.code === 'ERR_INVALID_HTTP_TOKEN')) {
+                this.log.warn({ err }, 'Rejected raw tunnel request header');
+                return;
+            }
+            throw err;
+        }
+    }
+    _sendHello() {
+        if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
+            this.log.warn('Cannot send hello: WebSocket not open');
+            return;
+        }
+        const hello = {
+            type: 'hello',
+            protocols: {
+                httpWs: ['v2']
+            }
+        };
+        this.ws.send(JSON.stringify(hello));
+        this.log.debug('Hello frame sent', { protocols: hello.protocols });
+        this._helloAttempts = (this._helloAttempts || 0) + 1;
+        if (this._helloTimer)
+            clearTimeout(this._helloTimer);
+        if (this._helloAttempts < HELLO_MAX_ATTEMPTS) {
+            const ws = this.ws;
+            this._helloTimer = setTimeout(() => {
+                this._helloTimer = null;
+                if (this.httpWsVersion || this.ws !== ws || ws.readyState !== WebSocket.OPEN)
+                    return;
+                this.log.warn('hello.no_ack.resending', { attempt: this._helloAttempts + 1 });
+                this._sendHello();
+            }, HELLO_RETRY_MS);
+            if (this._helloTimer.unref)
+                this._helloTimer.unref();
+        }
+    }
+    _handleHelloAck(helloAck) {
+        if (this._helloTimer) {
+            clearTimeout(this._helloTimer);
+            this._helloTimer = null;
+        }
+        this.httpWsVersion = helloAck.protocols?.httpWs || null;
+        this.log.info('Hello ack received', { httpWsVersion: this.httpWsVersion });
+        if (this.httpWsVersion !== 'v2') {
+            this.log.debug('HTTP-WS v2 not negotiated, will use v1 mode');
+        }
+    }
+    _canUseV2() {
+        return this.httpWsVersion === 'v2';
+    }
+    _encodeRequestId(requestId) {
+        const hash = crypto.createHash('sha256').update(requestId).digest();
+        const buffer = Buffer.alloc(8);
+        hash.copy(buffer, 0, 0, 8);
+        return buffer;
+    }
+    _selectResponseMode(contentLength, isChunked) {
+        if (isChunked || contentLength === null || contentLength === undefined) {
+            return 'v2';
+        }
+        if (contentLength >= V2_THRESHOLD_BYTES) {
+            return 'v2';
+        }
+        return 'v1';
+    }
+    _sendV2Chunk(requestId, payload) {
+        if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
+            this.log.warn('Cannot send v2 chunk: WebSocket not open', { requestId });
+            return false;
+        }
+        const requestIdBuffer = this._encodeRequestId(requestId);
+        const frame = Buffer.concat([
+            Buffer.from([HTTP_BODY_CHUNK]),
+            requestIdBuffer,
+            payload
+        ]);
+        try {
+            this.ws.send(frame, { binary: true });
+            return true;
+        }
+        catch (error) {
+            this.log.error('Failed to send v2 chunk', { requestId, error: error.message });
+            return false;
+        }
+    }
+    _chunkPayload(payload) {
+        const chunks = [];
+        let offset = 0;
+        while (offset < payload.length) {
+            const remaining = payload.length - offset;
+            const chunkSize = Math.min(HTTPWS_V2_TARGET_CHUNK_BYTES, Math.min(remaining, HTTPWS_V2_MAX_CHUNK_BYTES));
+            chunks.push(payload.slice(offset, offset + chunkSize));
+            offset += chunkSize;
+        }
+        return chunks;
+    }
+    _handleV2Response(proxyRes, requestId) {
+        this.activeV2Responses.set(requestId, { mode: 'v2', bufferedBytes: 0 });
+        const headerArray = Object.entries(proxyRes.headers).map(([name, value]) => [name, value]);
+        const responseStart = {
+            type: 'http_response_start',
+            rid: requestId,
+            status: proxyRes.statusCode,
+            headers: headerArray,
+            mode: 'stream'
+        };
+        if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
+            this.log.warn('Cannot send v2 response: WebSocket not open', { requestId });
+            this.activeV2Responses.delete(requestId);
+            return;
+        }
+        this.ws.send(JSON.stringify(responseStart));
+        let buffer = Buffer.alloc(0);
+        const flushBuffer = () => {
+            if (buffer.length === 0)
+                return;
+            const chunks = this._chunkPayload(buffer);
+            for (const chunk of chunks) {
+                if (!this._sendV2Chunk(requestId, chunk)) {
+                    this.log.error('Failed to send v2 chunk, aborting response', { requestId });
+                    this.activeV2Responses.delete(requestId);
+                    return;
+                }
+            }
+            buffer = Buffer.alloc(0);
+        };
+        proxyRes.on('data', (chunk) => {
+            this.lastActivityMs = Date.now();
+            buffer = Buffer.concat([buffer, chunk]);
+            if (buffer.length >= HTTPWS_V2_TARGET_CHUNK_BYTES) {
+                flushBuffer();
+            }
+        });
+        proxyRes.on('end', () => {
+            this.lastActivityMs = Date.now();
+            flushBuffer();
+            const responseEnd = {
+                type: 'http_response_end',
+                rid: requestId
+            };
+            if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+                this.ws.send(JSON.stringify(responseEnd));
+            }
+            this.activeV2Responses.delete(requestId);
+        });
+        proxyRes.on('error', (error) => {
+            this.log.error('Error in v2 response stream', { requestId, error: error.message });
+            this.activeV2Responses.delete(requestId);
+        });
+    }
+    _handleV1Response(proxyRes, requestId) {
+        const responseChunks = [];
+        let bufferedBytes = 0;
+        proxyRes.on('data', (chunk) => {
+            responseChunks.push(chunk);
+            bufferedBytes += chunk.length;
+            if (bufferedBytes >= V2_THRESHOLD_BYTES && this._canUseV2()) {
+                this.log.warn('V1 response exceeded 8 MiB threshold, aborting', { requestId, bufferedBytes });
+            }
+        });
+        proxyRes.on('end', () => {
+            this.lastActivityMs = Date.now();
+            const headerArray = Object.entries(proxyRes.headers).map(([name, value]) => [name, value]);
+            const bodyBuffer = Buffer.concat(responseChunks);
+            const bodyBase64 = bodyBuffer.length ? bodyBuffer.toString('base64') : '';
+            const responseData = {
+                t: 'http_response',
+                rid: requestId,
+                s: proxyRes.statusCode,
+                h: headerArray,
+                b: bodyBase64
+            };
+            const frame = JSON.stringify(responseData);
+            if (Buffer.byteLength(frame) > V1_MAX_FRAME_BYTES) {
+                this.log.error('v1.response.too_large', { requestId, bodyBytes: bodyBuffer.length, frameBytes: Buffer.byteLength(frame), httpWsVersion: this.httpWsVersion });
+                this.sendTunnelError(requestId, 502);
+                return;
+            }
+            if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+                this.ws.send(frame);
+            }
+        });
+    }
+    close() {
+        this.shouldReconnect = false;
+        if (this.reconnectTimer) {
+            clearTimeout(this.reconnectTimer);
+            this.reconnectTimer = null;
+        }
+        if (this.refreshTimer) {
+            clearTimeout(this.refreshTimer);
+            this.refreshTimer = null;
+        }
+        if (this.refreshRetryTimer) {
+            clearTimeout(this.refreshRetryTimer);
+            this.refreshRetryTimer = null;
+        }
+        clearAllWaiters();
+        this.reauthInFlight = null;
+        this.stopHeartbeat();
+        if (this.ws) {
+            this.ws.close();
+        }
+    }
+    getHeartbeatInterval() {
+        const interval = process.env.ASYX_TUNNEL_HEARTBEAT_SEC || '30';
+        const intervalMs = Number(interval) * 1000;
+        return !(intervalMs > 0) ? Infinity : intervalMs;
+    }
+    startHeartbeat() {
+        this.stopHeartbeat();
+        const interval = this.getHeartbeatInterval();
+        if (interval === Infinity) {
+            this.log.debug('Heartbeat disabled (ASYX_TUNNEL_HEARTBEAT_SEC <= 0)');
+            return;
+        }
+        this.lastInboundMs = Date.now();
+        this.heartbeatTimer = setInterval(() => {
+            this.sendHeartbeat();
+        }, interval);
+        this.log.debug({ interval }, 'tunnel heartbeat started');
+    }
+    sendHeartbeat() {
+        if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
+            return;
+        }
+        const interval = this.getHeartbeatInterval();
+        const silentMs = Date.now() - (this.lastInboundMs || 0);
+        if (silentMs > 3 * interval) {
+            this.log.warn({ silentMs }, 'http.ws.liveness_timeout');
+            this.stopHeartbeat();
+            this.ws.terminate();
+            return;
+        }
+        try {
+            this.ws.ping();
+            this.log.debug({ interval }, 'tunnel heartbeat ping sent');
+        }
+        catch (err) {
+            this.log.debug({ err: err?.message }, 'tunnel heartbeat ping failed');
+        }
+    }
+    stopHeartbeat() {
+        if (this.heartbeatTimer) {
+            clearInterval(this.heartbeatTimer);
+            this.heartbeatTimer = null;
+            this.log.debug('tunnel heartbeat stopped');
+        }
+    }
+}

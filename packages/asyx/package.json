@@ -1,0 +1,102 @@
+{
+  "name": "asyx",
+  "version": "0.11.2",
+  "description": "Asyx tunnel CLI — secure localhost exposure (HTTP, TCP, UDP)",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/asyx-ai/asyx",
+    "directory": "packages/asyx"
+  },
+  "type": "module",
+  "homepage": "https://www.asyx.ai/docs",
+  "bugs": {
+    "url": "https://www.asyx.ai/docs",
+    "email": "security@asyx.ai"
+  },
+  "keywords": [
+    "asyx",
+    "cli",
+    "tunnel",
+    "mqtt",
+    "relay",
+    "localhost",
+    "ngrok-alternative"
+  ],
+  "bin": {
+    "asyx": "bin/asyx.js"
+  },
+  "engines": {
+    "node": ">=18.17"
+  },
+  "sideEffects": false,
+  "private": false,
+  "files": [
+    "bin/",
+    "src/commands/.gitkeep",
+    "src/commands/account.js",
+    "src/commands/app.js",
+    "src/commands/in-use-messages.js",
+    "src/commands/mqtt-broker.js",
+    "src/commands/mqtt.js",
+    "src/commands/name.js",
+    "src/commands/reject-messages.js",
+    "src/commands/setup.js",
+    "src/commands/sts.js",
+    "src/commands/tunnel.js",
+    "src/commands/validate-target-host.js",
+    "src/lib/.gitkeep",
+    "src/lib/aws-iot-config.js",
+    "src/lib/certs.js",
+    "src/lib/csr.js",
+    "src/lib/device.js",
+    "src/lib/ids.js",
+    "src/lib/naming.js",
+    "src/lib/pairing.js",
+    "src/lib/shared-transport.js",
+    "src/main.js",
+    "AGENTS.md",
+    "LICENSE",
+    "NOTICE",
+    "README.md",
+    "SECURITY.md",
+    "vendor/"
+  ],
+  "dependencies": {
+    "@asyx/mqtt-broker-aws": "^0.1.2",
+    "@asyx/mqtt-client": "^0.1.2",
+    "@asyx/mqtt-core": "^0.1.2",
+    "@peculiar/x509": "^1.14.0",
+    "chalk": "^5.3.0",
+    "hw-fingerprint": "^3.2.0",
+    "jose": "^5.10.0",
+    "mqtt": "^5.3.4",
+    "open": "^9.1.0",
+    "ulid": "^2.4.0",
+    "ws": "^8.14.2",
+    "zod": "3.23.8"
+  },
+  "scripts": {
+    "build": "npm install",
+    "postinstall": "node -e \"console.log('✅ asyx installed')\"",
+    "check": "node ./src/main.js --version",
+    "pretest": "npm --prefix ../../packages/tunnel-core run build && npm --prefix ../../packages/mqtt-client run build >/dev/null && npm --prefix ../../packages/mqtt-broker-aws run build >/dev/null",
+    "test": "NODE_OPTIONS=\"--experimental-vm-modules --max-old-space-size=8192\" jest --runInBand",
+    "pretest:ci": "npm --prefix ../../packages/tunnel-core run build && npm --prefix ../../packages/mqtt-client run build >/dev/null && npm --prefix ../../packages/mqtt-broker-aws run build >/dev/null",
+    "test:ci": "NODE_OPTIONS=\"--experimental-vm-modules --max-old-space-size=8192\" jest --runInBand --forceExit",
+    "test:e2e:httpwsv2": "NODE_OPTIONS=\"--experimental-vm-modules --max-old-space-size=8192\" jest --runInBand --testPathIgnorePatterns=/node_modules/ --testMatch='**/test/e2e/**/*.e2e.test.js'",
+    "pack:verify": "node scripts/pack-verify.mjs",
+    "prepublishOnly": "npm run test:ci -- --silent --reporters=summary && npm run pack:verify && npm run release:smoke",
+    "prepack": "node scripts/prepack.mjs",
+    "postpack": "node scripts/postpack.mjs",
+    "test:characterization": "NODE_OPTIONS=\"--experimental-vm-modules --max-old-space-size=8192\" jest --runInBand test/characterization",
+    "release:smoke": "node scripts/release-smoke.mjs"
+  },
+  "devDependencies": {
+    "@jest/globals": "^30.2.0",
+    "jest": "^30.2.0"
+  },
+  "imports": {
+    "#tunnel-core/*": "./vendor/tunnel-core/dist/*"
+  }
+}

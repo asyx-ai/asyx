@@ -1,0 +1,42 @@
+# Security Policy
+
+Last updated: 2026-11-25
+
+## Reporting a Vulnerability
+
+- Email security@asyx.ai with detailed findings; include reproduction steps and affected environments.
+- Do **not** open public GitHub/npm issues for security-sensitive reports.
+- We acknowledge submissions within 2 business days and coordinate remediation timelines privately.
+
+## Supported Builds
+
+- The Asyx CLI is in public beta. Only the latest published npm package receives security updates.
+- Create an account at https://www.asyx.ai/register (email + magic link; no invite code). Each device gets its own hostname, chosen at `asyx setup`.
+
+## Device-Bound Credentials
+
+- `asyx setup` issues a unique device certificate, stored under `~/.asyx/certs/<clientId>/`. The private key is generated on the machine and never leaves it.
+- A device is added only after a signed-in person presses **Approve** on www.asyx.ai and enters the short code printed in the terminal that started the setup. Never approve a setup link someone else sent you.
+- Re-running `asyx setup` on the same machine keeps its device id and renews its certificate.
+- Certificates cannot be reused on other machines; copying the directory fails policy checks. Re-run `asyx setup` on each host instead.
+- Remove local material by deleting the cert directory (`rm -rf ~/.asyx/certs/<clientId>`). The next setup reinstates access.
+
+## Hardware Fingerprint Privacy
+
+- The CLI derives a minimal hardware fingerprint using the `hw-fingerprint` library and a curated list of non-sensitive attributes.
+- Fingerprint data is hashed locally with SHA-256 and a public salt tied to the client ID; raw hardware fields never leave the device.
+- If fingerprint collection fails, the CLI falls back to `fph: "unavailable"` and prompts the user to re-run setup.
+
+## Auth & Tunnel Lifecycle
+
+- Browser-based registration uses passwordless magic links. Future releases will extend this model to downstream tunnel access through Asyx Quickpass.
+- Tunnel sessions rely on automatically refreshed JWTs delivered over the Asyx messaging queue. The CLI stops attempting reconnects after bounded retries to avoid uncontrolled traffic bursts.
+- Heartbeats are rate-governed server side and cannot be tuned or disabled via CLI flags.
+
+## Disclosure Guidelines
+
+- Allow the Asyx security team reasonable time to triage before sharing details.
+- Avoid exploiting issues beyond minimally necessary proof-of-concept steps.
+- Coordinate public communication with the Asyx team once a fix is available.
+
+Thank you for helping us keep the Asyx platform secure.
