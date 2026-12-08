@@ -454,6 +454,8 @@ export class HttpTunnel {
                 catch (_) { }
                 this.ws = null;
             }
+            this._wsAuth = this.headers.Authorization;
+            this._wsUrl = this.relayUrl;
             this.ws = new WebSocket(this.relayUrl, {
                 headers: this.headers,
                 rejectUnauthorized: process.env.ASYX_TLS_INSECURE !== '1'
@@ -461,6 +463,8 @@ export class HttpTunnel {
             this.ws.on('open', () => {
                 this.log.info({ relayUrl: this.relayUrl, localPort: this.localPort }, 'Tunnel WS open - proxy mode active');
                 this.retryCount = 0;
+                for (const notify of (this._openWaiters || []).splice(0))
+                    notify();
                 this.httpWsVersion = null;
                 this._helloAttempts = 0;
                 this._sendHello();
@@ -538,6 +542,44 @@ export class HttpTunnel {
                 this.scheduleReconnect(null, err.message);
             });
         });
+    }
+    async connectWithRenewedToken(timeoutMs = 30000) {
+        if (!this.shouldReconnect)
+            return false;
+        const auth = this.headers?.Authorization;
+        const url = this.relayUrl;
+        const current = () => this._wsAuth === auth && this._wsUrl === url;
+        const state = this.ws ? this.ws.readyState : WebSocket.CLOSED;
+        if (state === WebSocket.OPEN) {
+            if (current())
+                return true;
+            this._attemptConnect().catch(() => { });
+        }
+        else if (state !== WebSocket.CONNECTING && !this.reconnectTimer) {
+            this.scheduleReconnect(null, 'renewal');
+        }
+        for (;;) {
+            const opened = await new Promise((resolve) => {
+                const timer = setTimeout(() => { done(false); }, timeoutMs);
+                const notify = (v = true) => done(v);
+                const done = (v) => { clearTimeout(timer); this._openWaiters = (this._openWaiters || []).filter((w) => w !== notify); resolve(v); };
+                (this._openWaiters ||= []).push(notify);
+            });
+            if (!opened)
+                return false;
+            if (current())
+                return true;
+            if (this._wsUrl === url) {
+                const ok = await this.reauthInBand(this.jwt, null, 'renewal_after_reconnect').catch(() => false);
+                if (ok) {
+                    this._wsAuth = auth;
+                    return true;
+                }
+            }
+            if (!this.shouldReconnect)
+                return false;
+            this._attemptConnect().catch(() => { });
+        }
     }
     scheduleReconnect(code, reason) {
         if (!this.shouldReconnect) {
@@ -699,6 +741,7 @@ export class HttpTunnel {
             const refreshPayload = {
                 requestId: refreshRequestId,
                 refreshOf: leaseId,
+                ...(this.instanceId ? { instanceId: this.instanceId } : {}),
                 proto: 'http',
                 localPort: this.localPort,
                 clientId: this.deviceId,
@@ -865,6 +908,7 @@ export class HttpTunnel {
                 const refreshPayload = {
                     requestId: refreshRequestId,
                     refreshOf: leaseId,
+                    ...(this.instanceId ? { instanceId: this.instanceId } : {}),
                     reconnect: false,
                     proto: 'http',
                     localPort: this.localPort,
@@ -1319,6 +1363,8 @@ export class HttpTunnel {
         }
         clearAllWaiters();
         this.reauthInFlight = null;
+        for (const notify of (this._openWaiters || []).splice(0))
+            notify(false);
         this.stopHeartbeat();
         if (this.ws) {
             this.ws.close();

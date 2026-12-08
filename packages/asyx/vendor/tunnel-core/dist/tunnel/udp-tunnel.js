@@ -169,6 +169,11 @@ export class UdpTunnel {
             const old = this.ws;
             old.removeAllListeners();
             old.on('error', () => { });
+            try {
+                if (old.readyState === WebSocket.OPEN || old.readyState === WebSocket.CONNECTING)
+                    old.terminate?.();
+            }
+            catch (_) { }
             this.ws = null;
         }
         const wsOptions = {
@@ -565,6 +570,7 @@ export class UdpTunnel {
         if (this.flowIdleTimeoutMs <= 0) {
             return;
         }
+        this.stopFlowCleanup();
         this.flowCleanupTimer = setInterval(() => {
             const now = Date.now();
             const expiredFlows = [];

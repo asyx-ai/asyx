@@ -49,6 +49,7 @@ async function defaultKeyAndCsr(appId, dir) {
     return ensureKeyAndCsr(appId, { dir });
 }
 const REFUSALS = {
+    no_tunnel_plan: 'This account has no tunnel plan, so it cannot use tunnels.',
     devices_only: 'Only a device can create apps. Run this on a computer set up with asyx setup.',
     identity_refused: 'The service did not accept this device\'s certificate. Run asyx setup again.',
     account_not_migrated: 'This device is not set up for your account yet. Run asyx setup again; if that does not help, contact support@asyx.ai.',
@@ -229,7 +230,7 @@ export async function cmdAppCreate(args, { home = os.homedir(), cwd = process.cw
     }
     if (!o.json) {
         if (e === 'address_limit_reached')
-            err(`Your plan allows ${r.limit} addresses and they are all in use. Delete one in the console first, or use --address <existing>.`);
+            err(`Your plan${r.plan ? `, ${r.plan},` : ''} allows ${r.limit} ${r.limit === 1 ? 'address' : 'addresses'} and they are all in use. Delete one in the console first, or use --address <existing>.`);
         else if (e === 'address_has_app')
             err(`${r.address} already has an app (${r.app}). An address has at most one app; to replace that app, add --replace.`);
         else

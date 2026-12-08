@@ -316,7 +316,11 @@ export class HttpTunnelHandle extends LifecycleEmitter {
                     }
                 }
                 logger.debug('jwt.refresh.reconnect', { leaseId: newAssignment.leaseId });
-                await tunnelInstanceRef.tunnel._attemptConnect();
+                const connected = await tunnelInstanceRef.tunnel.connectWithRenewedToken();
+                if (!connected) {
+                    logger.info('jwt.refresh.reconnect_pending', { leaseId: newAssignment.leaseId });
+                    return expMs;
+                }
             }
             logger.debug('jwt.refresh.success', { method: 'reconnect', leaseId: newAssignment.leaseId });
             return expMs;
@@ -411,6 +415,8 @@ export class HttpTunnelHandle extends LifecycleEmitter {
                 let error;
                 if (e && e.code === 'SETUP_REQUIRED')
                     error = new SetupRequiredError('setup_required', e.message, { cause: e });
+                else if (e && e.name === 'RefusedError')
+                    error = e;
                 else if (e && typeof e.code === 'string' && e.code.startsWith('ERROR_'))
                     error = new RefusedError(e.code, e.message, { cause: e });
                 else
@@ -477,6 +483,8 @@ export class HttpTunnelHandle extends LifecycleEmitter {
             catch { }
             if (error?.code === 'address_in_use')
                 throw error;
+            if (error?.name === 'RefusedError')
+                throw error;
             throw new ConnectionError('assignment_failed', error.message, { cause: error });
         }
         const { HttpTunnel } = await import('../tunnel/http-tunnel.js');
@@ -512,7 +520,9 @@ export class HttpTunnelHandle extends LifecycleEmitter {
                 t.relayUrl = next.relayUrl;
                 t.headers = { 'Authorization': `Bearer ${next.jwt}`, 'X-Asyx-DeviceId': deviceIdRef, 'X-Asyx-RequestId': next.requestId };
                 t.jwtMeta = { token: next.jwt, expMs };
-                await t._attemptConnect();
+                const connected = await t.connectWithRenewedToken();
+                if (!connected)
+                    logger.info('http.reopen.reconnect_pending', { leaseId: next.leaseId, relayId: next.relayId });
             }
             this.assignment = next;
             logger.info('http.reopen.ok', { leaseId: next.leaseId, relayId: next.relayId });

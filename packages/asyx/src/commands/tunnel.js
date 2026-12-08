@@ -55,7 +55,7 @@ export default async function tunnel(args = []) {
                         nothing runs on it); without it, the address keeps its own port
   --replace             take over this address's running tunnel of the same kind (it is told and stops)
   --wait                if the address already runs this kind, keep trying every 30 s instead of exiting
-  --json                print refusals as JSON
+  --json                print refusals and the HTTP live address as JSON
 
 For TCP and UDP the port is the address: any of your hostnames with that port reaches the same tunnel,
 and the hostname you open it under is a label you change by naming the port.
@@ -563,7 +563,7 @@ async function httpTunnel(localPort, secGroupSlug) {
     if (secGroupSlug && assignment.quickpassSlug) {
         process.stdout.write(`🛡️ QuickPass secured (group=${assignment.quickpassSlug})\n`);
     }
-    process.stdout.write(httpLiveLines(assignment, localPort));
+    process.stdout.write(tunnelOutput.json ? httpLiveJson(assignment, localPort) : httpLiveLines(assignment, localPort));
     const logLevel = (process.env.ASYX_LOG_LEVEL || process.env.LOG_LEVEL || 'warn').toLowerCase();
     if (logLevel === 'info' || logLevel === 'debug') {
         process.stdout.write(`   Relay: ${assignment.relayId}\n`);
@@ -916,6 +916,10 @@ export function httpLiveLines(assignment, localPort) {
     return publicHost
         ? `🌐 Tunnel live at https://${publicHost}\n   Forwarding to http://localhost:${localPort}\n`
         : `🌐 Tunnel live at http://localhost:${localPort}\n`;
+}
+export function httpLiveJson(assignment, localPort) {
+    const publicHost = typeof assignment?.fqdn === 'string' && assignment.fqdn.trim() ? assignment.fqdn.trim() : null;
+    return JSON.stringify({ event: 'live', kind: 'http', url: publicHost ? `https://${publicHost}` : null, hostname: publicHost, localPort }) + '\n';
 }
 export function minecraftMoveLine(portMoved) {
     const m = portMoved?.minecraft;

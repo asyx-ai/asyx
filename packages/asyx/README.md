@@ -223,6 +223,7 @@ Stop that tunnel first, or add --replace to take over.
 - **`--replace`** takes over on purpose (for example when you move a service to another computer). The old tunnel is told who replaced it, stops, and does not reconnect.
 - **`--wait`** keeps trying every 30 seconds instead of exiting, for scripts that should start as soon as the address is free.
 - **`--json`** prints the refusal as `{"error":"address_in_use","kind","hostname","since","machine","sameComputer","localPort","retryable"}` (and `{"error":"replaced",…}` for a tunnel that was taken over).
+- With **`--json`**, a live HTTP tunnel prints `{"event":"live","kind":"http","url":"https://<address>","hostname","localPort"}` instead of the live lines.
 
 A refused tunnel and a replaced tunnel exit with code **75** ("try again later").
 
@@ -255,6 +256,18 @@ asyx tunnel --minecraft --to <hostname> [--port <n>] [--name <alias>]
 ```
 
 ---
+
+## What's new in 0.11.4
+
+**Tunnels keep renewing through a relay restart** — if the relay restarts at the moment an HTTP tunnel renews its token, the tunnel reconnects with the new token as soon as the relay is back and keeps renewing. Before, such a tunnel could stop renewing and drop when its token ran out.
+
+**Coming back after a closed lease is more robust** — an HTTP tunnel whose lease was closed reopens even when the relay is briefly unreachable at that moment, and TCP and UDP tunnels end the old relay connection as they move to the new lease.
+
+**Plan refusals in words** — if your account has no tunnel plan, or your plan does not include this kind of tunnel, the CLI says so and stops. When all the addresses your plan allows are in use, the message names your plan.
+
+**Renewals stay with their tunnel** — each HTTP tunnel's renewals name the tunnel they belong to, so several tunnels on one computer each keep their own lease.
+
+**The live address in JSON** — with `--json`, a live HTTP tunnel prints one JSON line with its public address and local port, for scripts and agents.
 
 ## What's new in 0.9.2
 

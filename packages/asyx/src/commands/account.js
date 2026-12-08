@@ -12,6 +12,7 @@ async function defaultSend(credentials, command) {
     return sendAccountCommand({ credentials, command, logger });
 }
 const REFUSALS = {
+    no_tunnel_plan: 'This account has no tunnel plan, so it cannot use tunnels.',
     app_not_allowed: 'An app cannot change the account. Run this on a device, or use the console.',
     identity_inactive: 'This device has been removed from its account. Run asyx setup to set it up again.',
     identity_refused: 'The service did not accept this device\'s certificate. Run asyx setup again.',
@@ -61,7 +62,7 @@ export async function runAccountCommand(command, { json = false, send = defaultS
     }
     if (!json) {
         if (e === 'address_limit_reached')
-            err(`Your plan allows ${r.limit} addresses and they are all in use. Delete one in the console (${CONSOLE}) first.`);
+            err(`Your plan${r.plan ? `, ${r.plan},` : ''} allows ${r.limit} ${r.limit === 1 ? 'address' : 'addresses'} and they are all in use. Delete one in the console (${CONSOLE}) first.`);
         else if (e === 'port_live')
             err(`${String(r.kind).toUpperCase()} port ${r.port} is in use by a running tunnel${r.address ? ` on ${r.address}` : ''}. Stop that tunnel first.`);
         else if (e === 'port_not_assigned')

@@ -48,3 +48,13 @@ const fresh = await asyx.rotate({
 The new key is made on this machine and never leaves it. The old certificate keeps working until the
 first request over the new one, then it is switched off. If `save` throws, nothing changes and the
 unused new certificate expires after about 10 minutes. `rotate()` without `save` refuses.
+
+## What's new in 0.2.4
+
+**Tunnels keep renewing through a relay restart** — if the relay restarts at the moment a tunnel renews its token, the tunnel reconnects with the new token as soon as the relay is back and keeps renewing. Before, such a tunnel could stop renewing and drop when its token ran out.
+
+**`close()` returns promptly** — closing a tunnel while it waits for the relay ends the wait at once, so your process can exit.
+
+**Coming back after a closed lease is more robust** — a tunnel whose lease was closed reopens even when the relay is briefly unreachable at that moment.
+
+Already in earlier versions: `close()` tells the cloud the tunnel stopped, so its address is free for the next start at once, and a tunnel whose lease was closed (for example after the computer slept through it) reopens on the same address by itself, emits `reopened`, and emits `reopen_refused` with the reason when the cloud refuses.

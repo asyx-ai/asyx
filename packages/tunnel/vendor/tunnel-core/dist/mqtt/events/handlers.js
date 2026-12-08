@@ -5,6 +5,7 @@ import { RefusedError } from "../../errors.js";
 export const FATAL_REJECT_CODES = new Set([
     'invalid_secgroup', 'tcp_port_out_of_block', 'tcp_port_already_in_use', 'tcp_port_block_exhausted_for_tenant',
     'tcp_port_block_exhausted', 'tcp_port_capacity_exhausted', 'tenant_tcp_lease_limit_reached',
+    'no_tunnel_plan', 'protocol_not_in_plan',
 ]);
 let openRejectReporter = null;
 let replacedReporter = null;
@@ -193,8 +194,15 @@ const registry = {
             await openRejectReporter(report);
             return;
         }
-        if (report.fatal)
-            throw new RefusedError(code, `coordinator refused the open: ${d.reason}`, { details: d });
+        if (report.fatal) {
+            const err = new RefusedError(code, `coordinator refused the open: ${d.reason}`, { details: d });
+            if (e.requestId) {
+                const { rejectAssignment } = await import('../../state/assignment.js');
+                if (rejectAssignment(e.requestId, err))
+                    return;
+            }
+            throw err;
+        }
     },
     async replaced(e) {
         const d = e.data || {};

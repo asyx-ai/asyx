@@ -84,6 +84,11 @@ export class TcpTunnel {
                 const old = this.ws;
                 old.removeAllListeners();
                 old.on('error', () => { });
+                try {
+                    if (old.readyState === WebSocket.OPEN || old.readyState === WebSocket.CONNECTING)
+                        old.terminate?.();
+                }
+                catch (_) { }
                 this.ws = null;
             }
             let wsUrl = this.relayUrl;

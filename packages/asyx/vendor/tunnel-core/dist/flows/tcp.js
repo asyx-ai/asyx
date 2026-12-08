@@ -291,6 +291,8 @@ export class TcpTunnelHandle extends LifecycleEmitter {
                 let error;
                 if (e && e.code === 'SETUP_REQUIRED')
                     error = new SetupRequiredError('setup_required', e.message, { cause: e });
+                else if (e && e.name === 'RefusedError')
+                    error = e;
                 else if (e && typeof e.code === 'string' && e.code.startsWith('ERROR_'))
                     error = new RefusedError(e.code, e.message, { cause: e });
                 else
@@ -387,6 +389,7 @@ export class TcpTunnelHandle extends LifecycleEmitter {
                     throw e;
                 }
                 setA(instanceIdRef.instanceId, next);
+                this.assignment = { ...(this.assignment || {}), ...next };
                 logger.info('tcp.reassign.ok', { leaseId: next.leaseId, relayId: next.relayId, publicPort: next.publicPort });
                 this.emit('reopened', { leaseId: next.leaseId, relayId: next.relayId, publicPort: next.publicPort });
                 return { relayUrl: next.relayUrl, jwt: next.jwt, leaseId: next.leaseId, relayId: next.relayId };
@@ -448,6 +451,8 @@ export class TcpTunnelHandle extends LifecycleEmitter {
                 await core.end();
             }
             catch { }
+            if (error?.name === 'RefusedError')
+                throw error;
             throw new ConnectionError('assignment_failed', error.message, { cause: error });
         }
         const { TcpTunnel } = await import('../tunnel/tcp-tunnel.js');

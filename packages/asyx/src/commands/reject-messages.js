@@ -116,6 +116,12 @@ export function printOpenReject({ code, reason, data }) {
             process.exit(1);
             return;
         }
+        case 'no_tunnel_plan':
+        case 'protocol_not_in_plan': {
+            process.stderr.write(`${d.message || (reason === 'no_tunnel_plan' ? 'This account has no tunnel plan, so it cannot use tunnels.' : `Your plan does not include ${String(d.protocol || 'this kind of').toUpperCase()} tunnels.`)}\n`);
+            process.exit(1);
+            return;
+        }
         case 'account_not_migrated': {
             process.stderr.write(`${d.message || 'This device is not set up for your account yet. Run asyx setup again on this computer; if that does not help, contact support@asyx.ai.'}\n`);
             process.exit(1);
