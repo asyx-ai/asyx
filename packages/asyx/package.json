@@ -1,6 +1,6 @@
 {
   "name": "asyx",
-  "version": "0.11.4",
+  "version": "0.12.0",
   "description": "Asyx tunnel CLI — secure localhost exposure (HTTP, TCP, UDP)",
   "license": "Apache-2.0",
   "repository": {

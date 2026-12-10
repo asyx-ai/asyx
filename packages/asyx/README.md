@@ -257,6 +257,10 @@ asyx tunnel --minecraft --to <hostname> [--port <n>] [--name <alias>]
 
 ---
 
+## What's new in 0.12.0
+
+**Small requests are no longer held behind a large download** — while one visitor downloads a large response through an HTTP tunnel, other requests on the same tunnel keep being answered instead of waiting for the whole download to finish. Large downloads keep their speed. Earlier versions keep the old behaviour, so update to get this.
+
 ## What's new in 0.11.4
 
 **Tunnels keep renewing through a relay restart** — if the relay restarts at the moment an HTTP tunnel renews its token, the tunnel reconnects with the new token as soon as the relay is back and keeps renewing. Before, such a tunnel could stop renewing and drop when its token ran out.

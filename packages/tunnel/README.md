@@ -49,6 +49,10 @@ The new key is made on this machine and never leaves it. The old certificate kee
 first request over the new one, then it is switched off. If `save` throws, nothing changes and the
 unused new certificate expires after about 10 minutes. `rotate()` without `save` refuses.
 
+## What's new in 0.2.5
+
+**Small requests are no longer held behind a large download** — while one visitor downloads a large response through a tunnel, other requests on the same tunnel keep being answered instead of waiting for the whole download to finish. Large downloads keep their speed. Earlier versions keep the old behaviour, so update to get this.
+
 ## What's new in 0.2.4
 
 **Tunnels keep renewing through a relay restart** — if the relay restarts at the moment a tunnel renews its token, the tunnel reconnects with the new token as soon as the relay is back and keeps renewing. Before, such a tunnel could stop renewing and drop when its token ran out.

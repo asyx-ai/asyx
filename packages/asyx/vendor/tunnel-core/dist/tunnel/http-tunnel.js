@@ -4,6 +4,16 @@ import { sendControlAndWaitAck, dispatchControlFrame, clearAllWaiters } from './
 import { LocalPortSink } from './request-sink.js';
 import { HTTPWS_V2_TARGET_CHUNK_BYTES, HTTPWS_V2_MAX_CHUNK_BYTES, HTTP_BODY_CHUNK } from './httpws-constants.js';
 const V2_THRESHOLD_BYTES = 8 * 1024 * 1024;
+const SEND_BOUND_BYTES = 1024 * 1024;
+const RESPONSE_PAUSE_BYTES = 256 * 1024;
+const RESPONSE_RESUME_BYTES = 64 * 1024;
+const CONSUMED_REPORTS_CAPABILITY = 'consumed-reports';
+const CONSUMED_LIMIT_BYTES = 1024 * 1024;
+const CONSUMED_LIMIT_CEILING_BYTES = 8 * 1024 * 1024;
+const CONSUMED_RATE_MIN_SPAN_MS = 1000;
+const CONSUMED_RATE_WINDOW_MS = 4000;
+const CONSUMED_GAP_SAMPLES = 8;
+const CONSUMED_IDLE_RESET_MS = 5000;
 const RELAY_MAX_MESSAGE_BYTES = 16 * 1024 * 1024;
 const V1_MAX_FRAME_BYTES = RELAY_MAX_MESSAGE_BYTES - 64 * 1024;
 const HELLO_RETRY_MS = 3000;
@@ -104,6 +114,203 @@ export class HttpTunnel {
         this.reauthInFlight = null;
         this.httpWsVersion = null;
         this.activeV2Responses = new Map();
+        this._sendQueues = new Map();
+        this._sendTurns = [];
+        this.sendBoundBytes = SEND_BOUND_BYTES;
+        this.consumedLimitMinBytes = CONSUMED_LIMIT_BYTES;
+        this.consumedLimitCeilingBytes = CONSUMED_LIMIT_CEILING_BYTES;
+        this._clock = () => performance.now();
+        this._resetConsumed();
+    }
+    _resetConsumed() {
+        this._consumedReports = false;
+        this._bodySent = 0;
+        this._bodyReported = 0;
+        this.consumedLimitBytes = this.consumedLimitMinBytes;
+        this._sendMarks = [];
+        this._minReportDelayMs = Infinity;
+        this._reportGapsMs = [];
+        this._lastReportAt = null;
+        this._ratePoints = [];
+        this._consumedHeld = false;
+        this._consumedLastActivity = this._clock();
+    }
+    _consumedIdleCheck() {
+        if (!this._consumedReports || this._bodyOutstanding() > 0)
+            return;
+        if (this._clock() - this._consumedLastActivity < CONSUMED_IDLE_RESET_MS)
+            return;
+        this._minReportDelayMs = Infinity;
+        this._ratePoints = [];
+        this._reportGapsMs = [];
+        this._lastReportAt = null;
+        if (this.consumedLimitBytes !== this.consumedLimitMinBytes) {
+            this.consumedLimitBytes = this.consumedLimitMinBytes;
+            this.log.debug('consumed_reports.limit', { limitBytes: this.consumedLimitBytes, reason: 'idle' });
+        }
+    }
+    _updateConsumedLimit(total) {
+        const now = this._clock();
+        this._consumedLastActivity = now;
+        let mark = null;
+        while (this._sendMarks.length > 0 && this._sendMarks[0].cum <= total)
+            mark = this._sendMarks.shift();
+        if (mark)
+            this._minReportDelayMs = Math.min(this._minReportDelayMs, now - mark.t);
+        if (this._lastReportAt !== null) {
+            this._reportGapsMs.push(now - this._lastReportAt);
+            if (this._reportGapsMs.length > CONSUMED_GAP_SAMPLES)
+                this._reportGapsMs.shift();
+        }
+        this._lastReportAt = now;
+        this._ratePoints.push({ t: now, total });
+        const held = this._consumedHeld;
+        this._consumedHeld = false;
+        if (!Number.isFinite(this._minReportDelayMs) || this._reportGapsMs.length === 0)
+            return;
+        const cycleMs = this._minReportDelayMs + Math.min(...this._reportGapsMs);
+        const windowMs = Math.max(CONSUMED_RATE_WINDOW_MS, 4 * cycleMs);
+        while (this._ratePoints.length > 2 && this._ratePoints[1].t <= now - windowMs)
+            this._ratePoints.shift();
+        const first = this._ratePoints[0];
+        if (first.t > now - Math.max(CONSUMED_RATE_MIN_SPAN_MS, 2 * cycleMs))
+            return;
+        const rate = ((total - first.total) * 1000) / (now - first.t);
+        const min = this.consumedLimitMinBytes;
+        const max = this.consumedLimitCeilingBytes;
+        const target = Math.min(max, Math.max(min, (2 * rate * cycleMs) / 1000));
+        const limit = this.consumedLimitBytes;
+        let next = limit;
+        if (target > limit && held)
+            next = Math.min(target, 2 * limit);
+        else if (target < limit)
+            next = Math.max(target, limit - limit / 8);
+        next = Math.round(Math.min(max, Math.max(min, next)));
+        if (next !== limit) {
+            this.consumedLimitBytes = next;
+            this.log.debug('consumed_reports.limit', { limitBytes: next, rateBps: Math.round(rate), cycleMs: Math.round(cycleMs) });
+        }
+    }
+    _bodyOutstanding() {
+        return Math.max(0, this._bodySent - this._bodyReported);
+    }
+    _fitsConsumedLimit(body) {
+        if (!this._consumedReports || !(body > 0))
+            return true;
+        const outstanding = this._bodyOutstanding();
+        return outstanding === 0 || outstanding + body <= this.consumedLimitBytes;
+    }
+    _handleConsumed(msg) {
+        if (!this._consumedReports)
+            return;
+        const total = Math.min(Number(msg.bytes), this._bodySent);
+        if (!Number.isFinite(total) || total <= this._bodyReported)
+            return;
+        this._bodyReported = total;
+        this._updateConsumedLimit(total);
+        this._pumpSends();
+    }
+    _wsBuffered() {
+        const b = this.ws?.bufferedAmount;
+        return Number.isFinite(b) ? b : 0;
+    }
+    _queueResponseFrame(rid, data, { binary = false, last = false, origin = null, body = 0 } = {}) {
+        let q = this._sendQueues.get(rid);
+        if (!q) {
+            q = { frames: [], bytes: 0, origin: null, paused: false, inTurn: false };
+            this._sendQueues.set(rid, q);
+        }
+        if (origin)
+            q.origin = origin;
+        const len = typeof data === 'string' ? Buffer.byteLength(data) : data.length;
+        q.frames.push({ data, binary, last, len, body });
+        q.bytes += len;
+        if (!q.inTurn) {
+            q.inTurn = true;
+            this._sendTurns.push(rid);
+        }
+        if (!q.paused && q.bytes > RESPONSE_PAUSE_BYTES && q.origin && typeof q.origin.pause === 'function') {
+            q.origin.pause();
+            q.paused = true;
+        }
+        this._pumpSends();
+    }
+    _pumpSends() {
+        if (this._pumpTimer) {
+            clearTimeout(this._pumpTimer);
+            this._pumpTimer = null;
+        }
+        const ws = this.ws;
+        if (!ws || ws.readyState !== WebSocket.OPEN)
+            return;
+        let waitingForReport = false;
+        this._consumedIdleCheck();
+        while (this._sendTurns.length > 0 && this._wsBuffered() < this.sendBoundBytes) {
+            const rid = this._sendTurns[0];
+            const q = this._sendQueues.get(rid);
+            if (!q || q.frames.length === 0) {
+                this._sendTurns.shift();
+                if (q)
+                    q.inTurn = false;
+                continue;
+            }
+            if (!this._fitsConsumedLimit(q.frames[0].body)) {
+                waitingForReport = true;
+                this._consumedHeld = true;
+                break;
+            }
+            this._sendTurns.shift();
+            const item = q.frames.shift();
+            q.bytes -= item.len;
+            try {
+                ws.send(item.data, item.binary ? { binary: true } : {}, () => this._pumpSends());
+                this._bodySent += item.body;
+                if (this._consumedReports && item.body > 0) {
+                    const t = this._clock();
+                    this._sendMarks.push({ cum: this._bodySent, t });
+                    this._consumedLastActivity = t;
+                }
+            }
+            catch (error) {
+                this.log.error('Failed to send response frame, aborting response', { requestId: rid, error: error.message });
+                this._dropResponse(rid);
+                continue;
+            }
+            if (item.last) {
+                this._sendQueues.delete(rid);
+                if (q.origin && q.paused)
+                    q.origin.resume();
+                continue;
+            }
+            if (q.paused && q.bytes <= RESPONSE_RESUME_BYTES) {
+                q.paused = false;
+                q.origin.resume();
+            }
+            if (q.frames.length > 0)
+                this._sendTurns.push(rid);
+            else
+                q.inTurn = false;
+        }
+        if (this._sendTurns.length > 0 && !waitingForReport) {
+            this._pumpTimer = setTimeout(() => this._pumpSends(), 50);
+            if (typeof this._pumpTimer.unref === 'function')
+                this._pumpTimer.unref();
+        }
+    }
+    _dropResponse(rid) {
+        const q = this._sendQueues.get(rid);
+        this._sendQueues.delete(rid);
+        this._sendTurns = this._sendTurns.filter((r) => r !== rid);
+        if (q?.origin && typeof q.origin.destroy === 'function')
+            q.origin.destroy();
+    }
+    _dropAllResponses() {
+        for (const rid of [...this._sendQueues.keys()])
+            this._dropResponse(rid);
+        if (this._pumpTimer) {
+            clearTimeout(this._pumpTimer);
+            this._pumpTimer = null;
+        }
     }
     _decodeJwtExp(token) {
         try {
@@ -429,6 +636,7 @@ export class HttpTunnel {
         };
         if (this.ws && this.ws.readyState === WebSocket.OPEN) {
             this.ws.send(JSON.stringify(responseData));
+            this._bodySent += Buffer.byteLength(LOCAL_UNAVAILABLE_PAGE, 'utf8');
         }
     }
     async open() {
@@ -466,6 +674,7 @@ export class HttpTunnel {
                 for (const notify of (this._openWaiters || []).splice(0))
                     notify();
                 this.httpWsVersion = null;
+                this._resetConsumed();
                 this._helloAttempts = 0;
                 this._sendHello();
                 this._checkRefreshLeadWindow();
@@ -494,6 +703,10 @@ export class HttpTunnel {
                             this._handleHelloAck(msg);
                             return;
                         }
+                        if (msg.type === 'consumed') {
+                            this._handleConsumed(msg);
+                            return;
+                        }
                         if (msg.type === 'ping') {
                             this.ws.send(JSON.stringify({ type: 'pong' }));
                             return;
@@ -516,6 +729,7 @@ export class HttpTunnel {
                 }
             });
             this.ws.on('close', (code, reason) => {
+                this._dropAllResponses();
                 const reasonStr = reason?.toString() || '';
                 const isNormalClose = code === 1000 && (reasonStr === 'closing' || reasonStr === '');
                 if (isNormalClose) {
@@ -1180,7 +1394,8 @@ export class HttpTunnel {
             type: 'hello',
             protocols: {
                 httpWs: ['v2']
-            }
+            },
+            capabilities: [CONSUMED_REPORTS_CAPABILITY]
         };
         this.ws.send(JSON.stringify(hello));
         this.log.debug('Hello frame sent', { protocols: hello.protocols });
@@ -1206,7 +1421,10 @@ export class HttpTunnel {
             this._helloTimer = null;
         }
         this.httpWsVersion = helloAck.protocols?.httpWs || null;
+        this._consumedReports = Array.isArray(helloAck.capabilities) && helloAck.capabilities.includes(CONSUMED_REPORTS_CAPABILITY);
         this.log.info('Hello ack received', { httpWsVersion: this.httpWsVersion });
+        if (this._consumedReports)
+            this.log.debug('consumed_reports.on', { limitBytes: this.consumedLimitBytes });
         if (this.httpWsVersion !== 'v2') {
             this.log.debug('HTTP-WS v2 not negotiated, will use v1 mode');
         }
@@ -1275,18 +1493,15 @@ export class HttpTunnel {
             this.activeV2Responses.delete(requestId);
             return;
         }
-        this.ws.send(JSON.stringify(responseStart));
+        this._queueResponseFrame(requestId, JSON.stringify(responseStart), { origin: proxyRes });
         let buffer = Buffer.alloc(0);
+        const requestIdBuffer = this._encodeRequestId(requestId);
         const flushBuffer = () => {
             if (buffer.length === 0)
                 return;
             const chunks = this._chunkPayload(buffer);
             for (const chunk of chunks) {
-                if (!this._sendV2Chunk(requestId, chunk)) {
-                    this.log.error('Failed to send v2 chunk, aborting response', { requestId });
-                    this.activeV2Responses.delete(requestId);
-                    return;
-                }
+                this._queueResponseFrame(requestId, Buffer.concat([Buffer.from([HTTP_BODY_CHUNK]), requestIdBuffer, chunk]), { binary: true, body: chunk.length });
             }
             buffer = Buffer.alloc(0);
         };
@@ -1304,9 +1519,7 @@ export class HttpTunnel {
                 type: 'http_response_end',
                 rid: requestId
             };
-            if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-                this.ws.send(JSON.stringify(responseEnd));
-            }
+            this._queueResponseFrame(requestId, JSON.stringify(responseEnd), { last: true });
             this.activeV2Responses.delete(requestId);
         });
         proxyRes.on('error', (error) => {
@@ -1343,7 +1556,7 @@ export class HttpTunnel {
                 return;
             }
             if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-                this.ws.send(frame);
+                this._queueResponseFrame(requestId, frame, { last: true, body: bodyBuffer.length });
             }
         });
     }

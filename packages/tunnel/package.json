@@ -1,6 +1,6 @@
 {
   "name": "@asyx/tunnel",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "description": "Open an Asyx HTTP tunnel from a Node.js app with the app's own identity (asyx app create).",
   "type": "module",
   "main": "src/index.js",
