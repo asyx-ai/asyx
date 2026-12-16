@@ -1,7 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { keepPrivate } from './private-modes.js';
 export function loadAwsIotConfig() {
     const home = process.env.HOME || process.env.USERPROFILE || '.';
+    keepPrivate(process.env.HOME || process.env.USERPROFILE);
     const devPath = join(home, '.asyx', 'device.json');
     const dev = existsSync(devPath) ? JSON.parse(readFileSync(devPath, 'utf8')) : {};
     const clientId = process.env.ASYX_CLIENT_ID || dev.clientId;

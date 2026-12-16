@@ -473,6 +473,19 @@ async function connect() {
     process.once("SIGTERM", onSig);
     await new Promise(() => { });
 }
+function printRefusedRenewal(n) {
+    if (n?.code === 'relay_address_refused')
+        process.stderr.write(`${n.message} This tunnel was not renewed. If it stops, start it again.\n`);
+}
+const REFUSED_ADDRESS_MESSAGE = 'The tunnel service sent an address that is not an Asyx relay, so nothing was connected to it.';
+function printRefusedReopen(r) {
+    if (r?.code === 'reopen_limit')
+        process.stderr.write('The tunnel was closed 3 times in 10 minutes; not reopening again. Start it again when you are ready.\n');
+    else if (r?.code === 'relay_address_refused')
+        process.stderr.write(`${REFUSED_ADDRESS_MESSAGE} If it stops, start it again.\n`);
+    else
+        process.stderr.write(`The tunnel's lease was closed and reopening it was refused (${r?.code || 'refused'}).\n`);
+}
 async function httpTunnel(localPort, secGroupSlug) {
     logger.info("cli.http.start", { localPort, secGroupSlug });
     process.stdout.write(`⚙️ Initializing tunnel on port ${localPort}…\n`);
@@ -500,8 +513,13 @@ async function httpTunnel(localPort, secGroupSlug) {
     });
     handle.on('notice', (n) => { if (n?.code === 'address_in_use_waiting')
         printWaiting(n); });
-    handle.on('reopened', (r) => process.stdout.write(`↻ The tunnel's lease was closed; reopened it${r?.publicPort ? ` on the same port ${r.publicPort}` : ''}.\n`));
-    handle.on('reopen_refused', (r) => process.stderr.write(r?.code === 'reopen_limit' ? 'The tunnel was closed 3 times in 10 minutes; not reopening again. Start it again when you are ready.\n' : `The tunnel's lease was closed and reopening it was refused (${r?.code || 'refused'}).\n`));
+    handle.on('notice', printRefusedRenewal);
+    const shareState = { told: false, group: null };
+    handle.on('reopened', (r) => {
+        process.stdout.write(`↻ The tunnel's lease was closed; reopened it${r?.publicPort ? ` on the same port ${r.publicPort}` : ''}.\n`);
+        noteShareReopen(shareState, 'http', localPort, handle.assignment?.quickpassSlug, handle.assignment?.fqdn, handle.assignment?.publicPort);
+    });
+    handle.on('reopen_refused', printRefusedReopen);
     handle.on('control-connected', () => process.stdout.write("✅ Control-plane sealed\n"));
     handle.on('control-offline', ({ reason }) => process.stderr.write(`[mqtt] Control-plane connection lost: ${reason}\n`));
     handle.on('control-fatal', ({ reason }) => {
@@ -564,6 +582,7 @@ async function httpTunnel(localPort, secGroupSlug) {
         process.stdout.write(`🛡️ QuickPass secured (group=${assignment.quickpassSlug})\n`);
     }
     process.stdout.write(tunnelOutput.json ? httpLiveJson(assignment, localPort) : httpLiveLines(assignment, localPort));
+    tellShare(shareState, 'http', localPort, assignment?.quickpassSlug, assignment?.fqdn, assignment?.publicPort);
     const logLevel = (process.env.ASYX_LOG_LEVEL || process.env.LOG_LEVEL || 'warn').toLowerCase();
     if (logLevel === 'info' || logLevel === 'debug') {
         process.stdout.write(`   Relay: ${assignment.relayId}\n`);
@@ -662,8 +681,13 @@ async function tcpTunnel(localPort, serviceName, kind = null, requestedExternalP
     });
     handle.on('notice', (n) => { if (n?.code === 'address_in_use_waiting')
         printWaiting(n); });
-    handle.on('reopened', (r) => process.stdout.write(`↻ The tunnel's lease was closed; reopened it${r?.publicPort ? ` on the same port ${r.publicPort}` : ''}.\n`));
-    handle.on('reopen_refused', (r) => process.stderr.write(r?.code === 'reopen_limit' ? 'The tunnel was closed 3 times in 10 minutes; not reopening again. Start it again when you are ready.\n' : `The tunnel's lease was closed and reopening it was refused (${r?.code || 'refused'}).\n`));
+    handle.on('notice', printRefusedRenewal);
+    const shareState = { told: false, group: null };
+    handle.on('reopened', (r) => {
+        process.stdout.write(`↻ The tunnel's lease was closed; reopened it${r?.publicPort ? ` on the same port ${r.publicPort}` : ''}.\n`);
+        noteShareReopen(shareState, 'tcp', localPort, handle.assignment?.quickpassSlug, handle.assignment?.fqdn, handle.assignment?.publicPort);
+    });
+    handle.on('reopen_refused', printRefusedReopen);
     handle.on('control-connected', () => process.stdout.write("✅ Control-plane sealed\n"));
     handle.on('control-fatal', ({ reason }) => {
         process.stderr.write(`❌ Fatal control-plane error: ${reason}\n`);
@@ -754,6 +778,7 @@ async function tcpTunnel(localPort, serviceName, kind = null, requestedExternalP
     const assignment = handle.assignment;
     process.stdout.write(`🔌 TCP tunnel active (ready for connections)\n`);
     process.stdout.write(`   Target: 127.0.0.1:${localPort}\n`);
+    tellShare(shareState, 'tcp', localPort, assignment?.quickpassSlug, assignment?.fqdn, assignment?.publicPort);
     const logLevel = (process.env.ASYX_LOG_LEVEL || process.env.LOG_LEVEL || 'warn').toLowerCase();
     if (logLevel === 'info' || logLevel === 'debug') {
         process.stdout.write(`   Relay: ${assignment.relayId}\n`);
@@ -815,8 +840,13 @@ async function udpTunnel(targetPort, requestedExternalPort = null, targetHost = 
     });
     handle.on('notice', (n) => { if (n?.code === 'address_in_use_waiting')
         printWaiting(n); });
-    handle.on('reopened', (r) => process.stdout.write(`↻ The tunnel's lease was closed; reopened it${r?.publicPort ? ` on the same port ${r.publicPort}` : ''}.\n`));
-    handle.on('reopen_refused', (r) => process.stderr.write(r?.code === 'reopen_limit' ? 'The tunnel was closed 3 times in 10 minutes; not reopening again. Start it again when you are ready.\n' : `The tunnel's lease was closed and reopening it was refused (${r?.code || 'refused'}).\n`));
+    handle.on('notice', printRefusedRenewal);
+    const shareState = { told: false, group: null };
+    handle.on('reopened', (r) => {
+        process.stdout.write(`↻ The tunnel's lease was closed; reopened it${r?.publicPort ? ` on the same port ${r.publicPort}` : ''}.\n`);
+        noteShareReopen(shareState, 'udp', targetPort, handle.assignment?.quickpassSlug, handle.assignment?.fqdn, handle.assignment?.publicPort);
+    });
+    handle.on('reopen_refused', printRefusedReopen);
     handle.on('control-connected', () => process.stdout.write("✅ Control-plane sealed\n"));
     handle.on('control-offline', ({ reason }) => process.stderr.write(`[mqtt] Control-plane connection lost: ${reason}\n`));
     handle.on('control-fatal', ({ reason }) => {
@@ -878,6 +908,7 @@ async function udpTunnel(targetPort, requestedExternalPort = null, targetHost = 
     else if (assignment.publicPort) {
         process.stdout.write(`   Public port: ${assignment.publicPort}\n`);
     }
+    tellShare(shareState, 'udp', targetPort, assignment?.quickpassSlug, assignment?.fqdn, assignment?.publicPort);
     const logLevel = (process.env.ASYX_LOG_LEVEL || process.env.LOG_LEVEL || 'warn').toLowerCase();
     if (logLevel === 'info' || logLevel === 'debug') {
         process.stdout.write(`   Relay: ${assignment.relayId}\n`);
@@ -920,6 +951,51 @@ export function httpLiveLines(assignment, localPort) {
 export function httpLiveJson(assignment, localPort) {
     const publicHost = typeof assignment?.fqdn === 'string' && assignment.fqdn.trim() ? assignment.fqdn.trim() : null;
     return JSON.stringify({ event: 'live', kind: 'http', url: publicHost ? `https://${publicHost}` : null, hostname: publicHost, localPort }) + '\n';
+}
+function shareGroup(group) {
+    if (typeof group !== 'string')
+        return null;
+    const name = group.trim();
+    return name ? name : null;
+}
+function shareHost(host) {
+    if (typeof host !== 'string')
+        return '';
+    return host.trim();
+}
+export function shareLines({ kind, port, group, host, publicPort, json = false }) {
+    if (json)
+        return '';
+    const named = kind === 'http' ? shareGroup(group) : null;
+    const only = `Sharing only port ${port} on this computer. No other port is shared through this tunnel.`;
+    const name = shareHost(host);
+    const who = kind === 'http'
+        ? (named
+            ? `Only members of "${named}" can open your app.`
+            : `Anyone with the link can open your app. To limit who can, use QuickPass.`)
+        : (name
+            ? `Anyone with the address ${name}:${publicPort} can connect to your service. Make sure it asks for a login.`
+            : `Anyone with the public port above can connect to your service. Make sure it asks for a login.`);
+    return `${only}\n${who}\n`;
+}
+export function shareLinesAgain(previousGroup, nextGroup) {
+    return shareGroup(previousGroup) !== shareGroup(nextGroup);
+}
+function writeShare(kind, port, group, host, publicPort) {
+    const text = shareLines({ kind, port, group, host, publicPort, json: tunnelOutput.json === true });
+    if (text)
+        process.stdout.write(text);
+}
+function tellShare(state, kind, port, group, host, publicPort) {
+    state.group = shareGroup(group);
+    state.told = true;
+    writeShare(kind, port, group, host, publicPort);
+}
+function noteShareReopen(state, kind, port, group, host, publicPort) {
+    if (!state.told || !shareLinesAgain(state.group, group))
+        return;
+    state.group = shareGroup(group);
+    writeShare(kind, port, group, host, publicPort);
 }
 export function minecraftMoveLine(portMoved) {
     const m = portMoved?.minecraft;

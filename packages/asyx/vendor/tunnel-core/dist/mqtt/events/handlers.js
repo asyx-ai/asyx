@@ -1,11 +1,13 @@
-import { AnyEvt as AnyEvtSchema } from "./schemas.js";
-import { setAssignment, getAssignment } from "../../state/assignment.js";
+import * as assignmentState from "../../state/assignment.js";
+import { checkedRelayAddress } from "../../lib/relay-address.js";
 import logger from "../../lib/logger.js";
 import { RefusedError } from "../../errors.js";
 export const FATAL_REJECT_CODES = new Set([
     'invalid_secgroup', 'tcp_port_out_of_block', 'tcp_port_already_in_use', 'tcp_port_block_exhausted_for_tenant',
     'tcp_port_block_exhausted', 'tcp_port_capacity_exhausted', 'tenant_tcp_lease_limit_reached',
     'no_tunnel_plan', 'protocol_not_in_plan',
+    'tunnel_off',
+    'quickpass_required', 'quickpass_group_mismatch',
 ]);
 let openRejectReporter = null;
 let replacedReporter = null;
@@ -85,7 +87,15 @@ const registry = {
         else {
             path = data.assignment?.path || '/agent';
         }
-        const url = `${proto}://${fqdn}${path}`;
+        let url;
+        try {
+            url = checkedRelayAddress(`${proto}://${fqdn}${path}`);
+        }
+        catch (err) {
+            logger.warn('open_ack.relay_address_refused', { requestId: e.requestId, instanceId, tunnelType: instanceContext.tunnelType, error: err.message, ...err.details });
+            assignmentState.refuseAssignment(e.requestId, err);
+            return;
+        }
         if (!data.assignment?.proto || !data.assignment?.fqdn || !data.assignment?.path) {
             logger.warn('open_ack.relay_url_fallback', {
                 requestId: e.requestId,
@@ -195,7 +205,7 @@ const registry = {
             return;
         }
         if (report.fatal) {
-            const err = new RefusedError(code, `coordinator refused the open: ${d.reason}`, { details: d });
+            const err = new RefusedError(code, `coordinator refused the open: ${d.reason}${typeof d.message === 'string' && d.message ? `: ${d.message}` : ''}`, { details: d });
             if (e.requestId) {
                 const { rejectAssignment } = await import('../../state/assignment.js');
                 if (rejectAssignment(e.requestId, err))
@@ -229,15 +239,4 @@ const registry = {
 };
 export function getHandler(type) {
     return registry[type];
-}
-export function parseAny(raw) {
-    try {
-        const txt = typeof raw === "string" ? raw : new TextDecoder().decode(raw);
-        const json = JSON.parse(txt);
-        const parsed = AnyEvtSchema.safeParse(json);
-        return parsed.success ? parsed.data : null;
-    }
-    catch (e) {
-        return null;
-    }
 }

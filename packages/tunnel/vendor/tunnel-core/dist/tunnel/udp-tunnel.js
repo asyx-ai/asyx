@@ -182,7 +182,7 @@ export class UdpTunnel {
                 'X-Asyx-DeviceId': this.deviceId,
                 'X-Asyx-RequestId': this.requestId
             },
-            rejectUnauthorized: process.env.ASYX_TLS_INSECURE !== '1',
+            rejectUnauthorized: true,
         };
         const ws = new WebSocket(wsUrl, wsOptions);
         this.ws = ws;

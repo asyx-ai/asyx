@@ -257,6 +257,16 @@ asyx tunnel --minecraft --to <hostname> [--port <n>] [--name <alias>]
 
 ---
 
+## What's new in 0.13.0
+
+**Each tunnel says what it shares** — when a tunnel opens, the CLI says that only the port you named is shared and no other port on your computer goes through the tunnel, and who can reach it: anyone with the link, only the members of your QuickPass group, or, for TCP and UDP, anyone with the address and port, so make sure your service asks for a login.
+
+**Relays are always checked** — the CLI connects only to genuine Asyx relays and always checks their certificates. If a relay is refused, the CLI says so in plain words; if the tunnel stops, start it again.
+
+**Your settings folder is private** — on macOS and Linux, every command keeps the `~/.asyx` folder and the files in it readable only by your user.
+
+**Clean installs** — a fresh `npm install -g asyx` reports no audit warnings.
+
 ## What's new in 0.12.0
 
 **Small requests are no longer held behind a large download** — while one visitor downloads a large response through an HTTP tunnel, other requests on the same tunnel keep being answered instead of waiting for the whole download to finish. Large downloads keep their speed. Earlier versions keep the old behaviour, so update to get this.

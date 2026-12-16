@@ -69,7 +69,7 @@ export class HttpTunnelHandle extends LifecycleEmitter {
                 throw new Error("Coordinator not available for refresh");
             }
             const refreshInstanceId = mqttClient.getClientId();
-            const { getAssignment, readRefreshAssignment } = await import('../state/assignment.js');
+            const { getAssignment, readRefreshAssignment, takeRefusedAnswer } = await import('../state/assignment.js');
             const { getFpHash } = await import('../lib/fingerprint.js');
             const currentAssignment = getAssignment(refreshInstanceId);
             if (!currentAssignment) {
@@ -287,6 +287,12 @@ export class HttpTunnelHandle extends LifecycleEmitter {
                     });
                     throw new Error(`Refresh timeout after reconnect: ${retryError.message}`);
                 }
+            }
+            const refusedAnswer = takeRefusedAnswer(refreshRequestId);
+            if (refusedAnswer) {
+                logger.warn('jwt.refresh.relay_address_refused', { requestId: refreshRequestId, error: refusedAnswer.message });
+                this.emit('notice', { code: 'relay_address_refused', message: refusedAnswer.message });
+                return null;
             }
             const { assignment: newAssignment, expMs } = readRefreshAssignment(refreshInstanceId);
             const newJwt = newAssignment.jwt;

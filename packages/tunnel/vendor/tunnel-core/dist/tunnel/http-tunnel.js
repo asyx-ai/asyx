@@ -662,11 +662,12 @@ export class HttpTunnel {
                 catch (_) { }
                 this.ws = null;
             }
+            this._renewalMustReconnect = false;
             this._wsAuth = this.headers.Authorization;
             this._wsUrl = this.relayUrl;
             this.ws = new WebSocket(this.relayUrl, {
                 headers: this.headers,
-                rejectUnauthorized: process.env.ASYX_TLS_INSECURE !== '1'
+                rejectUnauthorized: true
             });
             this.ws.on('open', () => {
                 this.log.info({ relayUrl: this.relayUrl, localPort: this.localPort }, 'Tunnel WS open - proxy mode active');
@@ -815,12 +816,13 @@ export class HttpTunnel {
         if (isJwtInvalid || isJwtExpired) {
             const triggerReason = isJwtInvalid ? 'jwt_invalid' : 'ejwt_expired';
             this.log.warn('jwt.refresh.trigger', { triggerReason, code, reason: reasonStr });
+            this._renewalMustReconnect = true;
             this.attemptJwtRefresh();
             return;
         }
         const baseDelay = Math.min(1000 * Math.pow(2, this.retryCount), 30000);
         const jitter = Math.random() * 0.4 - 0.2;
-        const delay = Math.max(1000, Math.floor(baseDelay * (1 + jitter)));
+        const delay = Math.min(30000, Math.max(1000, Math.floor(baseDelay * (1 + jitter))));
         this.retryCount++;
         const isNormalClose = code === 1000 && (reasonStr === 'closing' || reasonStr === '');
         if (isNormalClose) {
@@ -841,6 +843,7 @@ export class HttpTunnel {
                 reason: reasonStr
             }, 'Tunnel WS reconnect scheduled');
         }
+        this._renewalMustReconnect = false;
         this.reconnectTimer = setTimeout(() => {
             this.reconnectTimer = null;
             this.attemptReconnect();
@@ -1018,6 +1021,8 @@ export class HttpTunnel {
                 this.log.error('jwt.refresh.refused', { reason: why });
                 return this._fatal('refresh_refused', { reason: why });
             }
+            if (await this._refusedRenewal(refreshRequestId))
+                return;
             const newAssignment = getAssignment(this.instanceId);
             if (!newAssignment) {
                 this.log.error('jwt.refresh.no_new_assignment', { instanceId: this.instanceId });
@@ -1079,6 +1084,22 @@ export class HttpTunnel {
             this.refreshState = 'failed';
             return this._fatal('refresh_failed');
         }
+    }
+    async _refusedRenewal(requestId) {
+        const { takeRefusedAnswer } = await import('../state/assignment.js');
+        const refused = takeRefusedAnswer?.(requestId);
+        if (!refused)
+            return false;
+        this.log.warn('jwt.refresh.relay_address_refused', { requestId, error: refused.message });
+        this._notice('relay_address_refused', { message: refused.message });
+        this.refreshState = 'idle';
+        this.refreshAttempts = 0;
+        this.refreshRetryCount = 0;
+        this.refreshDeadline = null;
+        this._cancelRefreshRetry();
+        if (this._renewalMustReconnect)
+            this._fatal('relay_address_refused');
+        return true;
     }
     async _fallbackToFreshTunnel() {
         this.refreshState = 'fallback';
@@ -1193,6 +1214,8 @@ export class HttpTunnel {
                     await new Promise(resolve => setTimeout(resolve, 1000));
                     continue;
                 }
+                if (await this._refusedRenewal(refreshRequestId))
+                    return;
                 const newAssignment = getAssignment(this.instanceId);
                 if (!newAssignment) {
                     retryCount++;

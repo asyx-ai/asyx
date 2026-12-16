@@ -49,6 +49,12 @@ The new key is made on this machine and never leaves it. The old certificate kee
 first request over the new one, then it is switched off. If `save` throws, nothing changes and the
 unused new certificate expires after about 10 minutes. `rotate()` without `save` refuses.
 
+## What's new in 0.2.6
+
+**Relays are always checked** — the SDK connects only to genuine Asyx relays and always checks their certificates.
+
+**Clean installs** — a fresh `npm install @asyx/tunnel` reports no audit warnings.
+
 ## What's new in 0.2.5
 
 **Small requests are no longer held behind a large download** — while one visitor downloads a large response through a tunnel, other requests on the same tunnel keep being answered instead of waiting for the whole download to finish. Large downloads keep their speed. Earlier versions keep the old behaviour, so update to get this.

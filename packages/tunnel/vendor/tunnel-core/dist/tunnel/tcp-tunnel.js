@@ -112,7 +112,7 @@ export class TcpTunnel {
             }
             const wsOptions = {
                 headers: this.headers,
-                rejectUnauthorized: process.env.ASYX_TLS_INSECURE !== '1',
+                rejectUnauthorized: true,
                 protocol: 'tcp-v1'
             };
             const ws = new WebSocket(wsUrl, wsOptions);

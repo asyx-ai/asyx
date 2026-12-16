@@ -4,6 +4,7 @@ import path from 'node:path';
 import os from 'node:os';
 import nodeCrypto, { webcrypto } from 'node:crypto';
 import { cryptoProvider, Pkcs10CertificateRequestGenerator } from '@peculiar/x509';
+import { setMode } from './private-modes.js';
 const crypto = webcrypto;
 cryptoProvider.set(crypto);
 function bufferToPem(arrayBuffer, header) {
@@ -125,6 +126,7 @@ export async function ensureKeyAndCsr(clientId, options = {}) {
     if (!/^-----BEGIN CERTIFICATE REQUEST-----[\s\S]*-----END CERTIFICATE REQUEST-----\s*$/.test(csrPem)) {
         throw new Error('csr_generation_failed');
     }
-    await fs.writeFile(csrPath, csrPem, { encoding: 'utf8' });
+    await fs.writeFile(csrPath, csrPem, { encoding: 'utf8', mode: 0o600 });
+    setMode(csrPath, 0o600);
     return { keyPath, csrPath, csrPem, dir };
 }

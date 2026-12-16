@@ -1,6 +1,6 @@
 {
   "name": "asyx",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "description": "Asyx tunnel CLI — secure localhost exposure (HTTP, TCP, UDP)",
   "license": "Apache-2.0",
   "repository": {
@@ -53,6 +53,7 @@
     "src/lib/ids.js",
     "src/lib/naming.js",
     "src/lib/pairing.js",
+    "src/lib/private-modes.js",
     "src/lib/shared-transport.js",
     "src/main.js",
     "AGENTS.md",
@@ -73,8 +74,7 @@
     "mqtt": "^5.3.4",
     "open": "^9.1.0",
     "ulid": "^2.4.0",
-    "ws": "^8.14.2",
-    "zod": "3.23.8"
+    "ws": "^8.23.0"
   },
   "scripts": {
     "build": "npm install",

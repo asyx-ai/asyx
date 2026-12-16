@@ -43,7 +43,7 @@ export class UdpTunnelHandle extends LifecycleEmitter {
                 throw new Error('Coordinator not available for refresh');
             }
             const refreshInstanceId = mqttClient.getClientId();
-            const { getAssignment } = await import('../state/assignment.js');
+            const { getAssignment, takeRefusedAnswer } = await import('../state/assignment.js');
             const { getFpHash } = await import('../lib/fingerprint.js');
             const currentAssignment = getAssignment(refreshInstanceId);
             if (!currentAssignment?.leaseId) {
@@ -85,6 +85,12 @@ export class UdpTunnelHandle extends LifecycleEmitter {
             }
             catch (error) {
                 logger.warn('udp.refresh.failed', { error: error.message, requestId: refreshRequestId, action: 'non_fatal_continue' });
+                return null;
+            }
+            const refusedAnswer = takeRefusedAnswer(refreshRequestId);
+            if (refusedAnswer) {
+                logger.warn('udp.refresh.relay_address_refused', { requestId: refreshRequestId, error: refusedAnswer.message });
+                this.emit('notice', { code: 'relay_address_refused', message: refusedAnswer.message });
                 return null;
             }
             const exp = jwtExpOf(getAssignment(refreshInstanceId)?.jwt);

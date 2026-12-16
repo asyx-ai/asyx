@@ -148,6 +148,9 @@ export function waitForAssignment(requestId, timeoutMs = 10000) {
             return Promise.resolve({ ...assignment });
         }
     }
+    const refused = takeRefusedAnswer(requestId);
+    if (refused)
+        return Promise.reject(refused);
     return new Promise((resolve, reject) => {
         const entry = {
             resolve,
@@ -183,6 +186,20 @@ export function rejectAssignment(requestId, error) {
         entry.reject(error);
     }
     return true;
+}
+const refusedAnswers = new Map();
+const MAX_REFUSED_ANSWERS = 50;
+export function refuseAssignment(requestId, error) {
+    if (!requestId || rejectAssignment(requestId, error))
+        return;
+    refusedAnswers.set(requestId, error);
+    if (refusedAnswers.size > MAX_REFUSED_ANSWERS)
+        refusedAnswers.delete(refusedAnswers.keys().next().value);
+}
+export function takeRefusedAnswer(requestId) {
+    const error = refusedAnswers.get(requestId) ?? null;
+    refusedAnswers.delete(requestId);
+    return error;
 }
 export function getAssignmentMetadata(instanceId) {
     const assignment = getAssignment(instanceId);

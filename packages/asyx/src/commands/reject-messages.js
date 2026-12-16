@@ -122,6 +122,19 @@ export function printOpenReject({ code, reason, data }) {
             process.exit(1);
             return;
         }
+        case 'tunnel_off': {
+            process.stderr.write(`${d.message || "Tunnels are off for this computer. The account's owner can turn them on in the console's Computers page: https://www.asyx.ai/console/devices"}\n`);
+            process.exit(1);
+            return;
+        }
+        case 'quickpass_required':
+        case 'quickpass_group_mismatch': {
+            const host = d.hostname || 'This address';
+            const group = d.group ? `"${d.group}"` : 'a QuickPass group';
+            process.stderr.write(`${d.message || `${host} is protected by the QuickPass group ${group}. Name that group to open the tunnel: --secgroup ${d.group || '<group>'}`}\n`);
+            process.exit(1);
+            return;
+        }
         case 'account_not_migrated': {
             process.stderr.write(`${d.message || 'This device is not set up for your account yet. Run asyx setup again on this computer; if that does not help, contact support@asyx.ai.'}\n`);
             process.exit(1);
