@@ -11,6 +11,7 @@ see [SECURITY.md](SECURITY.md).
 | --- | --- | --- |
 | [packages/asyx](packages/asyx) | [`asyx`](https://www.npmjs.com/package/asyx) | The command-line client: expose a local port at a public HTTPS address |
 | [packages/tunnel](packages/tunnel) | [`@asyx/tunnel`](https://www.npmjs.com/package/@asyx/tunnel) | Node.js SDK: open a tunnel from your own app |
+| [packages/agent](packages/agent) | [`@asyx/agent`](https://www.npmjs.com/package/@asyx/agent) | Node.js SDK: give an AI agent its own Asyx identity |
 | [packages/mqtt-core](packages/mqtt-core) | [`@asyx/mqtt-core`](https://www.npmjs.com/package/@asyx/mqtt-core) | MQTT building blocks used by the client |
 | [packages/mqtt-client](packages/mqtt-client) | [`@asyx/mqtt-client`](https://www.npmjs.com/package/@asyx/mqtt-client) | MQTT client used by the client |
 | [packages/mqtt-broker-aws](packages/mqtt-broker-aws) | [`@asyx/mqtt-broker-aws`](https://www.npmjs.com/package/@asyx/mqtt-broker-aws) | AWS IoT connection settings used by the client |

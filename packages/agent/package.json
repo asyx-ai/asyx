@@ -1,0 +1,57 @@
+{
+  "name": "@asyx/agent",
+  "version": "0.1.0",
+  "description": "Give an AI agent its own Asyx identity from a computer set up with asyx setup. It can do nothing until agents are enabled in the Asyx console.",
+  "type": "commonjs",
+  "main": "src/index.js",
+  "types": "src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    },
+    "./folder": {
+      "types": "./src/folder.d.ts",
+      "default": "./src/folder.js"
+    },
+    "./testing": {
+      "types": "./src/testing.d.ts",
+      "default": "./src/testing.js"
+    }
+  },
+  "files": [
+    "src/",
+    "README.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "engines": {
+    "node": ">=18.17"
+  },
+  "license": "Apache-2.0",
+  "sideEffects": false,
+  "scripts": {
+    "test": "node --test --test-reporter=spec tests/*.test.js",
+    "prepack": "node scripts/prepack.mjs",
+    "postpack": "node scripts/postpack.mjs",
+    "release:smoke": "node scripts/release-smoke.mjs",
+    "prepublishOnly": "npm test && npm run release:smoke"
+  },
+  "dependencies": {
+    "@asyx/mqtt-broker-aws": "^0.1.2",
+    "@asyx/mqtt-client": "^0.1.2",
+    "@asyx/mqtt-core": "^0.1.2",
+    "@peculiar/x509": "^1.14.0"
+  },
+  "keywords": [
+    "asyx",
+    "agent",
+    "identity"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/asyx-ai/asyx",
+    "directory": "packages/agent"
+  },
+  "homepage": "https://www.asyx.ai/docs"
+}
