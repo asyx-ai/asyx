@@ -1,5 +1,7 @@
 # Asyx
 
+**Give an AI agent its own Asyx identity, and share what it builds through a tunnel.**
+
 This repository mirrors the Asyx packages published on npm, so anyone can read the code and compare
 releases. Each folder holds a package exactly as npm serves it. Development happens privately, and
 every npm release updates this repository from the same build.
@@ -9,9 +11,9 @@ see [SECURITY.md](SECURITY.md).
 
 | Folder | npm package | What it is |
 | --- | --- | --- |
-| [packages/asyx](packages/asyx) | [`asyx`](https://www.npmjs.com/package/asyx) | The command-line client: expose a local port at a public HTTPS address |
+| [packages/asyx](packages/asyx) | [`asyx`](https://www.npmjs.com/package/asyx) | The command-line client: give an AI agent its own Asyx identity (`asyx agent create`), and share what it builds through HTTP, TCP and UDP tunnels (`asyx tunnel`) |
+| [packages/agent](packages/agent) | [`@asyx/agent`](https://www.npmjs.com/package/@asyx/agent) | The library for agent identities: give an AI agent its own Asyx identity from your Node.js code |
 | [packages/tunnel](packages/tunnel) | [`@asyx/tunnel`](https://www.npmjs.com/package/@asyx/tunnel) | Node.js SDK: open a tunnel from your own app |
-| [packages/agent](packages/agent) | [`@asyx/agent`](https://www.npmjs.com/package/@asyx/agent) | Node.js SDK: give an AI agent its own Asyx identity |
 | [packages/mqtt-core](packages/mqtt-core) | [`@asyx/mqtt-core`](https://www.npmjs.com/package/@asyx/mqtt-core) | MQTT building blocks used by the client |
 | [packages/mqtt-client](packages/mqtt-client) | [`@asyx/mqtt-client`](https://www.npmjs.com/package/@asyx/mqtt-client) | MQTT client used by the client |
 | [packages/mqtt-broker-aws](packages/mqtt-broker-aws) | [`@asyx/mqtt-broker-aws`](https://www.npmjs.com/package/@asyx/mqtt-broker-aws) | AWS IoT connection settings used by the client |

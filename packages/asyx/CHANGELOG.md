@@ -1,0 +1,139 @@
+# Changelog of the Asyx CLI
+
+Every release of the `asyx` package, newest first. How to use the CLI: [README](./README.md).
+
+## What's new in 0.14.0
+
+**An identity for an AI agent** — `asyx agent create --name "Agent 1"` gives an agent its own Asyx identity: its own name and id, its own key, made and kept on this computer in `~/.asyx/agents/<id>/`, and its own certificate, issued by Asyx. It needs an approved computer, Agents turned on for that computer in the Asyx console, and an Onty plan, the plan that includes agents.
+
+**How this computer stands** — `asyx status` says whether this computer is approved, whether Agents is on for it and, once Agents is on, whether the account has an Onty plan.
+
+**For scripts** — both commands take `--json` and print one JSON object.
+
+**From your own code** — the library [`@asyx/agent`](https://www.npmjs.com/package/@asyx/agent) creates agent identities from Node.js. The CLI uses it too.
+
+**Commands side by side** — several `asyx` commands can run at the same time and keep the files in `~/.asyx` whole.
+
+## What's new in 0.13.0
+
+**Each tunnel says what it shares** — when a tunnel opens, the CLI says that only the port you named is shared and no other port on your computer goes through the tunnel, and who can reach it: anyone with the link, only the members of your QuickPass group, or, for TCP and UDP, anyone with the address and port, so make sure your service asks for a login.
+
+**Relays are always checked** — the CLI connects only to genuine Asyx relays and always checks their certificates. If a relay is refused, the CLI says so in plain words; if the tunnel stops, start it again.
+
+**Your settings folder is private** — on macOS and Linux, every command keeps the `~/.asyx` folder and the files in it readable only by your user.
+
+**Clean installs** — a fresh `npm install -g asyx` reports no audit warnings.
+
+## What's new in 0.12.0
+
+**Small requests are no longer held behind a large download** — while one visitor downloads a large response through an HTTP tunnel, other requests on the same tunnel keep being answered instead of waiting for the whole download to finish. Large downloads keep their speed. Earlier versions keep the old behaviour, so update to get this.
+
+## What's new in 0.11.4
+
+**Tunnels keep renewing through a relay restart** — if the relay restarts at the moment an HTTP tunnel renews its token, the tunnel reconnects with the new token as soon as the relay is back and keeps renewing. Before, such a tunnel could stop renewing and drop when its token ran out.
+
+**Coming back after a closed lease is more robust** — an HTTP tunnel whose lease was closed reopens even when the relay is briefly unreachable at that moment, and TCP and UDP tunnels end the old relay connection as they move to the new lease.
+
+**Plan refusals in words** — if your account has no tunnel plan, or your plan does not include this kind of tunnel, the CLI says so and stops. When all the addresses your plan allows are in use, the message names your plan.
+
+**Renewals stay with their tunnel** — each HTTP tunnel's renewals name the tunnel they belong to, so several tunnels on one computer each keep their own lease.
+
+**The live address in JSON** — with `--json`, a live HTTP tunnel prints one JSON line with its public address and local port, for scripts and agents.
+
+## What's new in 0.9.2
+
+**Minecraft records follow a moved port** — when a TCP port moves to another of your addresses (`--to slow.tunnel.asyx.ai --external-port 10000`), its Minecraft record moves too, and the CLI says so: `Minecraft players now find it at slow.tunnel.asyx.ai.` If the new address already has a Minecraft record for another port, that one stays and the CLI tells you.
+
+## What's new in 0.9.1
+
+**The live line names your public address** — an HTTP tunnel now prints `Tunnel live at https://<your address>` and then `Forwarding to http://localhost:<port>`, instead of only the local address.
+
+**Approval opens on the Devices page** — the link `asyx setup` prints now opens asyx.ai/console/devices, where the new computer is approved above your device list. Links printed by older versions still work.
+
+## What's new in 0.9.0
+
+**Pick one of your addresses at setup** — `asyx setup --address <name>` makes one of your account's existing addresses this device's default instead of creating a new one. On a device that is already set up, it changes its default. The approval page also lists your addresses next to "A new address".
+
+**Takeover email** — when `--replace` takes over a running tunnel, the account owner gets an email saying what was taken, when, and from which device and computer to which. The same device taking over a tunnel that was running on another computer is marked as suspicious.
+
+**Devices and addresses in the console** — the console has a Devices page (remove a device, change its default address) and lets you add or delete addresses and release ports. A deleted address loses its DNS records, and its name stays yours for 24 hours.
+
+## What's new in 0.8.0
+
+**Add an address from the terminal** — `asyx name add <name>` adds `<name>.tunnel.asyx.ai` to your account (within your plan, with the same name check as the console). Any of your devices can then serve it with `--to`.
+
+**Release a port** — `asyx port release --tcp <port>` (or `--udp`) gives a port back to your account's block, so another address can use it. A port with a running tunnel is not released.
+
+**Move a port to another address by naming it** — for TCP and UDP the port is the address and the hostname is its label. Opening a port of your block under another of your addresses (`--to slow.tunnel.asyx.ai --external-port 10000`) moves the label when nothing runs on it, and the CLI says so: `Port 10000 moved from fast to slow.` A port used by an app's address stays with the app.
+
+## What's new in 0.7.2
+
+**Refusals always come with words** — if the cloud refuses a tunnel with a reason this version does not know yet, the CLI now shows the explanation the cloud sends instead of only a code. A device whose setup is incomplete is told to run `asyx setup` again (or contact support), and the tunnel stops with exit code 1.
+
+## What's new in 0.7.1
+
+**Stopping a tunnel frees its address at once** — on Ctrl-C (or when a service manager stops it) the tunnel tells the cloud it is stopping, so its address and port are free for the next start right away instead of after the lease runs out. This never delays a stop by more than two seconds.
+
+**A tunnel comes back by itself when its lease was closed** — if the cloud closes a running tunnel's lease (for example after the computer slept through it), the tunnel opens a fresh one on the same address and, for TCP and UDP, the same port, and prints one line saying so. It tries at most three times in ten minutes, never takes an address back from a newer tunnel that replaced it, and says why when reopening is refused.
+
+**Clearer refusals for accounts with several addresses** — when an address is not on your account, your device has no default address, a port belongs to another address, all ports are assigned, or an address is suspended, the CLI says so in words and exits.
+
+## What's new in 0.7.0
+
+**`--to <hostname>`** — every tunnel can name the address it serves, so the console shows a different command for each address and TCP/UDP always use that address's own public port.
+
+**One tunnel of each kind per address, with a clear answer** — a second tunnel of the same kind is refused with where the running one is, since when and what it serves, instead of silently taking the address over. `--replace` takes over on purpose (the old tunnel is told and stops), `--wait` keeps trying, and both refusals exit with code 75. See [One tunnel of each kind per address](./README.md#one-tunnel-of-each-kind-per-address).
+
+**HTTP tunnels recover from a dead connection in about two minutes** — an HTTP tunnel now checks its relay connection every 30 seconds, as TCP and UDP tunnels do, and reconnects when the relay stops answering. Before, a connection that died without a close could leave visitors seeing errors for several minutes. `ASYX_TUNNEL_HEARTBEAT_SEC` changes the interval; `0` turns the check off.
+
+**Restarting keeps your TCP/UDP port** — stopping and starting a TCP or UDP tunnel for the same address gives it the same public port again, with or without `--to`. A stopped tunnel's lease is closed promptly, so its address and port are free for the next start.
+
+**Quieter with several tunnels on one computer** — tunnels running side by side no longer print each other's replies as warnings.
+
+Changes since 0.6.1, in short: `--to`, one tunnel of each kind per address (`--replace`, `--wait`, exit code 75, `--json` refusals), the 30-second HTTP connection check, ports kept across restarts, and quieter output. Everything from 0.6.1 below is still included.
+
+## What's new in 0.6.1
+
+**Several devices, each with its own name** — every device on your account gets its own hostname. Pick it with `asyx setup --hostname <name>`, get a generated one with `--random`, or choose it on the approval page, which proposes `<machine>-<account>` and checks names as you type.
+
+**`asyx name check`** — ask whether `<name>.tunnel.asyx.ai` is available, before setup and without signing in. Answers say why a name is not available and suggest alternatives.
+
+**Built for agents** — `asyx setup --json` and `asyx name check --json` print machine-readable output with documented exit codes. The terminal never prompts.
+
+**Safer approval** — nothing is approved until you press **Approve**; the page asks for the short code printed in your terminal and shows which computer and account the device joins.
+
+**Re-running setup keeps your device** — setting up the same machine again keeps its device and hostname instead of creating a new device.
+
+**"Your app isn't answering" instead of silence** — when nothing listens on your port, the HTTP tunnel stays up, tells you in the terminal, and shows visitors a "not reachable" page until your app is back.
+
+**localhost on IPv6** — apps that listen only on `::1` (common with recent Node.js and some dev servers) are reached correctly.
+
+**More reliable with several tunnels running** — tunnels running at the same time, on one machine or several, no longer interfere with each other's token refresh.
+
+**Windows** — tested on Windows 11 (ARM64), including setup and tunnels.
+
+## Earlier: 0.5.9
+
+**TCP and UDP tunnels reconnect on their own** — after a network drop or Asyx server maintenance, TCP and UDP tunnels come back with the same hostname and public port, without rerunning the CLI. Previously they ended and had to be started again. See [Other tunnel types](./README.md#other-tunnel-types) for the settings.
+
+**Tunnels follow when Asyx moves them** — Asyx can move your tunnel to another server (to balance load or during maintenance). HTTP, TCP and UDP tunnels reconnect to the new server by themselves; your URL, hostname and ports stay the same.
+
+**HTTP tunnels ride out server restarts** — an HTTP tunnel no longer crashes or waits 30 seconds when its server restarts; it reconnects within seconds. Very large responses that cannot be relayed now fail only that request (502) instead of closing the whole tunnel.
+
+**Clean installs** — every package the CLI loads is now declared, so installs with strict package managers (and nested npm installs) work.
+
+**Clearer help** — `asyx help` / `asyx --help` and `asyx tunnel --help` list the commands and options with examples.
+
+## Earlier in 0.5.x
+
+**DNS outage keeps the tunnel up (0.5.7)** — if the service hostname fails to resolve, the CLI waits and retries instead of exiting.
+
+**Refresh after a control reconnect (0.5.6)** — if the control connection drops and reconnects, the next token refresh keeps the tunnel up instead of exiting.
+
+**Reconnect after a DNS blip (0.5.5)** — if the network drops before the secure control connection is established, the CLI stays up and retries.
+
+**Tunnel-only CLI (0.5.0)** — npm ships the tunnel commands only: `setup` and `tunnel`. Focused on secure localhost exposure (HTTP, TCP, UDP). Docs at https://www.asyx.ai/docs
+
+**Reliable global install (0.5.2)** — `asyx setup` uses Node's built-in Web Crypto. `npm install -g asyx` works on Node 18+ without module-resolution errors.
+
+**Earlier (0.4.0)** — HTTP tunnels auto-switch to streaming transport for large responses (8 MiB+), so big downloads do not hit memory limits.

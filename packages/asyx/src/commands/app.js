@@ -4,6 +4,7 @@ import os from 'node:os';
 import { randomBytes } from 'node:crypto';
 import { EXIT, describeAnswer } from '../lib/naming.js';
 import { keepPrivate, setMode } from '../lib/private-modes.js';
+import { asyxFolder, withFolderLock, writeSafely } from '@asyx/agent/folder';
 const LABEL_RE = /^[a-z0-9](?:[a-z0-9-]{1,28}[a-z0-9])$/;
 const CA_URL = 'https://www.amazontrust.com/repository/AmazonRootCA1.pem';
 export const appsDir = (home = os.homedir()) => path.join(home, '.asyx', 'apps');
@@ -125,7 +126,7 @@ export async function reconcileApps({ home = os.homedir(), credentials = deviceC
             result.removed.push(app.name);
         }
         else if (s.status === 'revoked' && app.status !== 'revoked') {
-            writeJson(path.join(app.dir, 'app.json'), { ...JSON.parse(fs.readFileSync(path.join(app.dir, 'app.json'), 'utf8')), status: 'revoked', revokedAt: s.revokedAt || null });
+            locked(home, () => writeJson(path.join(app.dir, 'app.json'), { ...JSON.parse(fs.readFileSync(path.join(app.dir, 'app.json'), 'utf8')), status: 'revoked', revokedAt: s.revokedAt || null }));
         }
     }
     return { ...result, checked: true };
@@ -191,7 +192,7 @@ export async function cmdAppCreate(args, { home = os.homedir(), cwd = process.cw
     setMode(dir, 0o700);
     const { csrPem } = await keyAndCsr(appId, dir);
     if (!local)
-        writeJson(path.join(dir, 'app.json'), { appId, name, status: 'pending', createdBy: creds.clientId });
+        locked(home, () => writeJson(path.join(dir, 'app.json'), { appId, name, status: 'pending', createdBy: creds.clientId }));
     let r;
     try {
         r = await send(creds, { name, csrPem, ...(o.hostname ? { hostname: o.hostname } : {}), ...(o.random ? { random: true } : {}), ...(o.address ? { address: o.address } : {}), ...(o.replace ? { replace: true } : {}) });
@@ -208,13 +209,15 @@ export async function cmdAppCreate(args, { home = os.homedir(), cwd = process.cw
         return EXIT.OK;
     }
     if (r?.ok) {
-        fs.writeFileSync(path.join(dir, 'device.pem.crt'), r.certificatePem, { mode: 0o600 });
-        fs.copyFileSync(creds.caPath, path.join(dir, 'AmazonRootCA1.pem'));
-        writeJson(path.join(dir, 'manifest.json'), { endpoint: r.endpoint || creds.endpoint, region: creds.region || 'us-east-1' });
-        writeJson(path.join(dir, 'app.json'), { appId: r.appId, name, hostname: r.hostname, address: r.address, status: 'active', createdBy: creds.clientId });
-        for (const f of fs.readdirSync(dir))
-            setMode(path.join(dir, f), 0o600);
-        writeJson(path.join(cwd, 'asyx.json'), { app: name, appId: r.appId, hostname: r.hostname }, 0o644);
+        locked(home, () => {
+            writeSafely(path.join(dir, 'device.pem.crt'), r.certificatePem);
+            writeSafely(path.join(dir, 'AmazonRootCA1.pem'), fs.readFileSync(creds.caPath));
+            writeJson(path.join(dir, 'manifest.json'), { endpoint: r.endpoint || creds.endpoint, region: creds.region || 'us-east-1' });
+            writeJson(path.join(dir, 'app.json'), { appId: r.appId, name, hostname: r.hostname, address: r.address, status: 'active', createdBy: creds.clientId });
+            for (const f of fs.readdirSync(dir))
+                setMode(path.join(dir, f), 0o600);
+        });
+        fs.writeFileSync(path.join(cwd, 'asyx.json'), json({ app: name, appId: r.appId, hostname: r.hostname }), { mode: 0o644 });
         say({ ok: true, appId: r.appId, name, hostname: r.hostname, address: r.address, dir, project: path.join(cwd, 'asyx.json') }, `App ${name} created (${r.appId}): it serves https://${r.hostname}${r.replaces ? `\nIt replaces ${r.replaces}, which can no longer serve this address; revoke or delete it in the console.` : ''}\nCredentials: ${dir} (only on this machine)\nProject: asyx.json written here (no secrets)\nRun it: asyx tunnel --http --port <port> --app ${name}`);
         return EXIT.OK;
     }
@@ -345,5 +348,7 @@ export default async function cmdApp(argv, opts) {
     (opts?.err || console.error)('Usage: asyx app create <name> | asyx app export <name> | asyx app list | asyx app forget <name>');
     return EXIT.USAGE;
 }
-function writeJson(p, obj, mode = 0o600) { fs.writeFileSync(p, JSON.stringify(obj, null, 2) + '\n', { mode }); }
+const json = (obj) => JSON.stringify(obj, null, 2) + '\n';
+const writeJson = (p, obj) => writeSafely(p, json(obj));
+const locked = (home, write) => withFolderLock(write, { dir: asyxFolder(home) });
 export { CA_URL };

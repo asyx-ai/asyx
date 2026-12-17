@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
+import { withFolderLock, writeSafely } from '@asyx/agent/folder';
 import { ensureKeyAndCsr } from '../lib/csr.js';
 import { loadOrCreateClientId } from '../lib/device.js';
 import { parseSetupArgs, approvalUrl, checkName, describeAnswer, setupCode, EXIT } from '../lib/naming.js';
@@ -120,10 +121,13 @@ export async function runSetup(argv = [], deps = {}) {
 }
 async function writeCertificateFiles(clientId, issued) {
     const dir = path.join(os.homedir(), '.asyx', 'certs', clientId);
+    const manifest = { clientId, endpoint: issued.endpoint, region: issued.region, issuedAt: Date.now(), hostname: issued.identity?.hostname || undefined };
     await fs.mkdir(dir, { recursive: true, mode: 0o700 });
-    await fs.writeFile(path.join(dir, 'AmazonRootCA1.pem'), issued.caPem, { mode: 0o644 });
-    await fs.writeFile(path.join(dir, 'device.pem.crt'), issued.certPem, { mode: 0o600 });
-    await fs.writeFile(path.join(dir, 'manifest.json'), JSON.stringify({ clientId, endpoint: issued.endpoint, region: issued.region, issuedAt: Date.now(), hostname: issued.identity?.hostname || undefined }, null, 2), { mode: 0o600 });
+    withFolderLock(() => {
+        writeSafely(path.join(dir, 'AmazonRootCA1.pem'), issued.caPem, { mode: 0o644 });
+        writeSafely(path.join(dir, 'device.pem.crt'), issued.certPem);
+        writeSafely(path.join(dir, 'manifest.json'), JSON.stringify(manifest, null, 2));
+    });
 }
 export default async function cmdSetup(argv = process.argv.slice(2)) {
     const code = await runSetup(argv);

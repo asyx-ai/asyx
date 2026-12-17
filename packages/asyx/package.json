@@ -1,7 +1,7 @@
 {
   "name": "asyx",
-  "version": "0.13.0",
-  "description": "Asyx tunnel CLI — secure localhost exposure (HTTP, TCP, UDP)",
+  "version": "0.14.0",
+  "description": "Give an AI agent its own Asyx identity, and share what it builds through HTTP, TCP and UDP tunnels",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
@@ -15,13 +15,16 @@
     "email": "security@asyx.ai"
   },
   "keywords": [
+    "ai-agent",
+    "agent-identity",
+    "identity",
+    "agents",
     "asyx",
     "cli",
     "tunnel",
     "mqtt",
     "relay",
-    "localhost",
-    "ngrok-alternative"
+    "localhost"
   ],
   "bin": {
     "asyx": "bin/asyx.js"
@@ -35,6 +38,7 @@
     "bin/",
     "src/commands/.gitkeep",
     "src/commands/account.js",
+    "src/commands/agent.js",
     "src/commands/app.js",
     "src/commands/in-use-messages.js",
     "src/commands/mqtt-broker.js",
@@ -57,6 +61,7 @@
     "src/lib/shared-transport.js",
     "src/main.js",
     "AGENTS.md",
+    "CHANGELOG.md",
     "LICENSE",
     "NOTICE",
     "README.md",
@@ -64,6 +69,7 @@
     "vendor/"
   ],
   "dependencies": {
+    "@asyx/agent": "0.1.0",
     "@asyx/mqtt-broker-aws": "^0.1.2",
     "@asyx/mqtt-client": "^0.1.2",
     "@asyx/mqtt-core": "^0.1.2",

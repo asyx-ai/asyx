@@ -5,6 +5,7 @@ import fs from 'node:fs/promises';
 import fssync from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import { withFolderLock, writeSafely } from '@asyx/agent/folder';
 import { ensureKeyAndCsr } from '../lib/csr.js';
 import { loadOrCreateClientId, getDeviceJsonPath } from '../lib/device.js';
 const STS_URL = process.env.ASYX_STS_URL || 'https://www.asyx.ai/www/sts';
@@ -45,13 +46,11 @@ export default async function cmdSts(argv = process.argv.slice(2)) {
     }
     const bundle = await res.json();
     await fs.mkdir(dir, { recursive: true, mode: 0o700 });
-    await fs.writeFile(path.join(dir, 'AmazonRootCA1.pem'), bundle.caPem, { mode: 0o644 });
-    await fs.writeFile(path.join(dir, 'device.pem.crt'), bundle.certPem, { mode: 0o600 });
-    await fs.writeFile(path.join(dir, 'manifest.json'), JSON.stringify({
-        clientId,
-        endpoint: bundle.endpoint,
-        region: bundle.region,
-        issuedAt: Date.now(),
-    }, null, 2), { mode: 0o600 });
+    const manifest = { clientId, endpoint: bundle.endpoint, region: bundle.region, issuedAt: Date.now() };
+    withFolderLock(() => {
+        writeSafely(path.join(dir, 'AmazonRootCA1.pem'), bundle.caPem, { mode: 0o644 });
+        writeSafely(path.join(dir, 'device.pem.crt'), bundle.certPem);
+        writeSafely(path.join(dir, 'manifest.json'), JSON.stringify(manifest, null, 2));
+    });
     console.log('✅ Certificate issued and stored.');
 }

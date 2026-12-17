@@ -4,6 +4,7 @@ import path from 'node:path';
 import os from 'node:os';
 import nodeCrypto, { webcrypto } from 'node:crypto';
 import { cryptoProvider, Pkcs10CertificateRequestGenerator } from '@peculiar/x509';
+import { asyxFolder, withFolderLock, writeSafely } from '@asyx/agent/folder';
 import { setMode } from './private-modes.js';
 const crypto = webcrypto;
 cryptoProvider.set(crypto);
@@ -64,6 +65,7 @@ async function importPrivateKey(pkcs8Bytes) {
 export async function ensureKeyAndCsr(clientId, options = {}) {
     const { baseDir } = options;
     const dir = options.dir || certsDirFor(clientId, baseDir);
+    const lock = { dir: options.dir ? path.dirname(path.dirname(options.dir)) : baseDir || asyxFolder() };
     await ensureDir(dir);
     const keyPath = path.join(dir, 'private.pem.key');
     const csrPath = path.join(dir, 'device.csr.pem');
@@ -74,6 +76,7 @@ export async function ensureKeyAndCsr(clientId, options = {}) {
         hash: 'SHA-256'
     };
     let keyPair;
+    let made = false;
     if (!fssync.existsSync(keyPath)) {
         keyPair = await crypto.subtle.generateKey(alg, true, ['sign', 'verify']);
         const pkcs8 = await crypto.subtle.exportKey('pkcs8', keyPair.privateKey);
@@ -86,9 +89,14 @@ export async function ensureKeyAndCsr(clientId, options = {}) {
             type: 'pkcs1',
             format: 'pem'
         });
-        await fs.writeFile(keyPath, pkcs1Pem, { encoding: 'utf8', mode: 0o600 });
+        made = withFolderLock(() => {
+            if (fssync.existsSync(keyPath))
+                return false;
+            writeSafely(keyPath, pkcs1Pem);
+            return true;
+        }, lock);
     }
-    else {
+    if (!made) {
         const keyPem = await fs.readFile(keyPath, 'utf8');
         const isPkcs1 = keyPem.includes('BEGIN RSA PRIVATE KEY');
         let pkcs8Bytes;
@@ -113,7 +121,7 @@ export async function ensureKeyAndCsr(clientId, options = {}) {
                 format: 'pem'
             });
             pkcs8Bytes = pemToBuffer(keyPem);
-            await fs.writeFile(keyPath, pkcs1Pem, { encoding: 'utf8', mode: 0o600 });
+            withFolderLock(() => writeSafely(keyPath, pkcs1Pem), lock);
         }
         keyPair = await importPrivateKey(pkcs8Bytes);
     }
@@ -126,7 +134,7 @@ export async function ensureKeyAndCsr(clientId, options = {}) {
     if (!/^-----BEGIN CERTIFICATE REQUEST-----[\s\S]*-----END CERTIFICATE REQUEST-----\s*$/.test(csrPem)) {
         throw new Error('csr_generation_failed');
     }
-    await fs.writeFile(csrPath, csrPem, { encoding: 'utf8', mode: 0o600 });
+    withFolderLock(() => writeSafely(csrPath, csrPem), lock);
     setMode(csrPath, 0o600);
     return { keyPath, csrPath, csrPem, dir };
 }
