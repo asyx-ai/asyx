@@ -35,9 +35,9 @@ What each command needs:
 | `asyx agent create` | An approved computer, **Agents** turned on for it on the console's [Computers](https://www.asyx.ai/console/devices) page, and an Onty plan on the account. With the plan, a computer you approve has Agents on from the start while the plan has room, and the page shows the switch |
 | `asyx status` | Nothing: on a computer that is not set up, it tells you to run `asyx setup` |
 
-How many agents an account can have depends on its plan. When something is missing, `asyx agent create` says so and creates nothing; without an Onty plan it says that Agents are off for this computer, because the switch comes with the plan. If the connection breaks before the answer arrives, run it again with the same name: you get the same agent, not a second one.
+How many agents an account can have depends on its plan. When something is missing, `asyx agent create` says so and creates nothing. Without an Onty plan, `asyx agent create` and `asyx status` say that the plan is missing, where to ask for it (**Join the waiting list**, while it is coming soon) and that tunnels work without it. With the plan and Agents off, they tell you to turn Agents on for the computer on the console's Computers page. If the connection breaks before the answer arrives, run it again with the same name: you get the same agent, not a second one.
 
-**For scripts.** Both commands take `--json` and print one JSON object. In `asyx status --json`, `approved`, `agents` and `ontyPlan` are `"yes"`, `"no"` or `"unknown"` (while Agents is off, the plan can be `"unknown"`). `asyx agent create` exits with 0 when the agent is created and 1 when it is not; `asyx status` exits with 0 when it has an answer, also when the answer is no, and 1 when Asyx could not be asked. Both exit with 2 for wrong options.
+**For scripts.** Both commands take `--json` and print one JSON object. In `asyx status --json`, `approved`, `agents` and `ontyPlan` are `"yes"`, `"no"` or `"unknown"`; when `ontyPlan` is `"no"`, `ontyPlanMessage` says where to get the plan. `asyx agent create --json` gives the reason of a refusal in `error`, for example `"no_plan"`. `asyx agent create` exits with 0 when the agent is created and 1 when it is not; `asyx status` exits with 0 when it has an answer, also when the answer is no, and 1 when Asyx could not be asked. Both exit with 2 for wrong options.
 
 **From your own code.** The library [`@asyx/agent`](https://www.npmjs.com/package/@asyx/agent) creates agent identities from Node.js.
 
@@ -271,11 +271,10 @@ asyx tunnel --minecraft --to <hostname> [--port <n>] [--name <alias>]
 
 ---
 
-## What's new in 0.14.0
+## What's new in 0.15.0
 
-- `asyx agent create` gives an AI agent its own Asyx identity.
-- `asyx status` says whether this computer is approved, whether Agents is on for it and, once Agents is on, whether the account has an Onty plan.
-- The library [`@asyx/agent`](https://www.npmjs.com/package/@asyx/agent) creates agent identities from your own Node.js code.
+- `asyx status` says whether the account has an Onty plan, the plan that includes agents, also while Agents is off.
+- Without that plan, `asyx agent create` says so at once and where to get it, instead of waiting for Agents to be turned on.
 
 Every release: [CHANGELOG.md](./CHANGELOG.md).
 
@@ -323,7 +322,8 @@ Levels: `error` | `warn` | `info` | `debug` (default `warn`).
 | Setup browser did not open | Open the link `asyx setup` printed; it waits up to 10 minutes |
 | Approval page says the code does not match | Type the code from the terminal that printed the link (codes change on every `asyx setup`) |
 | `asyx setup --hostname` exits with code 3 | The name is taken or reserved; pick one of the suggestions or run `asyx name check` |
-| "Agents are off for this computer" | Turn **Agents** on for it on the console's [Computers](https://www.asyx.ai/console/devices) page. The switch is there once the account has an Onty plan (coming soon) |
+| "Agents are off for this computer" | Turn **Agents** on for it on the console's [Computers](https://www.asyx.ai/console/devices) page |
+| "Agents are not enabled for your account" | The account has no Onty plan, the plan that includes agents. It is coming soon: press **Join the waiting list** on the Onty card of your console's [Overview](https://www.asyx.ai/console/overview). Tunnels work without it |
 | Windows PowerShell: "running scripts is disabled on this system" | Run `asyx.cmd` instead of `asyx` (or use Command Prompt), or allow local scripts once: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` |
 | Tunnel stops right after starting with `jwt_expired_before_refresh` | Your computer's clock is wrong; turn on automatic time and try again |
 | Tunnel URL 502 / unreachable | Dev server not running on the same port |

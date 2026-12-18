@@ -2,6 +2,16 @@
 
 Every release of the `asyx` package, newest first. How to use the CLI: [README](./README.md).
 
+## What's new in 0.15.0
+
+**Whether the account has the plan** — `asyx status` says whether the account has an Onty plan, the plan that includes agents, also while Agents is off for this computer. Without the plan it says where to get it.
+
+**No waiting without the plan** — without an Onty plan, `asyx agent create` says so at once and where to get the plan, instead of waiting for Agents to be turned on. With the plan and Agents off, it says to turn Agents on on the Computers page of the Asyx console.
+
+**For scripts** — with `--json`, a missing plan reads `"error": "no_plan"` and `"reason": "no_onty_plan"`.
+
+The CLI uses [`@asyx/agent`](https://www.npmjs.com/package/@asyx/agent) 0.2.0.
+
 ## What's new in 0.14.0
 
 **An identity for an AI agent** — `asyx agent create --name "Agent 1"` gives an agent its own Asyx identity: its own name and id, its own key, made and kept on this computer in `~/.asyx/agents/<id>/`, and its own certificate, issued by Asyx. It needs an approved computer, Agents turned on for that computer in the Asyx console, and an Onty plan, the plan that includes agents.

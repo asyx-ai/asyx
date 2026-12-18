@@ -18,7 +18,9 @@ function parse(args, withName) {
     }
     return o;
 }
-const waiting = (err) => ({ seconds }) => err(`Agents look off for this computer. If you just turned them on, this takes a moment: trying for ${seconds} more seconds…`);
+const waiting = (err) => ({ seconds, ontyPlan }) => err(ontyPlan === 'yes'
+    ? `Agents are off for this computer: turn them on for it on the Computers page of the Asyx console. If you just turned them on, this takes a moment: trying for ${seconds} more seconds…`
+    : `Agents look off for this computer. If you just turned them on, this takes a moment: trying for ${seconds} more seconds…`);
 export async function cmdAgentCreate(args, { home, transport, timeoutMs, waitForAgentsMs, out = console.log, err = console.error } = {}) {
     const o = parse(args, true);
     if (o.error) {
@@ -65,6 +67,10 @@ export async function cmdStatus(args, { home, transport, timeoutMs, waitForAgent
     out(`Computer:              ${s.computerId}\nApproved:              ${WORDS[s.approved]}\nAgents on:             ${WORDS[s.agents]}\nOnty plan:             ${WORDS[s.ontyPlan]}`);
     if (s.error)
         err(s.error.message);
+    else if (s.approved === 'yes' && s.ontyPlan === 'no')
+        out(s.ontyPlanMessage || 'Agents are not enabled for your account.');
+    else if (s.approved === 'yes' && s.agents === 'no' && s.ontyPlan === 'yes')
+        out('Turn Agents on for this computer on the Computers page of the Asyx console.');
     else if (s.approved === 'yes' && s.agents === 'no')
         out('Turn Agents on for this computer in the Asyx console.');
     return asked;
