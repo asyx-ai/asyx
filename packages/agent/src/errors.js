@@ -17,6 +17,12 @@ const MESSAGES = Object.freeze({
     agents_off_with_plan: "Agents are off for this computer. Turn them on for it on the Computers page of the Asyx console.",
     unreachable: 'Asyx cannot be reached. Check the network connection and try again.',
     no_answer: 'Asyx did not answer in time. Try again with the same name; it does not make a second agent.',
+    no_answer_onty: 'Asyx did not answer in time. Try again with the same ref; it does not make a second Onty.',
+    no_answer_asked: 'Asyx did not answer in time. Try again.',
+    key_missing: "Onty's key is missing on this computer, so its identity cannot be used here. Remove this Onty in the Asyx console and create it again. Removing it also removes its agents.",
+    service_not_here: 'This Onty is not on this computer. asyx service list shows the ones that are.',
+    service_files_missing: "Files of this Onty's identity are missing or broken on this computer. Create it again with the same ref: it gives the same identity and puts them back.",
+    service_stopped: "Asyx does not accept Onty's certificate now. Agents are off for this computer, or the computer or this Onty was removed. asyx status says how the computer stands.",
     bad_answer: 'Asyx gave an answer that does not fit the request. Try again.',
 });
 const CODE_OF = Object.freeze({
@@ -26,12 +32,16 @@ const CODE_OF = Object.freeze({
     unknown_command: 'version_too_old',
     not_an_active_computer: 'not_approved',
     identity_refused: 'not_approved',
+    services_limit_reached: 'limit_reached',
+    ref_on_other_computer: 'ref_on_other_computer',
+    service_needed: 'service_needed',
+    service_not_here: 'service_not_here',
 });
-const problem = (code, more) => new AsyxAgentError({ no_answer: 'unreachable', incomplete: 'not_set_up', agents_off_with_plan: 'agents_off' }[code] || code, MESSAGES[code], more);
+const problem = (code, more) => new AsyxAgentError({ no_answer: 'unreachable', no_answer_onty: 'unreachable', no_answer_asked: 'unreachable', incomplete: 'not_set_up', service_files_missing: 'service_not_here', agents_off_with_plan: 'agents_off' }[code] || code, MESSAGES[code], more);
 function refusalFrom(data) {
     const reason = typeof data?.error === 'string' ? data.error : undefined;
     const message = typeof data?.message === 'string' && data.message ? data.message : `Asyx refused the request${reason ? ` (${reason})` : ''}.`;
     const code = reason && Object.hasOwn(CODE_OF, reason) ? CODE_OF[reason] : 'refused';
-    return new AsyxAgentError(code, message, { reason, limit: data?.limit, plan: data?.plan });
+    return new AsyxAgentError(code, message, { reason, limit: data?.limit, plan: data?.plan, ontys: data?.ontys, computerId: data?.computerId, computerName: data?.computerName });
 }
 module.exports = { AsyxAgentError, MESSAGES, problem, refusalFrom };

@@ -3,6 +3,7 @@ const tls = require('node:tls');
 const fs = require('node:fs');
 const { randomBytes } = require('node:crypto');
 const { problem } = require('./errors.js');
+const { OneConnection, CERTIFICATE_REFUSED } = require('./one-connection.js');
 const CONNECT_MS = 10_000;
 const SUBSCRIBE_MS = 10_000;
 const CLOSE_MS = 2_000;
@@ -12,6 +13,10 @@ const SPACES = Object.freeze({
     agents: {
         filter: (id) => `asyx/agents/clients/${id}/evt/#`, ack: (id) => `asyx/agents/clients/${id}/evt/ack`,
         command: (id, op) => `asyx/agents/clients/${id}/cmd/identity/${op}`, may: (id, t) => t.startsWith(`asyx/agents/clients/${id}/`),
+    },
+    service: {
+        filter: (id) => `asyx/agents/clients/${id}/evt/#`, ack: (id) => `asyx/agents/clients/${id}/evt/ack`,
+        command: (id, op) => `asyx/agents/clients/${id}/cmd/identity/${op}`, may: (id, t) => t.startsWith(`asyx/agents/clients/${id}/`), exactId: true,
     },
     identity: {
         filter: (id) => `asyx/tunnel/clients/${id}/evt/ack`, ack: (id) => `asyx/tunnel/clients/${id}/evt/ack`,
@@ -44,7 +49,7 @@ function askAws(computer, clientId, ms) {
             socket.once('secureConnect', () => { up = true; socket.write(Buffer.concat([Buffer.from([0x10, body.length]), body])); });
             socket.on('data', (d) => { got = Buffer.concat([got, d]); if (got.length >= 4)
                 done(got[0] !== 0x20 || got[3] === 3 ? 'no answer' : got[3] === 0 ? 'accepted' : 'refused'); });
-            socket.on('error', (e) => done(/alert (bad |unsupported |revoked |expired |unknown )?certificate|certificate (revoked|expired|unknown)/i.test(e.message) ? 'refused' : 'no answer'));
+            socket.on('error', (e) => done(CERTIFICATE_REFUSED.test(e.message) ? 'refused' : 'no answer'));
             socket.once('close', () => done(up ? 'refused' : 'no answer'));
         }
         catch {
@@ -96,12 +101,14 @@ async function tryOpen(computer, makeTransport, deadline, space = SPACES.agents)
     else
         onClosed.add(() => r(closed)); });
     const close = () => within(core.end(), CLOSE_MS);
-    transport.setClientId?.(`${computer.id}_agents_${randomBytes(4).toString('hex')}`);
+    if (!space.exactId)
+        transport.setClientId?.(`${computer.id}_agents_${randomBytes(4).toString('hex')}`);
     const connecting = core.connect({ clientId: computer.id, protocol: 'tls', port: 443, keepalive: 30, clean: true });
     const c = await within(connecting, left(CONNECT_MS));
     if (c.error || c.late) {
         connecting.then(close, () => { });
-        return { failed: 'unreachable' };
+        transport.abort?.();
+        return { failed: c.error?.refused ? 'not_approved' : 'unreachable' };
     }
     const s = await within(Promise.race([core.subscribe(space.filter(computer.id), 1).then(() => 'ok', () => 'refused'), whenClosed().then((x) => (x.error ? 'lost' : 'refused'))]), left(SUBSCRIBE_MS));
     if (s.value !== 'ok') {
@@ -159,6 +166,27 @@ async function askAgentsStatus(computer, { transport = awsTransport, deadline })
         await r.link.close();
     }
 }
+async function askOnce(identity, op, message, { transport = (i) => new OneConnection(i), deadline, waitMs, onWait }) {
+    const until = Math.min(deadline, Date.now() + waitMs);
+    for (let first = true;; first = false) {
+        const r = await tryOpen(identity, transport, deadline, SPACES.service);
+        if (r.link) {
+            try {
+                return await r.link.ask(op, message, deadline - Date.now());
+            }
+            finally {
+                await r.link.close();
+            }
+        }
+        if (r.failed === 'unreachable')
+            throw problem('unreachable');
+        if (Date.now() + AGAIN_MS > until)
+            throw problem('service_stopped');
+        if (first)
+            onWait?.({ seconds: Math.ceil((until - Date.now()) / 1000) });
+        await sleep(AGAIN_MS);
+    }
+}
 async function openLink(computer, { transport = awsTransport, deadline, waitForAgentsMs, onWait, whenAgentsOff }) {
     let until = Math.min(deadline, Date.now() + waitForAgentsMs);
     let known = null;
@@ -179,4 +207,4 @@ async function openLink(computer, { transport = awsTransport, deadline, waitForA
         await sleep(AGAIN_MS);
     }
 }
-module.exports = { openLink, askAgentsStatus, sleep };
+module.exports = { openLink, askAgentsStatus, askOnce, sleep, within };

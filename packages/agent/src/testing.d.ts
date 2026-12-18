@@ -7,8 +7,8 @@ export interface StandInSettings {
   approved?: boolean;
   /** Agents on or off for the computer. Off: AWS closes the connection at the subscription. */
   agents?: boolean;
-  /** The account's plan, its number of agents kept (null: no limit) and of active agents (left out: no limit), or null for no plan. */
-  plan?: { name: string; agents: number | null; active?: number | null } | null;
+  /** The account's plan, its number of agents kept (null: no limit), of active agents and of Onty identities (each left out: no limit), or null for no plan. */
+  plan?: { name: string; agents: number | null; active?: number | null; services?: number | null } | null;
   /**
    * How agents_status on the computer's own identity topics is answered: true as Asyx does (the default), false not at all
    * (an earlier Asyx version), or in place of the stand-in (null as the result: the answer is lost).
@@ -22,7 +22,9 @@ export interface StandInSettings {
 export interface StandIn extends Required<StandInSettings> {
   /** Pass it as the `transport` option of a call. */
   transport: (computer: { id: string }) => Promise<Transport>;
-  agentsMade: Array<{ agentId: string; name: string; computerId: string; requestId: string; certificatePem: string }>;
+  agentsMade: Array<{ agentId: string; name: string; computerId: string; requestId: string; certificatePem: string; serviceId?: string }>;
+  /** Set `removed` to true to remove an Onty, as the console does. */
+  servicesMade: Array<{ serviceId: string; kind: 'onty'; ref: string; name: string; computerId: string; publicKey: string; certificatePem: string; removed?: boolean }>;
   /** Every message Asyx got. */
   requests: Array<{ topic: string; message: Record<string, unknown> }>;
   connections: number;
