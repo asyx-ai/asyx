@@ -5,7 +5,7 @@ import type { Transport } from '@asyx/mqtt-core';
  * - `not_set_up`: run `asyx setup` on this computer (or again, when some of its files are missing)
  * - `not_approved`: the computer is no longer on the account
  * - `agents_off`: Agents are off for this computer
- * - `no_plan`: agents are not enabled for the account
+ * - `no_plan`: agents are not enabled for the account (no plan that includes agents); `message` is Asyx's sentence
  * - `limit_reached`: the plan's number of agents is in use
  * - `version_too_old`: Asyx does not know this request; update
  * - `unreachable`: Asyx cannot be reached or did not answer in time
@@ -33,8 +33,11 @@ export interface CallOptions {
   timeoutMs?: number;
   /** How long to go on trying while Agents looks off, because it takes a moment after it is turned on. Default: 20 seconds. */
   waitForAgentsMs?: number;
-  /** Called once when that waiting starts. */
-  onWait?: (wait: { seconds: number }) => void;
+  /**
+   * Called once when that waiting starts. `ontyPlan` is 'yes' when Asyx said the account has the plan, so the switch is on
+   * the console's Computers page; it is left out when that is not known.
+   */
+  onWait?: (wait: { seconds: number; ontyPlan?: 'yes' }) => void;
   /** Another connection than AWS IoT's: the stand-in of @asyx/agent/testing. */
   transport?: (computer: { id: string }) => Transport | Promise<Transport>;
 }
@@ -64,8 +67,10 @@ export interface ComputerStatus {
   approved: Known;
   /** Agents is on for this computer. */
   agents: Known;
-  /** The account has the Onty plan. It cannot be known while Agents is off. */
+  /** The account has the Onty plan (the plan that includes agents). Earlier Asyx versions could not say it while Agents is off. */
   ontyPlan: Known;
+  /** Only when ontyPlan is 'no': Asyx's sentence for the person, as it came (where to get the plan). */
+  ontyPlanMessage?: string;
   error: { code: AsyxAgentErrorCode; message: string } | null;
 }
 

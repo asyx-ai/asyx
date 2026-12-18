@@ -6,8 +6,8 @@ const { X509Certificate, createPrivateKey, randomBytes, randomUUID } = require('
 const { asyxFolder, withFolderLock, writeSafely } = require('./folder.js');
 const { readComputer } = require('./computer.js');
 const { makeKeyAndRequest } = require('./keys.js');
-const { openLink, sleep } = require('./connection.js');
-const { problem, refusalFrom } = require('./errors.js');
+const { openLink, askAgentsStatus, sleep } = require('./connection.js');
+const { AsyxAgentError, problem, refusalFrom } = require('./errors.js');
 const TIMEOUT_MS = 90_000;
 const WAIT_FOR_AGENTS_MS = 20_000;
 const ANSWER_MS = 20_000;
@@ -107,7 +107,20 @@ async function createAgent({ name, home = os.homedir(), timeoutMs = TIMEOUT_MS, 
         throw problem('not_set_up');
     if (!computer.complete)
         throw problem('incomplete');
-    const open = (waitMs) => openLink(computer, { transport, deadline, waitForAgentsMs: waitMs, onWait });
+    let asked;
+    const whenAgentsOff = async () => {
+        if (asked !== undefined)
+            return asked;
+        asked = null;
+        const { data } = await askAgentsStatus(computer, { transport, deadline });
+        if (data?.ok !== true)
+            return null;
+        if (data.ontyPlan === 'no')
+            throw new AsyxAgentError('no_plan', typeof data.message === 'string' && data.message ? data.message : 'Agents are not enabled for your account.', { reason: 'no_onty_plan' });
+        asked = data.ontyPlan === 'yes' ? { ontyPlan: 'yes' } : null;
+        return asked;
+    };
+    const open = (waitMs) => openLink(computer, { transport, deadline, waitForAgentsMs: waitMs, onWait, whenAgentsOff });
     let link = await open(waitForAgentsMs);
     let request = null;
     try {

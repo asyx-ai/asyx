@@ -1,7 +1,7 @@
 {
   "name": "@asyx/agent",
-  "version": "0.1.0",
-  "description": "Give an AI agent its own Asyx identity from a computer set up with asyx setup. It can do nothing until agents are enabled in the Asyx console.",
+  "version": "0.2.0",
+  "description": "Give an AI agent its own Asyx identity from your Node.js code: the library behind the command asyx agent create",
   "type": "commonjs",
   "main": "src/index.js",
   "types": "src/index.d.ts",
@@ -22,6 +22,7 @@
   "files": [
     "src/",
     "README.md",
+    "CHANGELOG.md",
     "LICENSE",
     "NOTICE"
   ],

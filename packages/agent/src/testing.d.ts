@@ -7,8 +7,13 @@ export interface StandInSettings {
   approved?: boolean;
   /** Agents on or off for the computer. Off: AWS closes the connection at the subscription. */
   agents?: boolean;
-  /** The account's plan and its number of agents (null: no limit), or null for no plan. */
-  plan?: { name: string; agents: number | null } | null;
+  /** The account's plan, its number of agents kept (null: no limit) and of active agents (left out: no limit), or null for no plan. */
+  plan?: { name: string; agents: number | null; active?: number | null } | null;
+  /**
+   * How agents_status on the computer's own identity topics is answered: true as Asyx does (the default), false not at all
+   * (an earlier Asyx version), or in place of the stand-in (null as the result: the answer is lost).
+   */
+  statusQuestion?: boolean | ((message: Record<string, unknown>, context: { standard: () => Record<string, unknown> }) => Promise<Record<string, unknown> | null> | Record<string, unknown> | null);
   /** Answers in place of the stand-in; null as the result means that the answer is lost. */
   answer?: ((message: Record<string, unknown>, context: { topic: string; standard: () => Promise<Record<string, unknown>> }) => Promise<Record<string, unknown> | null> | Record<string, unknown> | null) | null;
 }
@@ -25,3 +30,6 @@ export interface StandIn extends Required<StandInSettings> {
 
 /** A stand-in for Asyx: tests run without an account and without a network. */
 export function createStandIn(settings?: StandInSettings): StandIn;
+
+/** The sentence the stand-in says for an account without the plan, as Asyx says it. */
+export const NO_PLAN_SENTENCE: string;

@@ -8,7 +8,18 @@ const SUBSCRIBE_MS = 10_000;
 const CLOSE_MS = 2_000;
 const AGAIN_MS = 2_000;
 const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); });
-const topic = (id, rest) => `asyx/agents/clients/${id}/${rest}`;
+const SPACES = Object.freeze({
+    agents: {
+        filter: (id) => `asyx/agents/clients/${id}/evt/#`, ack: (id) => `asyx/agents/clients/${id}/evt/ack`,
+        command: (id, op) => `asyx/agents/clients/${id}/cmd/identity/${op}`, may: (id, t) => t.startsWith(`asyx/agents/clients/${id}/`),
+    },
+    identity: {
+        filter: (id) => `asyx/tunnel/clients/${id}/evt/ack`, ack: (id) => `asyx/tunnel/clients/${id}/evt/ack`,
+        command: (id, op) => (op === 'agents_status' ? `asyx/tunnel/clients/${id}/cmd/identity/agents_status` : null),
+        may: (id, t) => t === `asyx/tunnel/clients/${id}/cmd/identity/agents_status` || t === `asyx/tunnel/clients/${id}/evt/ack`,
+    },
+});
+const QUESTION_MS = 10_000;
 async function within(promise, ms) {
     let timer;
     const late = new Promise((r) => { timer = setTimeout(() => r({ late: true }), Math.max(0, ms)); });
@@ -66,15 +77,15 @@ async function awsTransport(computer) {
         }
     })();
 }
-async function tryOpen(computer, makeTransport, deadline) {
+async function tryOpen(computer, makeTransport, deadline, space = SPACES.agents) {
     const left = (ms) => Math.min(ms, deadline - Date.now());
     const transport = await makeTransport(computer);
     const admits = transport.admits ? await transport.admits(left(CONNECT_MS)) : 'accepted';
     if (admits !== 'accepted')
         return { failed: admits === 'refused' ? 'not_approved' : 'unreachable' };
     const { MqttCore } = await import('@asyx/mqtt-core');
-    const own = topic(computer.id, '');
-    const core = new MqttCore(transport, { canPublish: (t) => t.startsWith(own), canSubscribe: (t) => t.startsWith(own) });
+    const may = (t) => space.may(computer.id, t);
+    const core = new MqttCore(transport, { canPublish: may, canSubscribe: may });
     let closed = null;
     const onClosed = new Set();
     transport.onConnect(() => { });
@@ -92,7 +103,7 @@ async function tryOpen(computer, makeTransport, deadline) {
         connecting.then(close, () => { });
         return { failed: 'unreachable' };
     }
-    const s = await within(Promise.race([core.subscribe(topic(computer.id, 'evt/#'), 1).then(() => 'ok', () => 'refused'), whenClosed().then((x) => (x.error ? 'lost' : 'refused'))]), left(SUBSCRIBE_MS));
+    const s = await within(Promise.race([core.subscribe(space.filter(computer.id), 1).then(() => 'ok', () => 'refused'), whenClosed().then((x) => (x.error ? 'lost' : 'refused'))]), left(SUBSCRIBE_MS));
     if (s.value !== 'ok') {
         await close();
         return { failed: s.value === 'refused' ? 'agents_off' : 'unreachable' };
@@ -100,8 +111,9 @@ async function tryOpen(computer, makeTransport, deadline) {
     return {
         link: {
             close,
+            questionMs: Number.isFinite(transport.questionMs) ? transport.questionMs : QUESTION_MS,
             async ask(op, message, ms) {
-                if (closed)
+                if (closed || !space.command(computer.id, op))
                     return null;
                 const instanceId = `sdk-${randomBytes(8).toString('hex')}`;
                 let stop;
@@ -114,11 +126,11 @@ async function tryOpen(computer, makeTransport, deadline) {
                         catch {
                             return;
                         }
-                        if (m.topic === topic(computer.id, 'evt/ack') && body?.type === 'identity_ack' && body.instanceId === instanceId && body.data && typeof body.data === 'object')
+                        if (m.topic === space.ack(computer.id) && body?.type === 'identity_ack' && body.instanceId === instanceId && body.data && typeof body.data === 'object')
                             resolve(body.data);
                     });
                 });
-                const sent = core.publish({ topic: topic(computer.id, `cmd/identity/${op}`), payload: JSON.stringify({ type: `identity_${op}`, v: 1, ...message, instanceId }), qos: 1, retain: false });
+                const sent = core.publish({ topic: space.command(computer.id, op), payload: JSON.stringify({ type: `identity_${op}`, v: 1, ...message, instanceId }), qos: 1, retain: false });
                 const r = await within(Promise.race([answer, sent.then(() => new Promise(() => { }), () => null), whenClosed().then(() => null)]), ms);
                 stop();
                 return r.value || null;
@@ -126,19 +138,45 @@ async function tryOpen(computer, makeTransport, deadline) {
         },
     };
 }
-async function openLink(computer, { transport = awsTransport, deadline, waitForAgentsMs, onWait }) {
-    const until = Math.min(deadline, Date.now() + waitForAgentsMs);
+async function askAgentsStatus(computer, { transport = awsTransport, deadline }) {
+    const until = Math.min(deadline, Date.now() + QUESTION_MS + CONNECT_MS);
+    let r;
+    try {
+        r = await tryOpen(computer, transport, until, SPACES.identity);
+    }
+    catch {
+        return { failed: 'unreachable' };
+    }
+    if (!r.link)
+        return { failed: r.failed === 'not_approved' ? 'not_approved' : 'unreachable' };
+    try {
+        return { data: await r.link.ask('agents_status', {}, Math.min(r.link.questionMs, until - Date.now())) };
+    }
+    catch {
+        return { data: null };
+    }
+    finally {
+        await r.link.close();
+    }
+}
+async function openLink(computer, { transport = awsTransport, deadline, waitForAgentsMs, onWait, whenAgentsOff }) {
+    let until = Math.min(deadline, Date.now() + waitForAgentsMs);
+    let known = null;
     for (let first = true;; first = false) {
         const r = await tryOpen(computer, transport, deadline);
         if (r.link)
             return r.link;
+        if (r.failed === 'agents_off' && first && whenAgentsOff) {
+            known = await whenAgentsOff();
+            until = Math.min(deadline, Date.now() + waitForAgentsMs);
+        }
         if (r.failed === 'not_approved' || Date.now() + AGAIN_MS > until)
-            throw problem(r.failed);
+            throw r.failed === 'agents_off' && known?.ontyPlan === 'yes' ? problem('agents_off_with_plan') : problem(r.failed);
         if (r.failed === 'unreachable' && first)
             throw problem('unreachable');
         if (first)
-            onWait?.({ seconds: Math.ceil((until - Date.now()) / 1000) });
+            onWait?.({ seconds: Math.ceil((until - Date.now()) / 1000), ...(known?.ontyPlan ? { ontyPlan: known.ontyPlan } : {}) });
         await sleep(AGAIN_MS);
     }
 }
-module.exports = { openLink, sleep };
+module.exports = { openLink, askAgentsStatus, sleep };

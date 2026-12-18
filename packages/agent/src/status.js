@@ -1,7 +1,7 @@
 'use strict';
 const os = require('node:os');
 const { readComputer } = require('./computer.js');
-const { openLink } = require('./connection.js');
+const { openLink, askAgentsStatus } = require('./connection.js');
 const { problem, refusalFrom } = require('./errors.js');
 const TIMEOUT_MS = 60_000;
 const WAIT_FOR_AGENTS_MS = 20_000;
@@ -12,6 +12,7 @@ const FOUND = Object.freeze({
     not_an_active_computer: { approved: 'no', agents: 'no', ontyPlan: 'unknown' },
     identity_refused: { approved: 'no', agents: 'no', ontyPlan: 'unknown' },
 });
+const NOT_APPROVED = ['identity_refused', 'devices_only', 'device_inactive'];
 async function computerStatus({ home = os.homedir(), timeoutMs = TIMEOUT_MS, waitForAgentsMs = WAIT_FOR_AGENTS_MS, onWait, transport } = {}) {
     const deadline = Date.now() + timeoutMs;
     const computer = readComputer(home);
@@ -21,6 +22,15 @@ async function computerStatus({ home = os.homedir(), timeoutMs = TIMEOUT_MS, wai
     const unknown = { approved: 'unknown', agents: 'unknown', ontyPlan: 'unknown' };
     if (!computer.complete)
         return answer(unknown, problem('incomplete'));
+    const withPlan = (found, message) => ({ ...found, ...(found.ontyPlan === 'no' && typeof message === 'string' && message ? { ontyPlanMessage: message } : {}) });
+    const q = await askAgentsStatus(computer, { transport, deadline });
+    if (q.failed === 'not_approved')
+        return answer({ approved: 'no', agents: 'no', ontyPlan: 'unknown' }, problem('not_approved'));
+    if (q.data?.ok === true && (q.data.agents === 'on' || q.data.agents === 'off') && (q.data.ontyPlan === 'yes' || q.data.ontyPlan === 'no')) {
+        return answer(withPlan({ approved: 'yes', agents: q.data.agents === 'on' ? 'yes' : 'no', ontyPlan: q.data.ontyPlan }, q.data.message));
+    }
+    if (q.data && NOT_APPROVED.includes(q.data.error))
+        return answer({ approved: 'no', agents: 'no', ontyPlan: 'unknown' }, problem('not_approved', { reason: q.data.error }));
     let link;
     try {
         link = await openLink(computer, { transport, deadline, waitForAgentsMs, onWait });
@@ -35,7 +45,7 @@ async function computerStatus({ home = os.homedir(), timeoutMs = TIMEOUT_MS, wai
     try {
         const data = await link.ask('create', {}, Math.min(20_000, deadline - Date.now()));
         if (data && Object.hasOwn(FOUND, data.error))
-            return answer(FOUND[data.error], FOUND[data.error].approved === 'no' ? refusalFrom(data) : null);
+            return answer(withPlan(FOUND[data.error], data.message), FOUND[data.error].approved === 'no' ? refusalFrom(data) : null);
         return answer({ approved: 'yes', agents: 'yes', ontyPlan: 'unknown' }, data ? refusalFrom(data) : problem('unreachable'));
     }
     finally {

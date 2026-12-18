@@ -14,6 +14,7 @@ const MESSAGES = Object.freeze({
     incomplete: 'Files that asyx setup keeps on this computer are missing. Run asyx setup again.',
     not_approved: "Asyx did not accept this computer's certificate. If the computer was removed from your account, run asyx setup again.",
     agents_off: 'Agents are off for this computer. Turn them on in the Asyx console.',
+    agents_off_with_plan: "Agents are off for this computer. Turn them on for it on the Computers page of the Asyx console.",
     unreachable: 'Asyx cannot be reached. Check the network connection and try again.',
     no_answer: 'Asyx did not answer in time. Try again with the same name; it does not make a second agent.',
     bad_answer: 'Asyx gave an answer that does not fit the request. Try again.',
@@ -26,7 +27,7 @@ const CODE_OF = Object.freeze({
     not_an_active_computer: 'not_approved',
     identity_refused: 'not_approved',
 });
-const problem = (code, more) => new AsyxAgentError({ no_answer: 'unreachable', incomplete: 'not_set_up' }[code] || code, MESSAGES[code], more);
+const problem = (code, more) => new AsyxAgentError({ no_answer: 'unreachable', incomplete: 'not_set_up', agents_off_with_plan: 'agents_off' }[code] || code, MESSAGES[code], more);
 function refusalFrom(data) {
     const reason = typeof data?.error === 'string' ? data.error : undefined;
     const message = typeof data?.message === 'string' && data.message ? data.message : `Asyx refused the request${reason ? ` (${reason})` : ''}.`;

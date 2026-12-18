@@ -1,12 +1,17 @@
 # @asyx/agent
 
-Give an AI agent its own Asyx identity, from a computer set up with `asyx setup`. Node 18.17+.
+**Give an AI agent its own Asyx identity, from your Node.js code.**
+
+An Asyx agent identity is an agent's own name and id, its own key, made and kept on the computer, and its own
+certificate, issued by Asyx. The usual way to make one is the command `asyx agent create` of the
+[`asyx`](https://www.npmjs.com/package/asyx) CLI. This package is the library behind that command, for doing the same
+from your own program.
 
     npm install @asyx/agent
 
-It can do nothing until agents are enabled: the account needs an Onty plan, and Agents must be on for the
-computer in the Asyx console. Asyx checks both on every request. Most people use it through the command
-`asyx agent create`.
+It needs Node.js 18.17+, a computer set up with `asyx setup`, Agents turned on for that computer in the Asyx console,
+and an Onty plan on the account. Asyx checks the plan and the computer on every request. The Onty plan is coming soon:
+join the waiting list on your console's [Overview](https://www.asyx.ai/console/overview).
 
 ## Create an agent
 
@@ -31,8 +36,9 @@ await computerStatus();
 // { setUp: true, computerId: 'cli_ABC123DEF456', approved: 'yes', agents: 'yes', ontyPlan: 'yes', error: null }
 ```
 
-On a computer that is not set up it asks nothing. While Agents is off, Asyx cannot be asked about the plan, so
-`ontyPlan` is `'unknown'`.
+On a computer that is not set up it asks nothing. It asks on the computer's own identity topics, so it learns the plan
+with Agents off too. Without the plan, `ontyPlan` is `'no'` and `ontyPlanMessage` is Asyx's sentence for the person: where
+to get the plan, and that tunnels work without it. Print it as it comes.
 
 ## Errors
 
@@ -43,7 +49,7 @@ On a computer that is not set up it asks nothing. While Agents is off, Asyx cann
 | `not_set_up` | Run `asyx setup` on this computer |
 | `not_approved` | The computer is no longer on the account |
 | `agents_off` | Agents are off for this computer |
-| `no_plan` | Agents are not enabled for the account |
+| `no_plan` | The account has no plan that includes agents; `message` is Asyx's sentence saying where to get it |
 | `limit_reached` | All agents of the plan are in use |
 | `version_too_old` | Asyx does not know this request; update the package |
 | `unreachable` | Asyx cannot be reached, or did not answer in time |
@@ -51,8 +57,9 @@ On a computer that is not set up it asks nothing. While Agents is off, Asyx cann
 | `folder_busy` | Another `asyx` command is writing in `~/.asyx`; try again |
 | `refused` | Any other refusal; `reason` and `message` are Asyx's own |
 
-Turning Agents on takes a moment to reach AWS. A call that finds Agents off goes on trying for 20 seconds before it
-says so. Change that with `waitForAgentsMs`.
+When Agents is off for the computer, `createAgent` first asks Asyx whether the account has the plan. Without it, it stops
+at once with `no_plan`. With it, turning Agents on on the console's Computers page takes a moment to take effect, so the
+call keeps trying before it says so. `waitForAgentsMs` sets for how long (default `20_000`).
 
 ## Tests without an account
 
@@ -63,7 +70,8 @@ const asyx = createStandIn({ plan: { name: 'Tester', agents: 1 } });
 await createAgent({ home: temporaryHome, transport: asyx.transport });
 ```
 
-The stand-in answers as Asyx does, in memory. Set `agents`, `plan`, `reachable` or `approved` to see each refusal.
+The stand-in answers as Asyx does, in memory. Set `agents`, `plan`, `reachable` or `approved` to see each refusal, and
+`statusQuestion: false` for an Asyx that does not answer the plan question.
 
 ## Files in ~/.asyx
 
