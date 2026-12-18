@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@asyx/tunnel": "0.2.6",
-    "asyx": "0.15.0"
+    "asyx": "0.16.0"
   },
   "license": "Apache-2.0"
 }

@@ -2,6 +2,18 @@
 
 Every release of the `asyx` package, newest first. How to use the CLI: [README](./README.md).
 
+## What's new in 0.16.0
+
+**An identity for Onty** — `asyx service create --ref <id>` gives Onty its own Asyx identity: its own id, its own key, made and kept on this computer in `~/.asyx/services/<id>/`, and its own certificate, issued by Asyx. `--ref` is Onty's own id for its installation: run the command again with the same one and you get the same identity. Without `--name` it takes the computer's name. The agents already on this computer then belong to that Onty.
+
+**The Onty identities on this computer** — `asyx service list` shows each one's id, name, ref and state.
+
+**Agents belong to their Onty** — `asyx agent create` ties a new agent to the Onty on this computer. With more than one, name it with `--service <id>`. Without an Onty on the computer it works as before.
+
+**For scripts** — both new commands take `--json` and print one JSON object, with a named reason for each refusal.
+
+The CLI uses [`@asyx/agent`](https://www.npmjs.com/package/@asyx/agent) 0.3.0.
+
 ## What's new in 0.15.0
 
 **Whether the account has the plan** — `asyx status` says whether the account has an Onty plan, the plan that includes agents, also while Agents is off for this computer. Without the plan it says where to get it.

@@ -33,13 +33,31 @@ What each command needs:
 | --- | --- |
 | `asyx setup` | An Asyx account, and you to approve the computer in the browser |
 | `asyx agent create` | An approved computer, **Agents** turned on for it on the console's [Computers](https://www.asyx.ai/console/devices) page, and an Onty plan on the account. With the plan, a computer you approve has Agents on from the start while the plan has room, and the page shows the switch |
+| `asyx service create` | The same as `asyx agent create`, and a place for an Onty in the plan |
+| `asyx service list` | Nothing: it reads the files on this computer |
 | `asyx status` | Nothing: on a computer that is not set up, it tells you to run `asyx setup` |
 
 How many agents an account can have depends on its plan. When something is missing, `asyx agent create` says so and creates nothing. Without an Onty plan, `asyx agent create` and `asyx status` say that the plan is missing, where to ask for it (**Join the waiting list**, while it is coming soon) and that tunnels work without it. With the plan and Agents off, they tell you to turn Agents on for the computer on the console's Computers page. If the connection breaks before the answer arrives, run it again with the same name: you get the same agent, not a second one.
 
 **For scripts.** Both commands take `--json` and print one JSON object. In `asyx status --json`, `approved`, `agents` and `ontyPlan` are `"yes"`, `"no"` or `"unknown"`; when `ontyPlan` is `"no"`, `ontyPlanMessage` says where to get the plan. `asyx agent create --json` gives the reason of a refusal in `error`, for example `"no_plan"`. `asyx agent create` exits with 0 when the agent is created and 1 when it is not; `asyx status` exits with 0 when it has an answer, also when the answer is no, and 1 when Asyx could not be asked. Both exit with 2 for wrong options.
 
-**From your own code.** The library [`@asyx/agent`](https://www.npmjs.com/package/@asyx/agent) creates agent identities from Node.js.
+### An identity for Onty
+
+Onty, which your agents work with, has an identity of its own, like each agent. It is made once for each installation, on a computer you have approved:
+
+```bash
+asyx service create --ref my-onty   # prints Onty's name and id
+asyx service list                   # the Onty identities on this computer: id, name, ref and state
+```
+
+- **`--ref` is Onty's own id for its installation.** Run the command again with the same one and you get the same identity, never a second one. On another computer of your account it is refused, and the answer names the computer that has it.
+- **Its name** is the computer's name; choose another with `--name`.
+- **Its key** is made on this computer and stays there, in `~/.asyx/services/<id>/`, beside its certificate.
+- **Your agents belong to it.** The agents already on this computer are tied to it when it is created, and each new one by `asyx agent create`. With more than one Onty on the computer, say which one with `--service <id>`.
+
+The state in `asyx service list` is `made`, or `not finished` when the answer did not arrive: run `asyx service create` again with the same `--ref`. Whether Agents is on for the computer is in `asyx status`. Both commands take `--json` and print one JSON object, in which a refusal has its reason in `error`. `asyx service create` also names the agents that belong to the Onty in `agents`. They exit with 0 when done, 1 when refused and 2 for wrong options.
+
+**From your own code.** The library [`@asyx/agent`](https://www.npmjs.com/package/@asyx/agent) creates agent identities, and Onty's, from Node.js.
 
 ---
 
@@ -253,7 +271,9 @@ Messages name the other computer by its name; they never contain an IP address.
 ```bash
 asyx help                     # commands; asyx tunnel --help for tunnel options
 asyx setup [--hostname <name> | --random | --address <name>] [--json]
-asyx agent create [--name <name>] [--json]
+asyx agent create [--name <name>] [--service <id>] [--json]
+asyx service create --ref <id> [--name <name>] [--json]   # an identity for Onty
+asyx service list [--json]
 asyx status [--json]
 asyx name check <name> [--json]
 asyx name add <name> [--json]
@@ -271,10 +291,10 @@ asyx tunnel --minecraft --to <hostname> [--port <n>] [--name <alias>]
 
 ---
 
-## What's new in 0.15.0
+## What's new in 0.16.0
 
-- `asyx status` says whether the account has an Onty plan, the plan that includes agents, also while Agents is off.
-- Without that plan, `asyx agent create` says so at once and where to get it, instead of waiting for Agents to be turned on.
+- `asyx service create --ref <id>` gives Onty its own identity on this computer, and `asyx service list` shows it.
+- `asyx agent create` ties a new agent to the Onty on this computer; `--service <id>` names it when there is more than one.
 
 Every release: [CHANGELOG.md](./CHANGELOG.md).
 
@@ -324,6 +344,8 @@ Levels: `error` | `warn` | `info` | `debug` (default `warn`).
 | `asyx setup --hostname` exits with code 3 | The name is taken or reserved; pick one of the suggestions or run `asyx name check` |
 | "Agents are off for this computer" | Turn **Agents** on for it on the console's [Computers](https://www.asyx.ai/console/devices) page |
 | "Agents are not enabled for your account" | The account has no Onty plan, the plan that includes agents. It is coming soon: press **Join the waiting list** on the Onty card of your console's [Overview](https://www.asyx.ai/console/overview). Tunnels work without it |
+| "Onty's key is missing on this computer" | The files in `~/.asyx/services/` are gone. Remove that Onty in the Asyx console and run `asyx service create` again; removing it also removes its agents |
+| "More than one Onty is on this computer" | Run `asyx agent create` with `--service <id>`; `asyx service list` shows the ids |
 | Windows PowerShell: "running scripts is disabled on this system" | Run `asyx.cmd` instead of `asyx` (or use Command Prompt), or allow local scripts once: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` |
 | Tunnel stops right after starting with `jwt_expired_before_refresh` | Your computer's clock is wrong; turn on automatic time and try again |
 | Tunnel URL 502 / unreachable | Dev server not running on the same port |

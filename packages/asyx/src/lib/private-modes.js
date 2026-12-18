@@ -22,7 +22,7 @@ export function keepPrivate(home = os.homedir()) {
         const root = path.join(home, '.asyx');
         setMode(root, 0o700);
         setMode(path.join(root, 'device.json'), 0o600);
-        for (const parent of [path.join(root, 'certs'), path.join(root, 'apps'), path.join(root, 'agents')]) {
+        for (const parent of [path.join(root, 'certs'), path.join(root, 'apps'), path.join(root, 'agents'), path.join(root, 'services')]) {
             setMode(parent, 0o700);
             for (const dir of foldersIn(parent)) {
                 setMode(dir, 0o700);

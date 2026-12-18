@@ -1,28 +1,37 @@
 import { EXIT } from '../lib/naming.js';
 import { keepPrivate } from '../lib/private-modes.js';
-const USAGE = 'Usage: asyx agent create [--name <name>] [--json]';
+const USAGE = 'Usage: asyx agent create [--name <name>] [--service <id>] [--json]';
 const STATUS_USAGE = 'Usage: asyx status [--json]';
-function parse(args, withName) {
+export function parse(args, valued = []) {
     const o = { json: false };
     for (let i = 0; i < args.length; i += 1) {
         if (args[i] === '--json')
             o.json = true;
-        else if (withName && args[i] === '--name') {
+        else if (valued.includes(args[i].slice(2)) && args[i].startsWith('--')) {
+            const option = args[i].slice(2);
             const v = args[i += 1];
             if (v === undefined || v.startsWith('--'))
-                return { error: '--name needs a value' };
-            o.name = v;
+                return { error: `--${option} needs a value` };
+            o[option] = v;
         }
         else
             return { error: `unknown argument ${args[i]}` };
     }
     return o;
 }
-const waiting = (err) => ({ seconds, ontyPlan }) => err(ontyPlan === 'yes'
+export const waiting = (err) => ({ seconds, ontyPlan }) => err(ontyPlan === 'yes'
     ? `Agents are off for this computer: turn them on for it on the Computers page of the Asyx console. If you just turned them on, this takes a moment: trying for ${seconds} more seconds…`
     : `Agents look off for this computer. If you just turned them on, this takes a moment: trying for ${seconds} more seconds…`);
+export function failed(e, json, { out, err }) {
+    const { serviceId, ontys, computerId, computerName } = e;
+    if (json)
+        out(JSON.stringify({ ok: false, error: e.code || 'failed', ...(e.reason ? { reason: e.reason } : {}), message: e.message, serviceId, ontys, computerId, computerName }));
+    else
+        err([e.message, ...(e.code === 'service_needed' && Array.isArray(ontys) ? ontys.map((s) => `  ${s.serviceId}  ${s.name}`) : [])].join('\n'));
+    return EXIT.FAILED;
+}
 export async function cmdAgentCreate(args, { home, transport, timeoutMs, waitForAgentsMs, out = console.log, err = console.error } = {}) {
-    const o = parse(args, true);
+    const o = parse(args, ['name', 'service']);
     if (o.error) {
         err(`${o.error}\n${USAGE}`);
         return EXIT.USAGE;
@@ -30,24 +39,20 @@ export async function cmdAgentCreate(args, { home, transport, timeoutMs, waitFor
     keepPrivate(home);
     const { createAgent } = await import('@asyx/agent');
     try {
-        const agent = await createAgent({ name: o.name, home, transport, timeoutMs, waitForAgentsMs, onWait: waiting(err) });
+        const agent = await createAgent({ name: o.name, service: o.service, home, transport, timeoutMs, waitForAgentsMs, onWait: waiting(err) });
         if (o.json)
-            out(JSON.stringify({ ok: true, agentId: agent.id, name: agent.name, computerId: agent.computerId, dir: agent.dir }));
+            out(JSON.stringify({ ok: true, agentId: agent.id, name: agent.name, computerId: agent.computerId, dir: agent.dir, ...(agent.serviceId ? { serviceId: agent.serviceId } : {}) }));
         else
-            out(`${agent.name} created (${agent.id}).\nIts key and certificate: ${agent.dir} (only on this computer)`);
+            out(`${agent.name} created (${agent.id}).\nIts key and certificate: ${agent.dir} (only on this computer)${agent.serviceId ? `\nIt belongs to Onty (${agent.serviceId}).` : ''}`);
         return EXIT.OK;
     }
     catch (e) {
-        if (o.json)
-            out(JSON.stringify({ ok: false, error: e.code || 'failed', ...(e.reason ? { reason: e.reason } : {}), message: e.message }));
-        else
-            err(e.message);
-        return EXIT.FAILED;
+        return failed(e, o.json, { out, err });
     }
 }
 const WORDS = { yes: 'yes', no: 'no', unknown: 'not known' };
 export async function cmdStatus(args, { home, transport, timeoutMs, waitForAgentsMs, out = console.log, err = console.error } = {}) {
-    const o = parse(args, false);
+    const o = parse(args);
     if (o.error) {
         err(`${o.error}\n${STATUS_USAGE}`);
         return EXIT.USAGE;

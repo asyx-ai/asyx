@@ -34,6 +34,8 @@ Usage: asyx <command>
     app export <name>    Hand an app's credentials over (--out <path>, a pipe, or --print)
     app list             The apps kept on this machine
     agent create         Create an agent identity from this computer (--name <name>)
+    service create       Give Onty its own identity from this computer (--ref <id>, --name <name>)
+    service list         The Onty identities on this computer
     status               Is this computer approved, and are agents on for it? (--json for scripts)
     help                 Show this help
 
@@ -51,6 +53,7 @@ Usage: asyx <command>
     asyx app list                         (each app's state: active, revoked or deleted)
     asyx app forget orders-api            (remove this computer's copy of its credentials)
     asyx agent create --name "Agent 1"    (needs Agents on for this computer in the Asyx console)
+    asyx service create --ref my-onty     (the same --ref gives the same identity again)
 
   Options for each tunnel type: asyx tunnel --help
   Documentation: https://www.asyx.ai/docs
@@ -86,6 +89,10 @@ Usage: asyx <command>
     else if (cmd === "agent") {
         const { default: cmdAgent } = await import("./commands/agent.js");
         cmdAgent(process.argv.slice(3)).then((code) => process.exit(code), handleFailure('Agent'));
+    }
+    else if (cmd === "service") {
+        const { default: cmdService } = await import("./commands/service.js");
+        cmdService(process.argv.slice(3)).then((code) => process.exit(code), handleFailure('Command'));
     }
     else if (cmd === "status") {
         const { cmdStatus } = await import("./commands/agent.js");
