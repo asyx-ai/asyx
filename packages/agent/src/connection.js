@@ -14,7 +14,7 @@ const SPACES = Object.freeze({
         filter: (id) => `asyx/agents/clients/${id}/evt/#`, ack: (id) => `asyx/agents/clients/${id}/evt/ack`,
         command: (id, op) => `asyx/agents/clients/${id}/cmd/identity/${op}`, may: (id, t) => t.startsWith(`asyx/agents/clients/${id}/`),
     },
-    service: {
+    own: {
         filter: (id) => `asyx/agents/clients/${id}/evt/#`, ack: (id) => `asyx/agents/clients/${id}/evt/ack`,
         command: (id, op) => `asyx/agents/clients/${id}/cmd/identity/${op}`, may: (id, t) => t.startsWith(`asyx/agents/clients/${id}/`), exactId: true,
     },
@@ -166,10 +166,10 @@ async function askAgentsStatus(computer, { transport = awsTransport, deadline })
         await r.link.close();
     }
 }
-async function askOnce(identity, op, message, { transport = (i) => new OneConnection(i), deadline, waitMs, onWait }) {
+async function askOnce(identity, op, message, { transport = (i) => new OneConnection(i), deadline, waitMs, onWait, stopped }) {
     const until = Math.min(deadline, Date.now() + waitMs);
     for (let first = true;; first = false) {
-        const r = await tryOpen(identity, transport, deadline, SPACES.service);
+        const r = await tryOpen(identity, transport, deadline, SPACES.own);
         if (r.link) {
             try {
                 return await r.link.ask(op, message, deadline - Date.now());
@@ -181,7 +181,7 @@ async function askOnce(identity, op, message, { transport = (i) => new OneConnec
         if (r.failed === 'unreachable')
             throw problem('unreachable');
         if (Date.now() + AGAIN_MS > until)
-            throw problem('service_stopped');
+            throw problem(stopped);
         if (first)
             onWait?.({ seconds: Math.ceil((until - Date.now()) / 1000) });
         await sleep(AGAIN_MS);

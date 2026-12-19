@@ -24,6 +24,7 @@ const AGENT = Object.freeze({
     fits: (kept, asked) => kept.status === 'pending' && same(kept.name, asked.name) && same(kept.service, asked.service),
     stored: (data) => (typeof data.serviceId === 'string' ? { serviceId: data.serviceId } : {}),
     given: (data, stored) => (stored.serviceId ? { serviceId: stored.serviceId } : {}),
+    lacks: { identity: 'agent_not_here', key: 'agent_key_missing', files: 'agent_files_missing' },
 });
 const kindDir = (kind, home) => path.join(asyxFolder(home), kind.folder);
 const fileOf = (kind, dir) => path.join(dir, `${kind.word}.json`);
@@ -79,6 +80,18 @@ function usable(dir, name) {
     catch {
         return false;
     }
+}
+function connectsAs(kind, id, home) {
+    const found = keptHere(kind, home).find((o) => o.id === id && o.kept.status === 'active');
+    if (!found)
+        throw problem(kind.lacks.identity);
+    if (!hasKey(found.dir))
+        throw problem(kind.lacks.key, { [kind.idField]: id });
+    if (!['manifest.json', 'device.pem.crt', 'AmazonRootCA1.pem'].every((name) => usable(found.dir, name)))
+        throw problem(kind.lacks.files);
+    const file = (name) => path.join(found.dir, name);
+    const { endpoint } = JSON.parse(fs.readFileSync(file('manifest.json'), 'utf8'));
+    return { id, endpoint, caPath: file('AmazonRootCA1.pem'), certPath: file('device.pem.crt'), keyPath: keyOf(found.dir) };
 }
 function takeKept(kind, home, computerId, asked, until, not) {
     return withFolderLock(() => {
@@ -254,4 +267,4 @@ async function createIdentity(kind, asked, { home = os.homedir(), timeoutMs = TI
     }
 }
 const createAgent = async ({ name, service, ...options } = {}) => createIdentity(AGENT, { name, service }, options);
-module.exports = { createAgent, createIdentity, keptHere, hasKey, usable, SAYS_NOTHING };
+module.exports = { AGENT, createAgent, createIdentity, connectsAs, keptHere, SAYS_NOTHING };

@@ -1,6 +1,6 @@
 {
   "name": "@asyx/agent",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Give an AI agent its own Asyx identity from your Node.js code: the library behind the command asyx agent create",
   "type": "commonjs",
   "main": "src/index.js",

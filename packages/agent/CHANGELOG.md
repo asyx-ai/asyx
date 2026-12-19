@@ -2,6 +2,19 @@
 
 Every release of the `@asyx/agent` package, newest first. How to use it: [README](./README.md).
 
+## 0.4.0
+
+**An agent's token** — `getToken(agentId)` gives the agent's token for its Onty, with `expiresAt` and `renewAt`. It connects with
+the agent's own certificate, asks Asyx and leaves. The token is held in memory until Asyx's time to ask again.
+
+**Why there is no token** — a refusal carries Asyx's fixed code in `reason` (`agent_paused`, `agent_removed`, `no_onty`, …) and
+Asyx's words in `message`.
+
+**New codes** — `agent_not_here` and `agent_stopped`.
+
+**Stand-in** — `@asyx/agent/testing` gives tokens and each refusal (`tokenRefusal`, `tokenHours`, `certificatesStopped`, and
+`paused` or `removed` on an agent of `agentsMade`).
+
 ## 0.3.0
 
 **Onty's identity** — `createService({ ref, name })` gives Onty its own identity on this computer, kept in

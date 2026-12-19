@@ -10,8 +10,10 @@ import type { Transport } from '@asyx/mqtt-core';
  * - `service_needed`: more than one Onty is on this computer; name the one the agent belongs to (`ontys` lists them)
  * - `service_not_here`: that Onty is not on this computer
  * - `ref_on_other_computer`: this Onty has its identity on another computer of the account (`computerId`, `computerName`)
- * - `key_missing`: Onty's key is missing on this computer; remove that Onty in the Asyx console and create it again
+ * - `key_missing`: the key of Onty, or of the agent, is missing on this computer; remove it in the Asyx console and create it again
  * - `service_stopped`: Asyx does not accept Onty's certificate now (Agents off, or the computer or the Onty was removed)
+ * - `agent_not_here`: that agent is not on this computer, or files of it are missing
+ * - `agent_stopped`: Asyx does not accept the agent's certificate now (paused or removed, Agents off, or the computer was removed)
  * - `version_too_old`: Asyx does not know this request; update
  * - `unreachable`: Asyx cannot be reached or did not answer in time
  * - `bad_answer`: the answer does not fit the request; try again
@@ -21,17 +23,20 @@ import type { Transport } from '@asyx/mqtt-core';
 export type AsyxAgentErrorCode =
   | 'not_set_up' | 'not_approved' | 'agents_off' | 'no_plan' | 'limit_reached'
   | 'service_needed' | 'service_not_here' | 'ref_on_other_computer' | 'key_missing' | 'service_stopped'
+  | 'agent_not_here' | 'agent_stopped'
   | 'version_too_old' | 'unreachable' | 'bad_answer' | 'folder_busy' | 'refused';
 
 export class AsyxAgentError extends Error {
   readonly name: 'AsyxAgentError';
   readonly code: AsyxAgentErrorCode;
-  /** Asyx's own reason, as it came, when Asyx answered. */
+  /** Asyx's own fixed code for the refusal, exactly as it came, when Asyx answered. */
   readonly reason?: string;
   readonly limit?: number;
   readonly plan?: string;
   /** With `key_missing`: the Onty that Asyx has for this ref. */
   readonly serviceId?: string;
+  /** With `key_missing` from getToken: the agent. */
+  readonly agentId?: string;
   /** With `service_needed`, the Ontys of this computer; with a full plan, those that hold its places. */
   readonly ontys?: ReadonlyArray<{ serviceId: string; name: string; computerId?: string; computer?: string }>;
   /** With `ref_on_other_computer`: the computer that has the identity. */
@@ -121,6 +126,34 @@ export function askAsService(options: CallOptions & {
   command: string;
   message?: Record<string, unknown>;
 }): Promise<Record<string, unknown>>;
+
+/** Asyx's fixed codes for a token it does not give, in the `reason` of the error. A code added later comes as it is. */
+export type AgentTokenRefusal =
+  | 'no_onty_plan' | 'agents_off' | 'not_an_active_computer' | 'agent_paused' | 'agent_removed' | 'no_onty' | 'service_removed'
+  | 'create_in_progress' | 'identity_refused' | 'internal_error';
+
+export interface AgentToken {
+  agentId: string;
+  /** The Onty the token is for, the one the agent belongs to. */
+  serviceId: string;
+  /** A secret: whoever has it is this agent to its Onty until it ends. */
+  token: string;
+  /** When the token ends, as Asyx gave it (ISO 8601). */
+  expiresAt: string;
+  /** From when getToken asks for a new one, as Asyx gave it (ISO 8601). */
+  renewAt: string;
+}
+
+/**
+ * The agent's token for its Onty. It is held in the memory of this process and given again until its `renewAt`; then Asyx is
+ * asked for a new one: this connects with the agent's own certificate, asks, takes the answer and leaves. When Asyx cannot be
+ * reached, the held token is given until it ends. Calls for one agent at the same time share one request, made with the options
+ * of the first, and its outcome; each keeps its own `timeoutMs`. An agent has a single connection, so ask from one process at a time.
+ *
+ * A refusal is thrown as AsyxAgentError: `reason` is Asyx's fixed code (AgentTokenRefusal) and `message` Asyx's words. An agent
+ * whose certificate Asyx has already stopped cannot ask, so there is no `reason` then and `code` is `agent_stopped`.
+ */
+export function getToken(agentId: string, options?: CallOptions): Promise<AgentToken>;
 
 export type Known = 'yes' | 'no' | 'unknown';
 

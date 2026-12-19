@@ -1,5 +1,5 @@
 'use strict';
-const { webcrypto } = require('node:crypto');
+const { webcrypto, randomUUID } = require('node:crypto');
 const REFUSALS = Object.freeze({
     bad_request: 'The request has no valid request id.',
     bad_ref: 'The request does not say which Onty it is for: its ref has 1 to 80 letters, digits, dots, colons, hyphens or underscores.',
@@ -13,6 +13,19 @@ const REFUSALS = Object.freeze({
     agents_off: 'Agents are off for this computer. Turn them on in the Asyx console.',
     no_onty_plan: "Agents are not enabled for your account: the Onty plan, which includes agents, is coming soon. To ask for it, press Join the waiting list on the Onty card of your console's Overview. Tunnels work without it.",
 });
+const TOKEN_REFUSALS = Object.freeze({
+    no_onty_plan: REFUSALS.no_onty_plan,
+    agents_off: 'Agents are off for this computer. Turn them on in the Asyx console: https://www.asyx.ai/console/devices',
+    not_an_active_computer: "This agent's computer is not approved on your Asyx account. Run asyx setup.",
+    agent_paused: 'This agent is paused. Resume it in the Asyx console.',
+    agent_removed: 'This agent was removed. Removing an agent is for good.',
+    no_onty: 'This agent belongs to no Onty, so there is no token for it.',
+    service_removed: 'The Onty this agent belongs to was removed, and the agent with it.',
+    create_in_progress: 'This agent is still being created. Ask again in a moment.',
+    identity_refused: "The certificate that sent this request is not this agent's current certificate.",
+    internal_error: 'Something went wrong at Asyx. Ask again in a moment.',
+});
+const STOP_THE_CERTIFICATE = ['agents_off', 'not_an_active_computer', 'agent_paused', 'agent_removed', 'service_removed'];
 const keptFull = (plan, limit) => (limit === 0 ? `Your Onty plan, ${plan}, does not include agents.` : `Your plan, ${plan}, keeps at most ${limit} ${limit === 1 ? 'agent' : 'agents'}. Remove one in the Asyx console.`);
 const activeFull = (plan, limit) => (limit === 0 ? `Your Onty plan, ${plan}, does not include active agents.`
     : limit === 1 ? `The 1 active agent of your plan, ${plan}, is in use. Pause it in the Asyx console.` : `All ${limit} active agents of your plan, ${plan}, are in use. Pause one in the Asyx console.`);
@@ -47,6 +60,7 @@ async function certificateFor(csrPem) {
 function createStandIn(settings = {}) {
     const asyx = {
         reachable: true, approved: true, agents: true, plan: { name: 'Stand-in', agents: 10 }, answer: null, statusQuestion: true,
+        tokenHours: { lasts: 12, renewAfter: 6 }, tokenRefusal: null, certificatesStopped: false,
         ...settings,
         agentsMade: [], servicesMade: [], requests: [], connections: 0,
         transport: async (computer) => {
@@ -55,6 +69,7 @@ function createStandIn(settings = {}) {
             const question = `asyx/tunnel/clients/${computer.id}/cmd/identity/agents_status`;
             const ack = `asyx/tunnel/clients/${computer.id}/evt/ack`;
             const isOnty = computer.id.startsWith('service_');
+            const isAgent = computer.id.startsWith('agent_');
             const never = () => new Promise(() => { });
             return new (class extends MemoryTransport {
                 get questionMs() { return 1_000; }
@@ -65,11 +80,13 @@ function createStandIn(settings = {}) {
                 async admits() {
                     if (!asyx.reachable)
                         return 'no answer';
+                    if (isAgent)
+                        return asyx.certificatesStopped && STOP_THE_CERTIFICATE.includes(tokenAnswer().error) ? 'refused' : 'accepted';
                     const counts = !isOnty || (asyx.agents && asyx.servicesMade.some((s) => s.serviceId === computer.id && !s.removed));
                     return asyx.approved && counts ? 'accepted' : 'refused';
                 }
                 async subscribe(filter, qos) {
-                    if (!asyx.agents && filter !== ack) {
+                    if (!asyx.agents && filter !== ack && !isAgent) {
                         await super.end();
                         return never();
                     }
@@ -78,7 +95,7 @@ function createStandIn(settings = {}) {
                 async publish(packet) {
                     if (packet.topic === question)
                         return this.identityQuestion(packet);
-                    if (!asyx.agents) {
+                    if (!asyx.agents && !isAgent) {
                         await super.end();
                         return never();
                     }
@@ -106,7 +123,9 @@ function createStandIn(settings = {}) {
             async function standardAnswer(op, message) {
                 if (isOnty && op === 'create_service')
                     return refusal('computers_only', { message: "Only a computer can create Onty's identity." });
-                if (isOnty)
+                if (isAgent && op === 'token')
+                    return tokenAnswer();
+                if (isOnty || isAgent)
                     return refusal(op === 'create' ? 'computers_only' : 'unknown_command');
                 if (op === 'create_service')
                     return serviceAnswer(message);
@@ -117,7 +136,7 @@ function createStandIn(settings = {}) {
                 const name = nameOf(message);
                 if (name === null)
                     return refusal('invalid_name');
-                const gone = (a) => asyx.servicesMade.some((s) => s.removed && s.serviceId === a.serviceId);
+                const gone = (a) => a.removed || asyx.servicesMade.some((s) => s.removed && s.serviceId === a.serviceId);
                 const standing = asyx.agentsMade.filter((a) => !gone(a));
                 let agent = asyx.agentsMade.find((a) => a.requestId === message.requestId);
                 if (agent && gone(agent))
@@ -141,8 +160,35 @@ function createStandIn(settings = {}) {
                     Object.assign(agent, { agentId: id, certificatePem });
                     asyx.agentsMade.push(agent);
                 }
-                const { requestId, ...made } = agent;
+                const { requestId, paused: _, removed: __, ...made } = agent;
                 return { ok: true, ...made, endpoint: 'your-endpoint.iot.region.amazonaws.com' };
+            }
+            function tokenAnswer() {
+                const no = (code) => refusal(code, { message: TOKEN_REFUSALS[code] });
+                const agent = asyx.agentsMade.find((a) => a.agentId === computer.id);
+                const onty = agent && asyx.servicesMade.find((s) => s.serviceId === agent.serviceId);
+                if (asyx.tokenRefusal)
+                    return no(asyx.tokenRefusal);
+                if (!agent)
+                    return no('identity_refused');
+                if (agent.removed || onty?.removed)
+                    return no('agent_removed');
+                if (!asyx.plan)
+                    return no('no_onty_plan');
+                if (!asyx.approved)
+                    return no('not_an_active_computer');
+                if (!asyx.agents)
+                    return no('agents_off');
+                if (agent.paused)
+                    return no('agent_paused');
+                if (!onty)
+                    return no('no_onty');
+                const iat = Math.floor(Date.now() / 1000);
+                const { lasts, renewAfter } = asyx.tokenHours;
+                const claims = { iss: 'https://agents.asyx.ai', aud: onty.serviceId, sub: agent.agentId, use: 'agent', account: 'stand-in', computer: agent.computerId, iat, exp: iat + lasts * 3600, jti: randomUUID() };
+                const token = [{ alg: 'RS256', typ: 'JWT', kid: 'stand-in' }, claims, 'stand-in'].map((p) => Buffer.from(JSON.stringify(p)).toString('base64url')).join('.');
+                const at = (s) => new Date(s * 1000).toISOString();
+                return { ok: true, agentId: agent.agentId, serviceId: onty.serviceId, token, expiresAt: at(claims.exp), renewAt: at(iat + renewAfter * 3600) };
             }
             async function serviceAnswer(message) {
                 if (!asyx.plan)
@@ -174,10 +220,10 @@ function createStandIn(settings = {}) {
                     asyx.servicesMade.push(onty);
                 }
                 for (const a of asyx.agentsMade)
-                    if (a.computerId === computer.id && !a.serviceId)
+                    if (a.computerId === computer.id && !a.serviceId && !a.removed)
                         a.serviceId = onty.serviceId;
                 const { publicKey: _, removed: __, ...made } = onty;
-                return { ok: true, ...made, endpoint: 'your-endpoint.iot.region.amazonaws.com', agents: asyx.agentsMade.filter((a) => a.serviceId === onty.serviceId).map((a) => a.agentId).sort() };
+                return { ok: true, ...made, endpoint: 'your-endpoint.iot.region.amazonaws.com', agents: asyx.agentsMade.filter((a) => a.serviceId === onty.serviceId && !a.removed).map((a) => a.agentId).sort() };
             }
         },
     };

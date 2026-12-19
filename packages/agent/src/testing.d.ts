@@ -1,4 +1,5 @@
 import type { Transport } from '@asyx/mqtt-core';
+import type { AgentTokenRefusal } from './index.js';
 
 export interface StandInSettings {
   /** false: Asyx cannot be reached. */
@@ -14,6 +15,19 @@ export interface StandInSettings {
    * (an earlier Asyx version), or in place of the stand-in (null as the result: the answer is lost).
    */
   statusQuestion?: boolean | ((message: Record<string, unknown>, context: { standard: () => Record<string, unknown> }) => Promise<Record<string, unknown> | null> | Record<string, unknown> | null);
+  /** How many hours a token lasts and after how many getToken asks for a new one. Default: 12 and 6, as Asyx does. */
+  tokenHours?: { lasts: number; renewAfter: number };
+  /**
+   * Refuses every question for a token with this code, in Asyx's words. Without it the stand-in refuses as its state says:
+   * no plan, Agents off, a computer not approved, an agent paused, removed or of no Onty.
+   */
+  tokenRefusal?: AgentTokenRefusal | null;
+  /**
+   * When an agent is paused or removed, or Agents goes off, Asyx also stops the agent's certificate. false (the default): not
+   * stopped yet, so the question is asked and refused with its code; true: stopped, so AWS refuses the connection, which
+   * getToken reports as `agent_stopped`.
+   */
+  certificatesStopped?: boolean;
   /** Answers in place of the stand-in; null as the result means that the answer is lost. */
   answer?: ((message: Record<string, unknown>, context: { topic: string; standard: () => Promise<Record<string, unknown>> }) => Promise<Record<string, unknown> | null> | Record<string, unknown> | null) | null;
 }
@@ -22,7 +36,8 @@ export interface StandInSettings {
 export interface StandIn extends Required<StandInSettings> {
   /** Pass it as the `transport` option of a call. */
   transport: (computer: { id: string }) => Promise<Transport>;
-  agentsMade: Array<{ agentId: string; name: string; computerId: string; requestId: string; certificatePem: string; serviceId?: string }>;
+  /** Set `paused` or `removed` on an agent, as the console does. */
+  agentsMade: Array<{ agentId: string; name: string; computerId: string; requestId: string; certificatePem: string; serviceId?: string; paused?: boolean; removed?: boolean }>;
   /** Set `removed` to true to remove an Onty, as the console does. */
   servicesMade: Array<{ serviceId: string; kind: 'onty'; ref: string; name: string; computerId: string; publicKey: string; certificatePem: string; removed?: boolean }>;
   /** Every message Asyx got. */

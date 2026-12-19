@@ -1,10 +1,8 @@
 'use strict';
 const os = require('node:os');
-const path = require('node:path');
-const { readFileSync } = require('node:fs');
 const { randomUUID } = require('node:crypto');
 const { readComputer } = require('./computer.js');
-const { createIdentity, keptHere, hasKey, usable, SAYS_NOTHING } = require('./create.js');
+const { createIdentity, connectsAs, keptHere, SAYS_NOTHING } = require('./create.js');
 const { askOnce, within } = require('./connection.js');
 const { problem, refusalFrom } = require('./errors.js');
 const ASK_TIMEOUT_MS = 60_000;
@@ -19,6 +17,7 @@ const SERVICE = Object.freeze({
     fits: (kept, asked) => kept.ref === asked.ref,
     stored: (data, kept) => ({ kind: 'onty', ref: kept.ref }),
     given: (data, stored) => ({ ref: stored.ref, agents: Array.isArray(data.agents) ? data.agents.filter((a) => typeof a === 'string') : [] }),
+    lacks: { identity: 'service_not_here', key: 'key_missing', files: 'service_files_missing' },
     refusal: (data) => (data.error === 'service_exists' ? problem('key_missing', { reason: data.error, serviceId: data.serviceId }) : null),
 });
 async function createService({ ref, name, ...options } = {}) {
@@ -37,27 +36,18 @@ async function askAsService({ id, command, message = {}, home = os.homedir(), ti
     if (!/^[a-z_]{1,40}$/.test(command ?? ''))
         throw new TypeError('askAsService needs command, small letters and underscores');
     const deadline = Date.now() + timeoutMs;
-    const found = keptHere(SERVICE, home).find((o) => o.id === id && o.kept.status === 'active');
-    if (!found)
-        throw problem('service_not_here');
-    const file = (name) => path.join(found.dir, name);
-    if (!hasKey(found.dir))
-        throw problem('key_missing', { serviceId: id });
-    if (!['manifest.json', 'device.pem.crt', 'AmazonRootCA1.pem'].every((name) => usable(found.dir, name)))
-        throw problem('service_files_missing');
-    const { endpoint } = JSON.parse(readFileSync(file('manifest.json'), 'utf8'));
-    const identity = { id, endpoint, caPath: file('AmazonRootCA1.pem'), certPath: file('device.pem.crt'), keyPath: file('private.pem.key') };
-    const before = turns.get(found.dir) ?? Promise.resolve();
+    const identity = connectsAs(SERVICE, id, home);
+    const before = turns.get(identity.keyPath) ?? Promise.resolve();
     let leave;
     const mine = new Promise((r) => { leave = r; });
     const turn = before.then(() => mine);
-    turns.set(found.dir, turn);
-    turn.then(() => { if (turns.get(found.dir) === turn)
-        turns.delete(found.dir); });
+    turns.set(identity.keyPath, turn);
+    turn.then(() => { if (turns.get(identity.keyPath) === turn)
+        turns.delete(identity.keyPath); });
     try {
         if ((await within(before, deadline - Date.now())).late)
             throw problem('no_answer_asked');
-        const data = await askOnce(identity, command, { requestId: `service-${randomUUID()}`, ...message }, { transport, deadline, waitMs: waitForAgentsMs, onWait });
+        const data = await askOnce(identity, command, { requestId: `service-${randomUUID()}`, ...message }, { transport, deadline, waitMs: waitForAgentsMs, onWait, stopped: 'service_stopped' });
         if (!data)
             throw problem('no_answer_asked');
         if (data.ok !== true)
