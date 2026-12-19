@@ -1,5 +1,6 @@
 'use strict';
-const { webcrypto, randomUUID } = require('node:crypto');
+const { generateKeyPairSync, randomBytes, randomUUID, sign, webcrypto } = require('node:crypto');
+const { ISSUER, LIFE_SEC } = require('./person-ticket.js');
 const REFUSALS = Object.freeze({
     bad_request: 'The request has no valid request id.',
     bad_ref: 'The request does not say which Onty it is for: its ref has 1 to 80 letters, digits, dots, colons, hyphens or underscores.',
@@ -25,6 +26,28 @@ const TOKEN_REFUSALS = Object.freeze({
     identity_refused: "The certificate that sent this request is not this agent's current certificate.",
     internal_error: 'Something went wrong at Asyx. Ask again in a moment.',
 });
+const SIGN_INS_PER_HOUR = 60;
+const START_LIFE_MS = 300_000;
+const CODE_LIFE_MS = 60_000;
+const SIGN_IN_REFUSALS = Object.freeze({
+    identity_refused: "The certificate that sent this request is not this Onty's current certificate.",
+    bad_request: REFUSALS.bad_request,
+    bad_request_value: "The sign-in's request value must be 22 to 128 letters, digits, - or _. No sign-in was started.",
+    too_many_sign_ins: `Asyx starts at most ${SIGN_INS_PER_HOUR} sign-ins in an hour for one Onty. No sign-in was started.`,
+    code_not_valid: 'This sign-in code does not work: it was used, it has ended, or it was not made for a sign-in that this Onty started. Start the sign-in again.',
+    onty_removed: 'This Onty was removed.',
+    create_in_progress: 'This Onty is still being created. Start the sign-in again in a moment.',
+    no_onty_plan: REFUSALS.no_onty_plan,
+    agents_off: TOKEN_REFUSALS.agents_off,
+    not_an_active_computer: "This Onty's computer is not approved on your Asyx account. Run asyx setup.",
+    internal_error: 'Something went wrong at Asyx. Start the sign-in again in a moment.',
+});
+const SIGN_IN_PAGE = 'https://www.asyx.ai/www/onty/signin';
+const SIGN_IN_VALUE = /^[A-Za-z0-9_-]{22,128}$/;
+let ticketPair;
+const ticketKey = () => { ticketPair ||= generateKeyPairSync('rsa', { modulusLength: 2048 }); return ticketPair; };
+const STAND_IN_KEY = 'stand-in';
+const STAND_IN_ACCOUNT = 'stand-in';
 const STOP_THE_CERTIFICATE = ['agents_off', 'not_an_active_computer', 'agent_paused', 'agent_removed', 'service_removed'];
 const keptFull = (plan, limit) => (limit === 0 ? `Your Onty plan, ${plan}, does not include agents.` : `Your plan, ${plan}, keeps at most ${limit} ${limit === 1 ? 'agent' : 'agents'}. Remove one in the Asyx console.`);
 const activeFull = (plan, limit) => (limit === 0 ? `Your Onty plan, ${plan}, does not include active agents.`
@@ -58,11 +81,34 @@ async function certificateFor(csrPem) {
     return { id: request.subjectName.getField('CN')[0], publicKey: Buffer.from(request.publicKey.rawData).toString('base64'), certificatePem: `${cert.toString('pem')}\n` };
 }
 function createStandIn(settings = {}) {
+    const started = new Map();
+    const codes = new Map();
+    const starts = new Map();
+    function openSignInPage(address) {
+        const no = (outcome) => { throw Object.assign(new Error(`The page at asyx.ai does not sign in: ${outcome}`), { code: outcome }); };
+        const [page, query] = String(address).split('?');
+        const q = new URLSearchParams(query);
+        const [onty, state, request] = ['onty', 'state', 'request'].map((n) => q.get(n) ?? '');
+        if (page !== SIGN_IN_PAGE || !onty || !SIGN_IN_VALUE.test(state) || !SIGN_IN_VALUE.test(request))
+            no('bad_request');
+        const key = `${onty} ${request}`;
+        if (!(started.get(key) > Date.now()))
+            no('not_started');
+        const made = asyx.servicesMade.find((s) => s.serviceId === onty);
+        if (!made || made.removed)
+            no('onty_removed');
+        const code = randomBytes(32).toString('base64url');
+        codes.set(code, { key, until: Date.now() + CODE_LIFE_MS });
+        return { code, state };
+    }
     const asyx = {
         reachable: true, approved: true, agents: true, plan: { name: 'Stand-in', agents: 10 }, answer: null, statusQuestion: true,
         tokenHours: { lasts: 12, renewAfter: 6 }, tokenRefusal: null, certificatesStopped: false,
+        signInRefusal: null, person: { email: 'owner@example.com', how: 'passkey' },
         ...settings,
         agentsMade: [], servicesMade: [], requests: [], connections: 0,
+        get ticketKeys() { return [{ ...ticketKey().publicKey.export({ format: 'jwk' }), kid: STAND_IN_KEY, use: 'sig', alg: 'RS256' }]; },
+        openSignInPage,
         transport: async (computer) => {
             const { MemoryTransport } = await import('@asyx/mqtt-client');
             const own = `asyx/agents/clients/${computer.id}`;
@@ -105,7 +151,7 @@ function createStandIn(settings = {}) {
                     const standard = () => standardAnswer(op, message);
                     const data = await (asyx.answer ? asyx.answer(message, { topic: packet.topic, standard }) : standard());
                     if (data)
-                        await super.publish({ topic: `${own}/evt/ack`, payload: JSON.stringify({ type: 'identity_ack', v: 1, requestId: message.requestId ?? null, ts: Date.now(), instanceId: message.instanceId, data: { op: op === 'create_service' ? 'service_create' : `agent_${op}`, ...data } }) });
+                        await super.publish({ topic: `${own}/evt/ack`, payload: JSON.stringify({ type: 'identity_ack', v: 1, requestId: message.requestId ?? null, ts: Date.now(), instanceId: message.instanceId, data: { op: op === 'create_service' ? 'service_create' : `${op.startsWith('sign_in_') ? 'service' : 'agent'}_${op}`, ...data } }) });
                     return undefined;
                 }
                 async identityQuestion(packet) {
@@ -125,6 +171,8 @@ function createStandIn(settings = {}) {
                     return refusal('computers_only', { message: "Only a computer can create Onty's identity." });
                 if (isAgent && op === 'token')
                     return tokenAnswer();
+                if (op === 'sign_in_start' || op === 'sign_in_exchange')
+                    return isOnty ? signInAnswer(op, message) : refusal('unknown_command');
                 if (isOnty || isAgent)
                     return refusal(op === 'create' ? 'computers_only' : 'unknown_command');
                 if (op === 'create_service')
@@ -185,10 +233,53 @@ function createStandIn(settings = {}) {
                     return no('no_onty');
                 const iat = Math.floor(Date.now() / 1000);
                 const { lasts, renewAfter } = asyx.tokenHours;
-                const claims = { iss: 'https://agents.asyx.ai', aud: onty.serviceId, sub: agent.agentId, use: 'agent', account: 'stand-in', computer: agent.computerId, iat, exp: iat + lasts * 3600, jti: randomUUID() };
+                const claims = { iss: 'https://agents.asyx.ai', aud: onty.serviceId, sub: agent.agentId, use: 'agent', account: STAND_IN_ACCOUNT, computer: agent.computerId, iat, exp: iat + lasts * 3600, jti: randomUUID() };
                 const token = [{ alg: 'RS256', typ: 'JWT', kid: 'stand-in' }, claims, 'stand-in'].map((p) => Buffer.from(JSON.stringify(p)).toString('base64url')).join('.');
                 const at = (s) => new Date(s * 1000).toISOString();
                 return { ok: true, agentId: agent.agentId, serviceId: onty.serviceId, token, expiresAt: at(claims.exp), renewAt: at(iat + renewAfter * 3600) };
+            }
+            function signInAnswer(op, { requestId, requestValue, code }) {
+                const no = (error) => refusal(error, { message: SIGN_IN_REFUSALS[error] });
+                const now = Date.now();
+                const at = (ms) => new Date(ms).toISOString();
+                const onty = asyx.servicesMade.find((s) => s.serviceId === computer.id);
+                if (asyx.signInRefusal)
+                    return no(asyx.signInRefusal);
+                if (!onty)
+                    return no('identity_refused');
+                if (!requestId)
+                    return no('bad_request');
+                if (onty.removed)
+                    return no('onty_removed');
+                if (!asyx.approved)
+                    return no('not_an_active_computer');
+                if (!asyx.agents)
+                    return no('agents_off');
+                if (!asyx.plan || asyx.plan.services === 0)
+                    return no('no_onty_plan');
+                if (op === 'sign_in_start') {
+                    if (typeof requestValue !== 'string' || !SIGN_IN_VALUE.test(requestValue))
+                        return no('bad_request_value');
+                    const hour = `${computer.id} ${Math.floor(now / 3_600_000)}`;
+                    const before = starts.get(hour) ?? 0;
+                    if (before >= SIGN_INS_PER_HOUR)
+                        return no('too_many_sign_ins');
+                    starts.set(hour, before + 1);
+                    started.set(`${computer.id} ${requestValue}`, now + START_LIFE_MS);
+                    return { ok: true, serviceId: computer.id, account: STAND_IN_ACCOUNT, expiresAt: at(now + START_LIFE_MS) };
+                }
+                const given = codes.get(code);
+                if (!given || given.until <= now || !given.key.startsWith(`${computer.id} `))
+                    return no('code_not_valid');
+                codes.delete(code);
+                if (!(started.get(given.key) > now))
+                    return no('code_not_valid');
+                started.delete(given.key);
+                const iat = Math.floor(now / 1000);
+                const { email, how } = asyx.person;
+                const claims = { iss: ISSUER, aud: computer.id, sub: 'stand-in', use: 'person', email, account: STAND_IN_ACCOUNT, amr: [how], auth_time: iat - 60, request: given.key.split(' ')[1], iat, exp: iat + LIFE_SEC, jti: randomUUID() };
+                const body = [{ alg: 'RS256', typ: 'JWT', kid: STAND_IN_KEY }, claims].map((p) => Buffer.from(JSON.stringify(p)).toString('base64url')).join('.');
+                return { ok: true, serviceId: computer.id, ticket: `${body}.${sign('RSA-SHA256', Buffer.from(body), ticketKey().privateKey).toString('base64url')}`, expiresAt: at(claims.exp * 1000) };
             }
             async function serviceAnswer(message) {
                 if (!asyx.plan)

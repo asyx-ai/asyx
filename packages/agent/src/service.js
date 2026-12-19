@@ -32,7 +32,7 @@ async function listServices({ home = os.homedir() } = {}) {
     }));
 }
 const turns = new Map();
-async function askAsService({ id, command, message = {}, home = os.homedir(), timeoutMs = ASK_TIMEOUT_MS, waitForAgentsMs = WAIT_MS, onWait, transport } = {}) {
+async function askAsOnty({ id, command, message = {}, home = os.homedir(), timeoutMs = ASK_TIMEOUT_MS, waitForAgentsMs = WAIT_MS, onWait, transport } = {}, noAnswer = 'no_answer_asked') {
     if (!/^[a-z_]{1,40}$/.test(command ?? ''))
         throw new TypeError('askAsService needs command, small letters and underscores');
     const deadline = Date.now() + timeoutMs;
@@ -46,10 +46,10 @@ async function askAsService({ id, command, message = {}, home = os.homedir(), ti
         turns.delete(identity.keyPath); });
     try {
         if ((await within(before, deadline - Date.now())).late)
-            throw problem('no_answer_asked');
+            throw problem(noAnswer);
         const data = await askOnce(identity, command, { requestId: `service-${randomUUID()}`, ...message }, { transport, deadline, waitMs: waitForAgentsMs, onWait, stopped: 'service_stopped' });
         if (!data)
-            throw problem('no_answer_asked');
+            throw problem(noAnswer);
         if (data.ok !== true)
             throw refusalFrom(data);
         return data;
@@ -58,4 +58,5 @@ async function askAsService({ id, command, message = {}, home = os.homedir(), ti
         leave();
     }
 }
-module.exports = { createService, listServices, askAsService };
+const askAsService = async (options) => askAsOnty(options);
+module.exports = { createService, listServices, askAsService, askAsOnty };

@@ -47,6 +47,78 @@ new. Without `name` it takes the computer's name. The key and the certificate ar
 `askAsService({ id, command, message })` asks Asyx one question as Onty, with Onty's own certificate: it connects, asks, takes
 the answer and leaves. An Onty has one connection, so ask from one process at a time. Loading the package connects nothing.
 
+## Sign a person in to Onty
+
+Onty is a website on its owner's computer. To know who is at the page, it sends the browser to asyx.ai to sign in. Only the owner
+of the Asyx account that this Onty belongs to can sign in.
+
+```js
+import { randomBytes } from 'node:crypto';
+import { startSignIn, exchangeSignInCode, checkSignInTicket } from '@asyx/agent';
+
+const waiting = new Map(); // the sign-ins that Onty started: state -> request value
+let ownAccount; // the account of this Onty: kept by Onty for good
+
+// 1. Someone opens Onty without a session: start a sign-in and send the browser to asyx.ai
+const requestValue = randomBytes(32).toString('base64url');
+const state = randomBytes(32).toString('base64url'); // also in a cookie of this browser
+const { account, signInAddress } = await startSignIn(serviceId, { requestValue });
+ownAccount ??= account; // kept at the first sign-in
+if (!ownAccount) throw new Error('no account: the ticket could not be checked');
+waiting.set(state, requestValue);
+const to = new URL(signInAddress);
+to.searchParams.set('state', state);
+// redirect the browser to `to`
+
+// 2. The browser is back with ?code=...&state=..., and the state is the one in its cookie
+const expected = waiting.get(state);
+if (!expected) throw new Error('Onty did not start this sign-in');
+const { ticket } = await exchangeSignInCode(serviceId, code);
+const person = await checkSignInTicket(ticket, { serviceId, account: ownAccount, requestValue: expected });
+if (!waiting.delete(state)) throw new Error('this sign-in was used already');
+// { id, email, account, how: 'passkey' | 'email', signedInAt }: start Onty's own session
+```
+
+- **Two random values.** `requestValue` ties the ticket to this sign-in; `state` ties the answer to this browser. Each has 22 to 128
+  letters, digits, `-` or `_`. `startSignIn` does not take `state`: Onty adds it to the address, and only the page gets it. The page
+  takes no address without it.
+- **The address to come back to** is the one this Onty told Asyx, with
+  `askAsService({ id, command: 'return_address', message: { returnAddress } })`. The browser is sent back only there.
+- **Time.** The person has until the `expiresAt` of `startSignIn`, five minutes. A code works once, for one minute, and a ticket lasts
+  two minutes, so exchange and check at once.
+- **A ticket counts only as the answer of `exchangeSignInCode`.** Never take one that a browser or a command brings, also when it
+  passes the check.
+- **One ticket for a request value.** Onty forgets the request value, in one step, with the first ticket it accepts for it, and takes
+  no second one. `checkSignInTicket` cannot know whether a value was used before: that is Onty's to keep.
+- **`account`** is the id of the Asyx account this Onty belongs to. `startSignIn` gives it, and it is the same for the Onty's whole
+  life. Keep it with the first sign-in. Refuse a ticket whose account differs from the kept one: `checkSignInTicket` does that when
+  you pass it the kept one. Without an account the ticket cannot be checked.
+- The code and the ticket are secrets: the package writes neither to a file or a log, and no error holds them.
+
+`checkSignInTicket` checks that Asyx signed the ticket, that it is for a person and not an agent, for this Onty, its account and this
+request value, and that it has not ended; the computer's clock may be 30 seconds off. It reads Asyx's public keys from
+`https://agents.asyx.ai/.well-known/jwks.json`, keeps them in memory for an hour, and reads them again when a ticket names a key that
+is not among them, at most once in ten seconds. It throws `ticket_refused` when the ticket does not count, and `keys_unreachable` when
+the keys cannot be read now; the ticket is then not accepted, and the same one can be checked again in a moment.
+
+When Asyx refuses one of the two calls, the error's `reason` is Asyx's fixed code and its `message` Asyx's words:
+
+| `reason` | Meaning | What helps |
+| --- | --- | --- |
+| `code_not_valid` | The code was used, has ended, or is not for a sign-in that this Onty started | Start the sign-in again |
+| `too_many_sign_ins` | This Onty started 60 sign-ins in this hour | Wait for the next hour |
+| `bad_request_value` | The request value is not 22 to 128 letters, digits, `-` or `_` | Make it as above |
+| `create_in_progress`, `internal_error` | Asyx could not answer just now | Start the sign-in again in a moment |
+| `no_onty_plan` | The account has no plan that includes Onty | A plan that does |
+| `agents_off`, `not_an_active_computer` | Agents are off for the computer, or it is not approved | Turn them on, or run `asyx setup` |
+| `onty_removed` | This Onty was removed | Give Onty a new identity |
+| `identity_refused` | The certificate is not this Onty's current one | Remove this Onty in the Asyx console and create it again |
+| `bad_request` | The request has no request id | Update the package |
+
+Once Asyx has turned Onty's certificate off (Agents off, or the computer or the Onty removed), AWS refuses the connection before Asyx
+can answer, and both calls throw `service_stopped`, without a `reason`. After `unreachable` from `exchangeSignInCode`, start the sign-in
+again: the code may be used up.
+
 ## Get an agent's token
 
 ```js
@@ -100,7 +172,7 @@ to get the plan, and that tunnels work without it. Print it as it comes.
 
 ## Errors
 
-`createAgent`, `createService`, `askAsService` and `getToken` throw an `AsyxAgentError`. Its `code` says which refusal it is, and its `message` says what to do:
+The calls that ask Asyx, and `checkSignInTicket`, throw an `AsyxAgentError`. Its `code` says which refusal it is, and its `message` says what to do:
 
 | `code` | Meaning |
 | --- | --- |
@@ -116,6 +188,8 @@ to get the plan, and that tunnels work without it. Print it as it comes.
 | `service_stopped` | Asyx does not accept Onty's certificate now: Agents off, or the computer or the Onty was removed |
 | `agent_not_here` | That agent is not on this computer, or files of it are missing |
 | `agent_stopped` | Asyx does not accept the agent's certificate now: it is paused or removed, its Onty was removed, Agents are off, or the computer was removed |
+| `ticket_refused` | From `checkSignInTicket`: the ticket does not count; `message` says why |
+| `keys_unreachable` | From `checkSignInTicket`: Asyx's public keys cannot be read now, so the ticket was not checked; try again in a moment |
 | `version_too_old` | Asyx does not know this request; update the package |
 | `unreachable` | Asyx cannot be reached, or did not answer in time |
 | `bad_answer` | The answer does not fit the request; try again |
@@ -138,6 +212,19 @@ await createAgent({ home: temporaryHome, transport: asyx.transport });
 The stand-in answers as Asyx does, in memory. Set `agents`, `plan`, `reachable` or `approved` to see each refusal, and
 `statusQuestion: false` for an Asyx that does not answer the plan question. `tokenRefusal: 'agent_paused'`, or any other `reason`
 above, refuses `getToken`; its tokens have the form of Asyx's and are signed by no one.
+
+A sign-in to Onty, with the stand-in as the page at asyx.ai:
+
+```js
+const { signInAddress } = await startSignIn(onty.id, { requestValue, transport: asyx.transport });
+const { code } = asyx.openSignInPage(`${signInAddress}&state=${state}`); // the owner signs in
+const { ticket } = await exchangeSignInCode(onty.id, code, { transport: asyx.transport });
+await checkSignInTicket(ticket, { serviceId: onty.id, account: 'stand-in', requestValue, keys: asyx.ticketKeys });
+```
+
+`signInRefusal: 'code_not_valid'`, or any other `reason` of the two calls, refuses both, and `person` says who signs in. The stand-in signs
+its tickets with a key of its own, so they pass only with `keys: asyx.ticketKeys`. Pass `keys` in tests alone: without it the check uses
+Asyx's published keys, which refuse every ticket of the stand-in.
 
 ## Files in ~/.asyx
 

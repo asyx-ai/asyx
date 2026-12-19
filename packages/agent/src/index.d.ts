@@ -14,6 +14,8 @@ import type { Transport } from '@asyx/mqtt-core';
  * - `service_stopped`: Asyx does not accept Onty's certificate now (Agents off, or the computer or the Onty was removed)
  * - `agent_not_here`: that agent is not on this computer, or files of it are missing
  * - `agent_stopped`: Asyx does not accept the agent's certificate now (paused or removed, its Onty removed, Agents off, or the computer was removed)
+ * - `ticket_refused`: checkSignInTicket does not accept the ticket; `message` says why
+ * - `keys_unreachable`: Asyx's public keys cannot be read now, so the ticket was not checked; try again in a moment
  * - `version_too_old`: Asyx does not know this request; update
  * - `unreachable`: Asyx cannot be reached or did not answer in time
  * - `bad_answer`: the answer does not fit the request; try again
@@ -24,6 +26,7 @@ export type AsyxAgentErrorCode =
   | 'not_set_up' | 'not_approved' | 'agents_off' | 'no_plan' | 'limit_reached'
   | 'service_needed' | 'service_not_here' | 'ref_on_other_computer' | 'key_missing' | 'service_stopped'
   | 'agent_not_here' | 'agent_stopped'
+  | 'ticket_refused' | 'keys_unreachable'
   | 'version_too_old' | 'unreachable' | 'bad_answer' | 'folder_busy' | 'refused';
 
 export class AsyxAgentError extends Error {
@@ -126,6 +129,85 @@ export function askAsService(options: CallOptions & {
   command: string;
   message?: Record<string, unknown>;
 }): Promise<Record<string, unknown>>;
+
+/** Asyx's fixed codes for a sign-in it does not start or a code it does not exchange, in the `reason` of the error. */
+export type SignInRefusal =
+  | 'bad_request_value' | 'too_many_sign_ins' | 'code_not_valid'
+  | 'identity_refused' | 'bad_request' | 'onty_removed' | 'create_in_progress' | 'no_onty_plan' | 'agents_off' | 'not_an_active_computer'
+  | 'internal_error';
+
+export interface StartedSignIn {
+  serviceId: string;
+  /**
+   * The id of the Asyx account this Onty belongs to, the same for the Onty's whole life. Missing when Asyx did not send it, and a
+   * ticket cannot be checked then.
+   */
+  account?: string;
+  /** Until when the person can sign in, as Asyx gave it (ISO 8601). */
+  expiresAt: string;
+  /**
+   * The page at asyx.ai to send the browser to. Add `state` to it first, Onty's own random value for this browser (22 to 128
+   * letters, digits, - or _): the page gives it back with the code, and takes no address without it.
+   */
+  signInAddress: string;
+}
+
+/**
+ * Starts a sign-in to Onty, over Onty's own connection. `requestValue` is a random value that Onty makes for this one sign-in and
+ * keeps: 22 to 128 letters, digits, - or _. A refusal is thrown as AsyxAgentError: `reason` is Asyx's fixed code (SignInRefusal)
+ * and `message` Asyx's words.
+ */
+export function startSignIn(serviceId: string, options: CallOptions & { requestValue: string }): Promise<StartedSignIn>;
+
+export interface SignInTicket {
+  serviceId: string;
+  /** A secret: it says who signed in. Check it with checkSignInTicket at once. */
+  ticket: string;
+  /** When the ticket ends, as Asyx gave it (ISO 8601). */
+  expiresAt: string;
+}
+
+/**
+ * Exchanges the code that the browser brought back for a ticket, over Onty's own connection. A code works once. A refusal is
+ * thrown as AsyxAgentError: `reason` is Asyx's fixed code (SignInRefusal; `code_not_valid` for every code that does not work) and
+ * `message` Asyx's words. After `unreachable` start the sign-in again: the code may be used up.
+ *
+ * A ticket counts only as the answer of this call, never when a browser or a command brings it.
+ */
+export function exchangeSignInCode(serviceId: string, code: string, options?: CallOptions): Promise<SignInTicket>;
+
+/** A public key as Asyx publishes it (JWK). */
+export interface PublicKey { kty?: string; kid?: string; [field: string]: unknown }
+
+export interface SignedInPerson {
+  /** The person's id at Asyx. */
+  id: string;
+  email: string;
+  /** The Asyx account this Onty belongs to. */
+  account: string;
+  how: 'passkey' | 'email';
+  /** When the person signed in at asyx.ai (ISO 8601). It can be earlier than this sign-in to Onty. */
+  signedInAt: string;
+}
+
+/**
+ * Checks a ticket in full: signed by Asyx, for a person, for this Onty, its account and this one sign-in, and not ended. Gives who
+ * signed in, or throws an AsyxAgentError: `ticket_refused`, or `keys_unreachable` when the public keys cannot be read now. The keys
+ * are read from agents.asyx.ai, kept in memory for an hour, and read again, at most once in ten seconds, when a ticket names a key
+ * that is not among them. This computer's clock may be 30 seconds off.
+ *
+ * It cannot know whether a request value was used before: Onty forgets the value, in one step, with the first ticket it accepts
+ * for it, and takes no second one.
+ */
+export function checkSignInTicket(ticket: string, expected: {
+  serviceId: string;
+  /** The id of the Asyx account this Onty belongs to: the `account` of its agents' tokens. */
+  account: string;
+  /** The value this Onty gave to startSignIn for this sign-in. */
+  requestValue: string;
+  /** Only in tests: the `ticketKeys` of the stand-in, in place of Asyx's published keys. */
+  keys?: ReadonlyArray<PublicKey>;
+}): Promise<SignedInPerson>;
 
 /** Asyx's fixed codes for a token it does not give, in the `reason` of the error. A code added later comes as it is. */
 export type AgentTokenRefusal =

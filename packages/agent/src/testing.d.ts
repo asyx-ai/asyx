@@ -1,5 +1,5 @@
 import type { Transport } from '@asyx/mqtt-core';
-import type { AgentTokenRefusal } from './index.js';
+import type { AgentTokenRefusal, PublicKey, SignInRefusal } from './index.js';
 
 export interface StandInSettings {
   /** false: Asyx cannot be reached. */
@@ -28,6 +28,13 @@ export interface StandInSettings {
    * getToken reports as `agent_stopped`.
    */
   certificatesStopped?: boolean;
+  /**
+   * Refuses to start a sign-in and to exchange a code, with this code and in Asyx's words. Without it the stand-in refuses as its
+   * state says: no plan, a request value it cannot take, too many sign-ins, a code that does not work.
+   */
+  signInRefusal?: SignInRefusal | null;
+  /** Who signs in to Onty on the page. Default: owner@example.com with a passkey. */
+  person?: { email: string; how: 'passkey' | 'email' };
   /** Answers in place of the stand-in; null as the result means that the answer is lost. */
   answer?: ((message: Record<string, unknown>, context: { topic: string; standard: () => Promise<Record<string, unknown>> }) => Promise<Record<string, unknown> | null> | Record<string, unknown> | null) | null;
 }
@@ -40,6 +47,17 @@ export interface StandIn extends Required<StandInSettings> {
   agentsMade: Array<{ agentId: string; name: string; computerId: string; requestId: string; certificatePem: string; serviceId?: string; paused?: boolean; removed?: boolean }>;
   /** Set `removed` to true to remove an Onty, as the console does. */
   servicesMade: Array<{ serviceId: string; kind: 'onty'; ref: string; name: string; computerId: string; publicKey: string; certificatePem: string; removed?: boolean }>;
+  /**
+   * Plays the page at asyx.ai, where the owner is signed in: takes the address of startSignIn with Onty's state added, and gives
+   * what the browser brings back to Onty. An address without a state, or of a sign-in that was not started, throws an Error whose
+   * `code` is the page's: bad_request, not_started, onty_removed.
+   */
+  openSignInPage: (address: string) => { code: string; state: string };
+  /**
+   * The public keys for the stand-in's tickets: pass them as `keys` to checkSignInTicket. They are the stand-in's own, made in this
+   * process: a check with Asyx's published keys refuses its tickets. The person's `id` and `account` are 'stand-in'.
+   */
+  readonly ticketKeys: PublicKey[];
   /** Every message Asyx got. */
   requests: Array<{ topic: string; message: Record<string, unknown> }>;
   connections: number;

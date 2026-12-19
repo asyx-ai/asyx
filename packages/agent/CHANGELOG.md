@@ -2,6 +2,21 @@
 
 Every release of the `@asyx/agent` package, newest first. How to use it: [README](./README.md).
 
+## 0.5.0
+
+**Signing in to Onty** — `startSignIn(serviceId, { requestValue })` starts a sign-in over Onty's own connection and
+gives the address of the page at asyx.ai to send the browser to; it also gives `account`, the id of the Asyx account
+this Onty belongs to. `exchangeSignInCode(serviceId, code)` exchanges the code the browser brings back for a ticket. A
+refusal carries Asyx's fixed code in `reason` (`code_not_valid`, `too_many_sign_ins`, …) and Asyx's words in `message`.
+
+**Checking the ticket** — `checkSignInTicket(ticket, { serviceId, account, requestValue })` checks it in full with Asyx's public keys
+and gives who signed in, the account, how and when.
+
+**New codes** — `ticket_refused` and `keys_unreachable`, both from `checkSignInTicket`.
+
+**Stand-in** — `@asyx/agent/testing` starts sign-ins, plays the page (`openSignInPage`), gives tickets signed with its own key
+(`ticketKeys`) and each refusal (`signInRefusal`); `person` is who signs in.
+
 ## 0.4.1
 
 **What `agent_stopped` says** — once Asyx has stopped an agent (paused, removed, its Onty removed, Agents off, computer removed),
