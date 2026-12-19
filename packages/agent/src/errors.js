@@ -26,7 +26,7 @@ const MESSAGES = Object.freeze({
     agent_not_here: 'This agent is not on this computer.',
     agent_key_missing: "This agent's key is missing on this computer, so its identity cannot be used here. Remove this agent in the Asyx console and create a new one.",
     agent_files_missing: "Files of this agent's identity are missing or broken on this computer. Remove this agent in the Asyx console and create a new one.",
-    agent_stopped: "Asyx does not accept this agent's certificate now. The agent is paused or was removed, Agents are off for this computer, or the computer was removed. The Asyx console shows which.",
+    agent_stopped: "Asyx does not accept this agent's certificate now. The agent is paused or was removed, its Onty was removed, Agents are off for this computer, or the computer was removed. Open the page Agents in the Asyx console to see which.",
     bad_answer: 'Asyx gave an answer that does not fit the request. Try again.',
 });
 const CODE_OF = Object.freeze({

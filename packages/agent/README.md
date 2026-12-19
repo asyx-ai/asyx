@@ -77,9 +77,13 @@ When Asyx gives no token, the error's `reason` is Asyx's fixed code and its `mes
 | `agent_removed`, `service_removed` | The agent, or its Onty, was removed | Never |
 | `identity_refused` | The certificate is not the agent's current one | Never |
 
-Asyx also stops the certificate of an agent that may not work. From then on the agent cannot connect to ask, and the error is
-`agent_stopped`, without a `reason`. `computerStatus()` then says whether it is the computer or Agents; if both are fine, the
-agent itself is paused or removed, as the Asyx console shows.
+Once Asyx has stopped an agent (the agent is paused or removed, its Onty was removed, Agents are off, or the computer was removed), it turns
+the agent's certificate off. AWS then refuses the agent's connection before Asyx can answer, so `getToken` throws
+`agent_stopped`, without a `reason`, and its message sends the owner to the page Agents in the Asyx console. The fixed codes
+above come only on a connection Asyx answers. `agent_stopped` is thrown only when AWS refuses the agent's connection: no
+answer in time or no network is `unreachable`, never `agent_stopped`, and a held token that has not ended is still returned
+then. A caller such as Onty treats `agent_stopped` as "stopped at Asyx: see the console". `computerStatus()` says whether it is
+the computer or Agents; if both are fine, the agent itself is paused or removed, as the Asyx console shows.
 
 ## Ask how the computer stands
 
@@ -111,7 +115,7 @@ to get the plan, and that tunnels work without it. Print it as it comes.
 | `key_missing` | The key of Onty, or of the agent, is missing on this computer: remove it in the Asyx console and create it again. Removing Onty also removes its agents |
 | `service_stopped` | Asyx does not accept Onty's certificate now: Agents off, or the computer or the Onty was removed |
 | `agent_not_here` | That agent is not on this computer, or files of it are missing |
-| `agent_stopped` | Asyx does not accept the agent's certificate now: it is paused or removed, Agents are off, or the computer was removed |
+| `agent_stopped` | Asyx does not accept the agent's certificate now: it is paused or removed, its Onty was removed, Agents are off, or the computer was removed |
 | `version_too_old` | Asyx does not know this request; update the package |
 | `unreachable` | Asyx cannot be reached, or did not answer in time |
 | `bad_answer` | The answer does not fit the request; try again |

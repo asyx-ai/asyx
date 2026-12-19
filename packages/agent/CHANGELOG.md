@@ -2,6 +2,14 @@
 
 Every release of the `@asyx/agent` package, newest first. How to use it: [README](./README.md).
 
+## 0.4.1
+
+**What `agent_stopped` says** — once Asyx has stopped an agent (paused, removed, its Onty removed, Agents off, computer removed),
+`getToken` gives `agent_stopped`: AWS refuses the agent's connection before Asyx can answer, so the fixed codes come only on a
+connection Asyx answers. Its message sends the owner to the page Agents in the Asyx console. No answer in time or no network is
+`unreachable`, never `agent_stopped`, and a held token that has not ended is still returned then. Onty treats `agent_stopped`
+as "stopped at Asyx: see the console".
+
 ## 0.4.0
 
 **An agent's token** — `getToken(agentId)` gives the agent's token for its Onty, with `expiresAt` and `renewAt`. It connects with

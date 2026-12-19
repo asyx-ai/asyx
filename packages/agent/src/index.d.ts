@@ -13,7 +13,7 @@ import type { Transport } from '@asyx/mqtt-core';
  * - `key_missing`: the key of Onty, or of the agent, is missing on this computer; remove it in the Asyx console and create it again
  * - `service_stopped`: Asyx does not accept Onty's certificate now (Agents off, or the computer or the Onty was removed)
  * - `agent_not_here`: that agent is not on this computer, or files of it are missing
- * - `agent_stopped`: Asyx does not accept the agent's certificate now (paused or removed, Agents off, or the computer was removed)
+ * - `agent_stopped`: Asyx does not accept the agent's certificate now (paused or removed, its Onty removed, Agents off, or the computer was removed)
  * - `version_too_old`: Asyx does not know this request; update
  * - `unreachable`: Asyx cannot be reached or did not answer in time
  * - `bad_answer`: the answer does not fit the request; try again
