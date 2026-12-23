@@ -2,6 +2,10 @@
 
 Every release of the `asyx` package, newest first. How to use the CLI: [README](./README.md).
 
+## What's new in 0.16.3
+
+**asyx uninstall** removes asyx from this computer. It asks first, and asks apart before it removes `~/.asyx` with its keys. `--yes`, `--remove-keys` and `--json` are for scripts.
+
 ## What's new in 0.16.2
 
 **One command to install on a Mac** — on a Mac with Apple silicon and macOS 13.5 or newer, `curl -fsSL https://www.asyx.ai/install/asyx.sh | bash` installs `asyx` with its own Node and runs `asyx setup`. It needs neither Node nor npm. `npm install -g asyx` works as before, there and on every other computer.

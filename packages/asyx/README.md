@@ -173,6 +173,16 @@ asyx upgrade --auto off       # not by itself any more; --auto on turns it on ag
 
 `asyx status` shows the version, how it was installed, the channel and whether `asyx` upgrades by itself, with the reason when it does not. For images and company machines: `ASYX_AUTO_UPGRADE=off` stops the upgrade by itself, and `ASYX_NO_UPGRADES=1` blocks every upgrade.
 
+**Remove asyx.** Stop your tunnels first, then:
+
+```bash
+asyx uninstall                      # says what it removes, and asks before it does
+asyx uninstall --yes                # answers the first question; ~/.asyx and its keys have their own
+asyx uninstall --yes --remove-keys  # asks nothing and removes ~/.asyx too: the keys of this Computer, its apps, Onty and its agents
+```
+
+It removes what the one command installed: `~/.asyx-runtime` and `~/.local/bin/asyx`. An `asyx` installed with npm is removed by npm: `asyx uninstall` prints the line, and offers to remove `~/.asyx`. If the computer stops in the middle and `asyx` no longer starts, `rm -rf ~/.asyx-runtime ~/.local/bin/asyx` removes the rest. Onty stays, and so does the line that puts `~/.local/bin` on your path. The Computer stays approved until you remove it on the [Computers page](https://www.asyx.ai/console/devices) of the console. For scripts, `--json` answers with one line: what was removed, what was kept and what was already gone.
+
 ---
 
 ## One-time device setup
@@ -334,6 +344,7 @@ asyx get onty [--version <v>] [--out <folder>] [--agent <id>] [--accept-licence 
 asyx get onty --guide [--version <v>] [--out <folder>] [--agent <id>] [--json]
 asyx status [--json]
 asyx upgrade [<version> | stable | latest] [--back] [--auto on|off] [--dry-run]
+asyx uninstall [--yes] [--remove-keys] [--json]
 asyx name check <name> [--json]
 asyx name add <name> [--json]
 asyx port release --tcp <port> | --udp <port> [--json]
@@ -350,8 +361,9 @@ asyx tunnel --minecraft --to <hostname> [--port <n>] [--name <alias>]
 
 ---
 
-## What's new in 0.16.2
+## What's new in 0.16.3
 
+- `asyx uninstall` removes `asyx` from this computer. It asks first, and asks apart before it removes `~/.asyx` with its keys.
 - One command installs `asyx` with its own Node on a Mac with Apple silicon, and `asyx` upgrades by itself. `asyx upgrade` does it at once, and goes back with `--back`.
 - `asyx agent renew` gives an agent a new key and certificate, `asyx agent rekey` does it for one whose key file is missing, and `asyx agent list` shows the agents on this computer. `asyx service renew` and `asyx service rekey` do the same for Onty.
 - `asyx get onty` downloads Onty, signed by Asyx, with a plan that includes it, and `asyx get onty --guide` its install guide.

@@ -46,6 +46,7 @@ Usage: asyx <command>
     get onty             Download Onty, signed by Asyx (--version <v>; --guide for its install guide)
     status               Is this computer approved, and are agents on for it? (--json for scripts)
     upgrade              Upgrade asyx now (<version>, stable or latest; --back, --auto on|off, --dry-run)
+    uninstall            Remove asyx from this computer; asks first (--yes, --remove-keys, --json)
     help                 Show this help
 
   Examples:
@@ -110,6 +111,10 @@ Usage: asyx <command>
     else if (cmd === "upgrade") {
         const { default: cmdUpgrade } = await import("./commands/upgrade.js");
         cmdUpgrade(process.argv.slice(3)).then((code) => process.exit(code), handleFailure('Upgrade'));
+    }
+    else if (cmd === "uninstall") {
+        const { default: cmdUninstall } = await import("./commands/uninstall.js");
+        cmdUninstall(process.argv.slice(3)).then((code) => process.exit(code), handleFailure('Uninstall'));
     }
     else if (cmd === "status") {
         const { cmdStatus } = await import("./commands/agent.js");

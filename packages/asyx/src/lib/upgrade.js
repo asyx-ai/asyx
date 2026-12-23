@@ -90,7 +90,7 @@ export function currentOf(install) {
 const isOn = (value) => Boolean(value?.trim()) && !/^(0|off|no|false)$/i.test(value.trim());
 const isOff = (value) => /^(0|off|no|false)$/i.test(value?.trim() ?? '');
 const BLOCKED = 'ASYX_NO_UPGRADES is set on this computer, and it blocks every upgrade of asyx.';
-const npmFolderWritable = (i) => [i.modules, path.join(i.modules, 'asyx'), path.join(i.prefix, process.platform === 'win32' ? '' : 'bin')].every(writable);
+export const npmFolderWritable = (i) => [i.modules, path.join(i.modules, 'asyx'), path.join(i.prefix, process.platform === 'win32' ? '' : 'bin')].every(writable);
 export function whyNotByItself(install, { env = process.env, settings = settingsOf(install.runtime) } = {}) {
     if (install.how === 'other')
         return 'it was installed neither with the install script nor with npm install -g';
@@ -395,7 +395,7 @@ export function startDailyCheck(argv, { stderr = process.stderr, spawnImpl = spa
     try {
         const c = context(over);
         const { install } = c;
-        if (argv[0] === 'upgrade' || install.how === 'other' || whyNotByItself(install, c))
+        if (['upgrade', 'uninstall'].includes(argv[0]) || install.how === 'other' || whyNotByItself(install, c))
             return false;
         const last = stateOf(install.runtime).checks?.[install.how];
         if (!isDue(last, c.now()))
