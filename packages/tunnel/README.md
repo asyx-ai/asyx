@@ -49,6 +49,10 @@ The new key is made on this machine and never leaves it. The old certificate kee
 first request over the new one, then it is switched off. If `save` throws, nothing changes and the
 unused new certificate expires after about 10 minutes. `rotate()` without `save` refuses.
 
+## What's new in 0.2.7
+
+**The newest MQTT library** — it uses `@asyx/mqtt-core` 0.1.3, named by its exact version. Nothing else changes.
+
 ## What's new in 0.2.6
 
 **Relays are always checked** — the SDK connects only to genuine Asyx relays and always checks their certificates.

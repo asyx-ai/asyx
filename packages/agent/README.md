@@ -47,6 +47,28 @@ new. Without `name` it takes the computer's name. The key and the certificate ar
 `askAsService({ id, command, message })` asks Asyx one question as Onty, with Onty's own certificate: it connects, asks, takes
 the answer and leaves. An Onty has one connection, so ask from one process at a time. Loading the package connects nothing.
 
+## Renew a key and certificate
+
+```js
+import { listAgents, renewAgent, renewService, rekeyAgent, rekeyService } from '@asyx/agent';
+
+await listAgents(); // [{ id, name, state, computerId, dir, serviceId, notBefore, notAfter }], read from this computer's files
+const { notAfter } = await renewAgent('agent_0A1B2C3D4E5F'); // the command asyx agent renew
+```
+
+Nothing renews by itself. `renewAgent` and `renewService` make a new key on this computer, get a certificate for it under the same id, and
+use it at once. From then on the certificate before it no longer works. A refusal is thrown and changes no file.
+
+While it runs, `private.pem.key` and `device.pem.crt` hold a pair that works, and the other pair is beside them. Neither is removed before
+Asyx has said which one is current. In the moment the
+two files are replaced a program may read a key and a certificate that do not belong together: read both a second time then, as this
+package does. When a call was interrupted, the next call of the package, or the next `asyx` command for agents, finishes it or puts the
+files back.
+
+`rekeyAgent` and `rekeyService` are for an agent, or an Onty, whose key file is missing on this computer: calls that need the key throw
+`key_missing` then. The computer that created it asks, with its own certificate. The id stays the same, and an Onty keeps its agents. After
+`unreachable`, call it again. `certificateDates(id)` gives the dates of one certificate.
+
 ## Sign a person in to Onty
 
 Onty is a website on its owner's computer. To know who is at the page, it sends the browser to asyx.ai to sign in. Only the owner
@@ -184,17 +206,30 @@ The calls that ask Asyx, and `checkSignInTicket`, throw an `AsyxAgentError`. Its
 | `service_needed` | More than one Onty is on this computer; `ontys` lists them |
 | `service_not_here` | That Onty is not on this computer, or files of it are missing |
 | `ref_on_other_computer` | This Onty has its identity on another computer, named in `computerName` |
-| `key_missing` | The key of Onty, or of the agent, is missing on this computer: remove it in the Asyx console and create it again. Removing Onty also removes its agents |
+| `key_missing` | The key of Onty, or of the agent, is missing on this computer: `rekeyAgent` or `rekeyService` gives it a new one. Or remove it in the Asyx console and create it again; removing Onty also removes its agents |
+| `key_here` | From `rekeyAgent` and `rekeyService`: the key is on this computer, so nothing was changed; renew it instead |
 | `service_stopped` | Asyx does not accept Onty's certificate now: Agents off, or the computer or the Onty was removed |
 | `agent_not_here` | That agent is not on this computer, or files of it are missing |
 | `agent_stopped` | Asyx does not accept the agent's certificate now: it is paused or removed, its Onty was removed, Agents are off, or the computer was removed |
-| `ticket_refused` | From `checkSignInTicket`: the ticket does not count; `message` says why |
+| `ticket_refused` | From `checkSignInTicket`: the ticket does not count; `message` says why, and `kind` is the fixed reason |
 | `keys_unreachable` | From `checkSignInTicket`: Asyx's public keys cannot be read now, so the ticket was not checked; try again in a moment |
 | `version_too_old` | Asyx does not know this request; update the package |
 | `unreachable` | Asyx cannot be reached, or did not answer in time |
 | `bad_answer` | The answer does not fit the request; try again |
-| `folder_busy` | Another `asyx` command is writing in `~/.asyx`; try again |
+| `folder_busy` | Another `asyx` command is writing in `~/.asyx`, or renewing the same certificate; try again |
 | `refused` | Any other refusal; `reason` and `message` are Asyx's own |
+
+A `ticket_refused` also carries `kind`, a fixed code for the reason. A program compares `kind`; `message` is for people. The kinds of a ticket are `not_a_ticket`, `key_not_published`, `signature_wrong`, `issuer_wrong`, `not_for_a_person`, `other_onty`, `other_account`, `other_sign_in`, `life_wrong`, `from_the_future`, `ended` and `person_incomplete`. The contract names two more, `not_a_token` and `not_for_an_agent`, for the check of an agent's token, which `@asyx/agent` does not have. Any other code has no `kind`.
+
+```js
+try {
+  await checkSignInTicket(ticket, { serviceId, account, requestValue });
+} catch (e) {
+  if (e.code === 'ticket_refused' && e.kind === 'ended') {
+    // start the sign-in again
+  }
+}
+```
 
 When Agents is off for the computer, `createAgent` first asks Asyx whether the account has the plan. Without it, it stops
 at once with `no_plan`. With it, turning Agents on on the console's Computers page takes a moment to take effect, so the
@@ -209,7 +244,7 @@ const asyx = createStandIn({ plan: { name: 'Tester', agents: 1 } });
 await createAgent({ home: temporaryHome, transport: asyx.transport });
 ```
 
-The stand-in answers as Asyx does, in memory. Set `agents`, `plan`, `reachable` or `approved` to see each refusal, and
+The stand-in answers as Asyx does, in memory, renewals and new keys too. Set `agents`, `plan`, `reachable` or `approved` to see each refusal, and
 `statusQuestion: false` for an Asyx that does not answer the plan question. `tokenRefusal: 'agent_paused'`, or any other `reason`
 above, refuses `getToken`; its tokens have the form of Asyx's and are signed by no one.
 

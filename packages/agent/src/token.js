@@ -3,6 +3,8 @@ const os = require('node:os');
 const { randomUUID } = require('node:crypto');
 const { AGENT, connectsAs } = require('./create.js');
 const { askOnce, within } = require('./connection.js');
+const { inTurn } = require('./turns.js');
+const { settle } = require('./renew.js');
 const { problem, refusalFrom } = require('./errors.js');
 const TIMEOUT_MS = 60_000;
 const WAIT_MS = 20_000;
@@ -11,7 +13,11 @@ const held = new Map();
 const asking = new Map();
 const FIELDS = ['agentId', 'serviceId', 'token', 'expiresAt', 'renewAt'];
 async function ask(agentId, { home, transport, deadline, waitMs, onWait }) {
-    const data = await askOnce(connectsAs(AGENT, agentId, home), 'token', { requestId: `agent-${randomUUID()}` }, { transport, deadline, waitMs, onWait, stopped: 'agent_stopped' });
+    connectsAs(AGENT, agentId, home);
+    const data = await inTurn(home, agentId, { deadline, noAnswer: 'no_answer_asked' }, async () => {
+        await settle(AGENT, { home, transport, deadline }, agentId);
+        return askOnce(connectsAs(AGENT, agentId, home), 'token', { requestId: `agent-${randomUUID()}` }, { transport, deadline, waitMs, onWait, stopped: AGENT.stopped });
+    });
     if (!data)
         throw problem('no_answer_asked');
     if (data.ok !== true)

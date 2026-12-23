@@ -2,6 +2,25 @@
 
 Every release of the `@asyx/agent` package, newest first. How to use it: [README](./README.md).
 
+## 0.6.0
+
+**A new key and certificate** — `renewAgent(id)` and `renewService(id)` give an agent, or Onty, a new key and certificate under the same
+id, when you ask for it. The new certificate is used in the same call, and that ends the one before it. A refusal changes no file. What an
+interrupted call left is finished or put back by the next call of the package.
+
+**A key that is missing** — `rekeyAgent(id)` and `rekeyService(id)` do it for one whose key file is missing on this computer.
+
+**The certificates' dates** — `listAgents()` reads the agents on this computer with the dates of their certificates, and
+`certificateDates(id)` those of one agent or Onty.
+
+**Reading while a key is replaced** — a key and a certificate that do not belong together are read a second time before a call fails.
+
+**New code** — `key_here`: the key is not missing, so `rekeyAgent` and `rekeyService` change nothing.
+
+**Stand-in** — `@asyx/agent/testing` renews and gives new keys as Asyx does.
+
+**The kind of a refused ticket** — `checkSignInTicket` throws `ticket_refused` with `kind`, a fixed code for the reason. The code and the sentence stay as they are.
+
 ## 0.5.0
 
 **Signing in to Onty** — `startSignIn(serviceId, { requestValue })` starts a sign-in over Onty's own connection and

@@ -26,9 +26,9 @@ async function checkSignInTicket(ticket, { serviceId, account, requestValue, key
     const signers = keys !== undefined ? keys : number ? await publishedKeys(number) : [];
     if (!signers && keys === undefined)
         throw problem('keys_unreachable');
-    const { ok, why, person } = checkPersonTicket(ticket, { keys: signers, serviceId, account, request: requestValue });
+    const { ok, why, person, kind } = checkPersonTicket(ticket, { keys: signers, serviceId, account, request: requestValue });
     if (!ok)
-        throw new AsyxAgentError('ticket_refused', `This ticket is not accepted: ${why}.`);
+        throw new AsyxAgentError('ticket_refused', `This ticket is not accepted: ${why}.`, { kind });
     return { ...person, signedInAt: new Date(person.signedInAt * 1000).toISOString() };
 }
 module.exports = { startSignIn, exchangeSignInCode, checkSignInTicket };

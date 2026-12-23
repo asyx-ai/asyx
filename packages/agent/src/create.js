@@ -24,7 +24,7 @@ const AGENT = Object.freeze({
     fits: (kept, asked) => kept.status === 'pending' && same(kept.name, asked.name) && same(kept.service, asked.service),
     stored: (data) => (typeof data.serviceId === 'string' ? { serviceId: data.serviceId } : {}),
     given: (data, stored) => (stored.serviceId ? { serviceId: stored.serviceId } : {}),
-    lacks: { identity: 'agent_not_here', key: 'agent_key_missing', files: 'agent_files_missing' },
+    lacks: { identity: 'agent_not_here', key: 'agent_key_missing', files: 'agent_files_missing', nothing: 'agent_key_here' }, stopped: 'agent_stopped',
 });
 const kindDir = (kind, home) => path.join(asyxFolder(home), kind.folder);
 const fileOf = (kind, dir) => path.join(dir, `${kind.word}.json`);
@@ -196,6 +196,7 @@ function store(kind, home, computer, request, data) {
 }
 async function createIdentity(kind, asked, { home = os.homedir(), timeoutMs = TIMEOUT_MS, waitForAgentsMs = WAIT_FOR_AGENTS_MS, onWait, transport } = {}) {
     const deadline = Date.now() + timeoutMs;
+    await require('./renew.js').settle(kind, { home, transport, deadline });
     const computer = readComputer(home);
     if (!computer.setUp)
         throw problem('not_set_up');
@@ -267,4 +268,4 @@ async function createIdentity(kind, asked, { home = os.homedir(), timeoutMs = TI
     }
 }
 const createAgent = async ({ name, service, ...options } = {}) => createIdentity(AGENT, { name, service }, options);
-module.exports = { AGENT, createAgent, createIdentity, connectsAs, keptHere, SAYS_NOTHING };
+module.exports = { AGENT, createAgent, createIdentity, connectsAs, keptHere, usable, hasKey, taken, askedBy, SAYS_NOTHING };

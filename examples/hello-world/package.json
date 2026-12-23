@@ -12,7 +12,7 @@
     "test": "node --test"
   },
   "dependencies": {
-    "@asyx/tunnel": "0.2.6",
+    "@asyx/tunnel": "0.2.7",
     "asyx": "0.16.1"
   },
   "license": "Apache-2.0"

@@ -1,4 +1,5 @@
 'use strict';
+const fs = require('node:fs');
 const { generateKeyPairSync, randomBytes, randomUUID, sign, webcrypto } = require('node:crypto');
 const { ISSUER, LIFE_SEC } = require('./person-ticket.js');
 const REFUSALS = Object.freeze({
@@ -42,6 +43,19 @@ const SIGN_IN_REFUSALS = Object.freeze({
     not_an_active_computer: "This Onty's computer is not approved on your Asyx account. Run asyx setup.",
     internal_error: 'Something went wrong at Asyx. Start the sign-in again in a moment.',
 });
+const RENEWAL_MS = 600_000;
+const RENEW_REFUSALS = Object.freeze({
+    identity_refused: 'The certificate that sent this request is not the current one of this agent or Onty. Nothing was changed.',
+    bad_request: REFUSALS.bad_request,
+    csr_invalid: 'The certificate request must name exactly one thing: the id of the agent or Onty it is for. Nothing was changed.',
+    bad_id: 'The request does not say which agent or Onty the new key is for. Nothing was changed.',
+    not_on_this_computer: 'This agent or Onty was not made on this computer. Nothing was changed.',
+    agent_removed: 'This agent was removed. Removing an agent is for good.',
+    onty_removed: 'This Onty was removed.',
+    agent_paused: 'This agent is paused. Resume it in the Asyx console.',
+    agents_off: TOKEN_REFUSALS.agents_off,
+    no_onty_plan: REFUSALS.no_onty_plan,
+});
 const SIGN_IN_PAGE = 'https://www.asyx.ai/www/onty/signin';
 const SIGN_IN_VALUE = /^[A-Za-z0-9_-]{22,128}$/;
 let ticketPair;
@@ -84,6 +98,26 @@ function createStandIn(settings = {}) {
     const started = new Map();
     const codes = new Map();
     const starts = new Map();
+    const newKeys = new Map();
+    const renewals = new WeakMap();
+    const renewalOf = (made) => { if (!renewals.has(made))
+        renewals.set(made, { pending: null, ended: new Set() }); return renewals.get(made); };
+    const madeWith = (id) => asyx.agentsMade.find((a) => a.agentId === id) || asyx.servicesMade.find((s) => s.serviceId === id);
+    function replaceCertificate(made, { certificatePem, publicKey }) {
+        const r = renewalOf(made);
+        r.ended.add(made.certificatePem);
+        if (r.pending && r.pending.certificatePem !== certificatePem)
+            r.ended.add(r.pending.certificatePem);
+        r.pending = null;
+        Object.assign(made, { certificatePem }, made.serviceId && made.ref ? { publicKey } : {});
+    }
+    function endUnused(made) {
+        const r = renewalOf(made);
+        if (r.pending && r.pending.until <= Date.now()) {
+            r.ended.add(r.pending.certificatePem);
+            r.pending = null;
+        }
+    }
     function openSignInPage(address) {
         const no = (outcome) => { throw Object.assign(new Error(`The page at asyx.ai does not sign in: ${outcome}`), { code: outcome }); };
         const [page, query] = String(address).split('?');
@@ -117,6 +151,14 @@ function createStandIn(settings = {}) {
             const isOnty = computer.id.startsWith('service_');
             const isAgent = computer.id.startsWith('agent_');
             const never = () => new Promise(() => { });
+            let presented = null;
+            if (isOnty || isAgent)
+                try {
+                    presented = fs.readFileSync(computer.certPath, 'utf8');
+                }
+                catch { }
+            const ended = () => { const made = madeWith(computer.id); if (!made)
+                return false; endUnused(made); return renewalOf(made).ended.has(presented); };
             return new (class extends MemoryTransport {
                 get questionMs() { return 1_000; }
                 async connect(options) {
@@ -126,6 +168,8 @@ function createStandIn(settings = {}) {
                 async admits() {
                     if (!asyx.reachable)
                         return 'no answer';
+                    if (ended())
+                        return 'refused';
                     if (isAgent)
                         return asyx.certificatesStopped && STOP_THE_CERTIFICATE.includes(tokenAnswer().error) ? 'refused' : 'accepted';
                     const counts = !isOnty || (asyx.agents && asyx.servicesMade.some((s) => s.serviceId === computer.id && !s.removed));
@@ -148,10 +192,17 @@ function createStandIn(settings = {}) {
                     const message = JSON.parse(packet.payload);
                     asyx.requests.push({ topic: packet.topic, message });
                     const op = packet.topic.split('/').at(-1);
+                    const made = madeWith(computer.id);
+                    if (made) {
+                        endUnused(made);
+                        const { pending } = renewalOf(made);
+                        if (pending && pending.certificatePem === presented)
+                            replaceCertificate(made, pending);
+                    }
                     const standard = () => standardAnswer(op, message);
                     const data = await (asyx.answer ? asyx.answer(message, { topic: packet.topic, standard }) : standard());
                     if (data)
-                        await super.publish({ topic: `${own}/evt/ack`, payload: JSON.stringify({ type: 'identity_ack', v: 1, requestId: message.requestId ?? null, ts: Date.now(), instanceId: message.instanceId, data: { op: op === 'create_service' ? 'service_create' : `${op.startsWith('sign_in_') ? 'service' : 'agent'}_${op}`, ...data } }) });
+                        await super.publish({ topic: `${own}/evt/ack`, payload: JSON.stringify({ type: 'identity_ack', v: 1, requestId: message.requestId ?? null, ts: Date.now(), instanceId: message.instanceId, data: { op: ['renew', 'renew_confirm', 'new_key'].includes(op) ? `identity_${op}` : op === 'create_service' ? 'service_create' : `${op.startsWith('sign_in_') ? 'service' : 'agent'}_${op}`, ...data } }) });
                     return undefined;
                 }
                 async identityQuestion(packet) {
@@ -171,6 +222,10 @@ function createStandIn(settings = {}) {
                     return refusal('computers_only', { message: "Only a computer can create Onty's identity." });
                 if (isAgent && op === 'token')
                     return tokenAnswer();
+                if ((isOnty || isAgent) && (op === 'renew' || op === 'renew_confirm'))
+                    return renewAnswer(op, message);
+                if (!isOnty && !isAgent && op === 'new_key')
+                    return newKeyAnswer(message);
                 if (op === 'sign_in_start' || op === 'sign_in_exchange')
                     return isOnty ? signInAnswer(op, message) : refusal('unknown_command');
                 if (isOnty || isAgent)
@@ -210,6 +265,66 @@ function createStandIn(settings = {}) {
                 }
                 const { requestId, paused: _, removed: __, ...made } = agent;
                 return { ok: true, ...made, endpoint: 'your-endpoint.iot.region.amazonaws.com' };
+            }
+            async function requested(csrPem, id) {
+                try {
+                    const c = await certificateFor(csrPem);
+                    return c.id === id ? c : null;
+                }
+                catch {
+                    return null;
+                }
+            }
+            function answerFor(id, more) { return { ok: true, ...(id.startsWith('agent_') ? { agentId: id } : { serviceId: id }), ...more }; }
+            function isGone(made) { return made.removed || asyx.servicesMade.some((s) => s.removed && s.serviceId === made.serviceId); }
+            function renewalRefused(code) { return refusal(code, { message: RENEW_REFUSALS[code] }); }
+            async function renewAnswer(op, { requestId, csrPem }) {
+                const made = madeWith(computer.id);
+                if (!made)
+                    return renewalRefused('identity_refused');
+                if (isGone(made))
+                    return renewalRefused(isAgent ? 'agent_removed' : 'onty_removed');
+                if (presented !== null && presented !== made.certificatePem)
+                    return renewalRefused('identity_refused');
+                if (op === 'renew_confirm')
+                    return answerFor(computer.id, { current: true });
+                if (made.paused)
+                    return renewalRefused('agent_paused');
+                if (!asyx.agents)
+                    return renewalRefused('agents_off');
+                if (!requestId)
+                    return renewalRefused('bad_request');
+                const c = await requested(csrPem, computer.id);
+                if (!c)
+                    return renewalRefused('csr_invalid');
+                const r = renewalOf(made);
+                if (r.pending?.publicKey !== c.publicKey) {
+                    if (r.pending)
+                        r.ended.add(r.pending.certificatePem);
+                    r.pending = { certificatePem: c.certificatePem, publicKey: c.publicKey, until: Date.now() + RENEWAL_MS };
+                }
+                return answerFor(computer.id, { certificatePem: r.pending.certificatePem, endpoint: 'your-endpoint.iot.region.amazonaws.com', pendingUntil: new Date(r.pending.until).toISOString() });
+            }
+            async function newKeyAnswer({ requestId, id, csrPem }) {
+                if (!asyx.plan)
+                    return renewalRefused('no_onty_plan');
+                if (!requestId)
+                    return renewalRefused('bad_request');
+                if (!/^(agent|service)_[0-9A-F]{12}$/.test(id ?? ''))
+                    return renewalRefused('bad_id');
+                const c = await requested(csrPem, id);
+                if (!c)
+                    return renewalRefused('csr_invalid');
+                const made = madeWith(id);
+                if (made?.computerId !== computer.id)
+                    return renewalRefused('not_on_this_computer');
+                if (isGone(made))
+                    return renewalRefused(id.startsWith('agent_') ? 'agent_removed' : 'onty_removed');
+                if (newKeys.get(id) !== c.publicKey) {
+                    newKeys.set(id, c.publicKey);
+                    replaceCertificate(made, c);
+                }
+                return answerFor(id, { certificatePem: made.certificatePem, endpoint: 'your-endpoint.iot.region.amazonaws.com' });
             }
             function tokenAnswer() {
                 const no = (code) => refusal(code, { message: TOKEN_REFUSALS[code] });

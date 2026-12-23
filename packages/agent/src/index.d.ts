@@ -10,7 +10,8 @@ import type { Transport } from '@asyx/mqtt-core';
  * - `service_needed`: more than one Onty is on this computer; name the one the agent belongs to (`ontys` lists them)
  * - `service_not_here`: that Onty is not on this computer
  * - `ref_on_other_computer`: this Onty has its identity on another computer of the account (`computerId`, `computerName`)
- * - `key_missing`: the key of Onty, or of the agent, is missing on this computer; remove it in the Asyx console and create it again
+ * - `key_missing`: the key of Onty, or of the agent, is missing on this computer; rekeyAgent or rekeyService gives it a new one
+ * - `key_here`: from rekeyAgent and rekeyService: the key is on this computer, so it is renewed instead
  * - `service_stopped`: Asyx does not accept Onty's certificate now (Agents off, or the computer or the Onty was removed)
  * - `agent_not_here`: that agent is not on this computer, or files of it are missing
  * - `agent_stopped`: Asyx does not accept the agent's certificate now (paused or removed, its Onty removed, Agents off, or the computer was removed)
@@ -19,21 +20,29 @@ import type { Transport } from '@asyx/mqtt-core';
  * - `version_too_old`: Asyx does not know this request; update
  * - `unreachable`: Asyx cannot be reached or did not answer in time
  * - `bad_answer`: the answer does not fit the request; try again
- * - `folder_busy`: another asyx command is writing in ~/.asyx; try again
+ * - `folder_busy`: another asyx command is writing in ~/.asyx, or renewing the same certificate; try again
  * - `refused`: any other refusal; `reason` and `message` are Asyx's own
  */
 export type AsyxAgentErrorCode =
   | 'not_set_up' | 'not_approved' | 'agents_off' | 'no_plan' | 'limit_reached'
-  | 'service_needed' | 'service_not_here' | 'ref_on_other_computer' | 'key_missing' | 'service_stopped'
+  | 'service_needed' | 'service_not_here' | 'ref_on_other_computer' | 'key_missing' | 'key_here' | 'service_stopped'
   | 'agent_not_here' | 'agent_stopped'
   | 'ticket_refused' | 'keys_unreachable'
   | 'version_too_old' | 'unreachable' | 'bad_answer' | 'folder_busy' | 'refused';
+
+/** The fixed kind of a refused ticket or token. A program compares this; the sentence is for people. */
+export type AsyxAgentKind =
+  | 'not_a_ticket' | 'not_a_token' | 'key_not_published' | 'signature_wrong' | 'issuer_wrong'
+  | 'not_for_a_person' | 'not_for_an_agent' | 'other_onty' | 'other_account' | 'other_sign_in'
+  | 'life_wrong' | 'from_the_future' | 'ended' | 'person_incomplete';
 
 export class AsyxAgentError extends Error {
   readonly name: 'AsyxAgentError';
   readonly code: AsyxAgentErrorCode;
   /** Asyx's own fixed code for the refusal, exactly as it came, when Asyx answered. */
   readonly reason?: string;
+  /** Present only with `ticket_refused`; every other code has no kind. */
+  readonly kind?: AsyxAgentKind;
   readonly limit?: number;
   readonly plan?: string;
   /** With `key_missing`: the Onty that Asyx has for this ref. */
@@ -50,7 +59,7 @@ export class AsyxAgentError extends Error {
 export interface CallOptions {
   /** The user's home folder, which holds .asyx. Default: this user's. */
   home?: string;
-  /** The whole call ends within this time. Default: 90 seconds for createAgent and createService, 60 for the others. */
+  /** The whole call ends within this time. Default: 90 seconds for createAgent, createService and the calls that renew or rekey, 30 for the lists, 60 for the others. */
   timeoutMs?: number;
   /** How long to go on trying while Agents looks off, because it takes a moment after it is turned on. Default: 20 seconds. */
   waitForAgentsMs?: number;
@@ -103,6 +112,30 @@ export interface CreatedService {
  */
 export function createService(options: CallOptions & { ref: string; name?: string }): Promise<CreatedService>;
 
+/** When a certificate starts and ends (ISO 8601), read from the file on this computer; both null when there is none that can be read. */
+export interface CertificateDates {
+  notBefore: string | null;
+  notAfter: string | null;
+}
+
+export interface ListedAgent extends CertificateDates {
+  id: string;
+  /** null while it is not finished and no name was given. */
+  name: string | null;
+  /** made: its key and certificate are here. not_finished: its creation did not end; create it again with the same name. */
+  state: 'made' | 'not_finished';
+  computerId: string;
+  dir: string;
+  /** The Onty it belonged to when it was created, when there was one. */
+  serviceId?: string;
+}
+
+/** What a list takes: Asyx is asked only when a renewal was interrupted, to end it. */
+export type ListOptions = Pick<CallOptions, 'home' | 'timeoutMs' | 'transport'>;
+
+/** The agents kept on this computer, read from its files. */
+export function listAgents(options?: ListOptions): Promise<ListedAgent[]>;
+
 export interface ListedService {
   id: string;
   ref: string;
@@ -114,8 +147,37 @@ export interface ListedService {
   dir: string;
 }
 
-/** The Onty identities kept on this computer, read from its files. Nothing is asked. */
-export function listServices(options?: { home?: string }): Promise<ListedService[]>;
+/** The Onty identities kept on this computer, read from its files. */
+export function listServices(options?: ListOptions): Promise<ListedService[]>;
+
+/** The dates of the certificate of one agent or Onty kept on this computer, read from its file. */
+export function certificateDates(id: string, options?: { home?: string }): CertificateDates;
+
+export interface RenewedCertificate {
+  id: string;
+  /** The folder with the new key and certificate. */
+  dir: string;
+  notBefore: string;
+  notAfter: string;
+}
+
+/**
+ * Gives an agent a new key and certificate, under the same id. The key is made on this computer. The new certificate is used at once, in
+ * this call, and that ends the one before it. A refusal is thrown as AsyxAgentError and leaves the agent's key and certificate as they
+ * were. Nothing renews by itself. When a call was interrupted, the next call of this package ends what it left.
+ */
+export function renewAgent(agentId: string, options?: CallOptions): Promise<RenewedCertificate>;
+/** The same for Onty. */
+export function renewService(serviceId: string, options?: CallOptions): Promise<RenewedCertificate>;
+
+/**
+ * Gives an agent whose key is missing on this computer a new key and certificate, under the same id. This computer asks, with its own
+ * certificate: it is the one the agent was created on. The certificate before it ends at once. Refused with `key_here` when the key is
+ * not missing. After `unreachable`, call it again.
+ */
+export function rekeyAgent(agentId: string, options?: CallOptions): Promise<RenewedCertificate>;
+/** The same for Onty. Its agents still belong to it. */
+export function rekeyService(serviceId: string, options?: CallOptions): Promise<RenewedCertificate>;
 
 /**
  * Asks Asyx one question as Onty, with Onty's own certificate: connects, asks, takes the answer and leaves. No connection stays
