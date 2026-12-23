@@ -1,7 +1,7 @@
 import { EXIT } from '../lib/naming.js';
 import { keepPrivate } from '../lib/private-modes.js';
-import { failed, parse, waiting } from './agent.js';
-const USAGE = 'Usage: asyx service create --ref <id> [--name <name>] [--json]\n       asyx service list [--json]';
+import { cmdNewCertificate, failed, parse, waiting } from './agent.js';
+const USAGE = 'Usage: asyx service create --ref <id> [--name <name>] [--json]\n       asyx service list [--json]\n       asyx service renew <id> [--json]\n       asyx service rekey <id> [--json]';
 const STATE = { made: 'made', not_finished: 'not finished' };
 export async function cmdServiceCreate(args, { home, transport, timeoutMs, waitForAgentsMs, out = console.log, err = console.error } = {}) {
     const o = parse(args, ['ref', 'name']);
@@ -28,7 +28,7 @@ export async function cmdServiceCreate(args, { home, transport, timeoutMs, waitF
         return failed(e, o.json, { out, err });
     }
 }
-export async function cmdServiceList(args, { home, out = console.log, err = console.error } = {}) {
+export async function cmdServiceList(args, { home, transport, timeoutMs, out = console.log, err = console.error } = {}) {
     const o = parse(args);
     if (o.error) {
         err(`${o.error}\n${USAGE}`);
@@ -36,7 +36,7 @@ export async function cmdServiceList(args, { home, out = console.log, err = cons
     }
     keepPrivate(home);
     const { listServices } = await import('@asyx/agent');
-    const services = (await listServices({ home })).map(({ id, ...s }) => ({ serviceId: id, ...s }));
+    const services = (await listServices({ home, transport, timeoutMs })).map(({ id, ...s }) => ({ serviceId: id, ...s }));
     if (o.json)
         out(JSON.stringify({ ok: true, services }));
     else if (!services.length)
@@ -52,6 +52,8 @@ export default async function cmdService(argv, opts) {
         return cmdServiceCreate(rest, opts);
     if (sub === 'list')
         return cmdServiceList(rest, opts);
+    if (sub === 'renew' || sub === 'rekey')
+        return cmdNewCertificate('service', sub, USAGE, rest, opts);
     (opts?.err || console.error)(USAGE);
     return EXIT.USAGE;
 }

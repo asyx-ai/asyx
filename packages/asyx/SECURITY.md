@@ -27,6 +27,12 @@ Last updated: 2026-11-25
 - Fingerprint data is hashed locally with SHA-256 and a public salt tied to the client ID; raw hardware fields never leave the device.
 - If fingerprint collection fails, the CLI falls back to `fph: "unavailable"` and prompts the user to re-run setup.
 
+## Releases and Upgrades
+
+- Each release of the CLI and each channel file is signed by Asyx with a hardware key. Installed with the install script, `asyx upgrade` and the daily check take a version only when its signature passes with the public keys built into the CLI. Installed with npm, they check the channel file's signature the same way, and npm downloads the package and checks it against the npm registry.
+- The install script checks its download against the SHA-256 written in the script.
+- `ASYX_NO_UPGRADES=1` blocks every upgrade on a computer; `asyx upgrade --auto off` or `ASYX_AUTO_UPGRADE=off` stops upgrades by themselves.
+
 ## Auth & Tunnel Lifecycle
 
 - Browser-based registration uses passwordless magic links. Future releases will extend this model to downstream tunnel access through Asyx Quickpass.

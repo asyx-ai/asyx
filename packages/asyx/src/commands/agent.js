@@ -1,6 +1,6 @@
 import { EXIT } from '../lib/naming.js';
 import { keepPrivate } from '../lib/private-modes.js';
-const USAGE = 'Usage: asyx agent create [--name <name>] [--service <id>] [--json]';
+const USAGE = 'Usage: asyx agent create [--name <name>] [--service <id>] [--json]\n       asyx agent list [--json]\n       asyx agent renew <id> [--json]\n       asyx agent rekey <id> [--json]';
 const STATUS_USAGE = 'Usage: asyx status [--json]';
 export function parse(args, valued = []) {
     const o = { json: false };
@@ -50,6 +50,57 @@ export async function cmdAgentCreate(args, { home, transport, timeoutMs, waitFor
         return failed(e, o.json, { out, err });
     }
 }
+const day = (time) => time.slice(0, 10);
+const certificateLine = (c) => (c.notAfter ? `certificate from ${day(c.notBefore)} to ${day(c.notAfter)}` : 'certificate missing');
+const identityLine = (o) => `${o.id}  ${o.name ?? '-'}  ${o.state === 'made' ? certificateLine(o) : 'not finished'}`;
+export async function cmdAgentList(args, { home, transport, timeoutMs, out = console.log, err = console.error } = {}) {
+    const o = parse(args);
+    if (o.error) {
+        err(`${o.error}\n${USAGE}`);
+        return EXIT.USAGE;
+    }
+    keepPrivate(home);
+    const { listAgents } = await import('@asyx/agent');
+    const agents = await listAgents({ home, transport, timeoutMs });
+    if (o.json)
+        out(JSON.stringify({ ok: true, agents: agents.map(({ id, ...a }) => ({ agentId: id, ...a })) }));
+    else if (!agents.length)
+        out('No agent on this computer. asyx agent create makes one.');
+    else
+        for (const a of agents)
+            out(identityLine(a));
+    return EXIT.OK;
+}
+const KINDS = {
+    agent: { field: 'agentId', who: (id) => id, same: 'Its id, its name and its Onty are the same.', calls: { renew: 'renewAgent', rekey: 'rekeyAgent' } },
+    service: { field: 'serviceId', who: (id) => `Onty (${id})`, same: 'Its id is the same and its agents still belong to it.', calls: { renew: 'renewService', rekey: 'rekeyService' } },
+};
+const stillRefused = (err) => ({ seconds }) => err(`Asyx does not accept the certificate at this moment: trying for ${seconds} more seconds…`);
+export async function cmdNewCertificate(word, what, usage, args, { home, transport, timeoutMs, waitForAgentsMs, out = console.log, err = console.error } = {}) {
+    const at = args.findIndex((a) => !a.startsWith('--'));
+    const id = args[at];
+    const o = parse(args.filter((_, i) => i !== at));
+    if (!o.error && !id)
+        o.error = `${what} needs the id: asyx ${word} list shows it`;
+    if (o.error) {
+        err(`${o.error}\n${usage}`);
+        return EXIT.USAGE;
+    }
+    keepPrivate(home);
+    const kind = KINDS[word];
+    const { [kind.calls[what]]: call } = await import('@asyx/agent');
+    try {
+        const c = await call(id, { home, transport, timeoutMs, waitForAgentsMs, onWait: what === 'renew' ? stillRefused(err) : waiting(err) });
+        if (o.json)
+            out(JSON.stringify({ ok: true, [kind.field]: c.id, dir: c.dir, notBefore: c.notBefore, notAfter: c.notAfter }));
+        else
+            out(`${kind.who(c.id)} has a new key, made on this computer, and a new ${certificateLine(c)}.\nThe certificate before it no longer works. ${kind.same}`);
+        return EXIT.OK;
+    }
+    catch (e) {
+        return failed(e, o.json, { out, err });
+    }
+}
 const WORDS = { yes: 'yes', no: 'no', unknown: 'not known' };
 export async function cmdStatus(args, { home, transport, timeoutMs, waitForAgentsMs, out = console.log, err = console.error } = {}) {
     const o = parse(args);
@@ -58,11 +109,16 @@ export async function cmdStatus(args, { home, transport, timeoutMs, waitForAgent
         return EXIT.USAGE;
     }
     keepPrivate(home);
-    const { computerStatus } = await import('@asyx/agent');
+    const { computerStatus, listAgents, listServices, certificateDates } = await import('@asyx/agent');
     const s = await computerStatus({ home, transport, timeoutMs, waitForAgentsMs, onWait: waiting(err) });
+    const kept = s.setUp ? [
+        ...(await listServices({ home, transport, timeoutMs })).map((o) => ({ ...o, ...certificateDates(o.id, { home }) })),
+        ...await listAgents({ home, transport, timeoutMs }),
+    ] : [];
     const asked = s.error && s.approved === 'unknown' ? EXIT.FAILED : EXIT.OK;
     if (o.json) {
-        out(JSON.stringify(s));
+        const certificates = kept.map(({ id, name, state, notBefore, notAfter }) => ({ id, name, state, notBefore, notAfter }));
+        out(JSON.stringify({ ...s, ...(certificates.length ? { certificates } : {}) }));
         return asked;
     }
     if (!s.setUp) {
@@ -70,6 +126,8 @@ export async function cmdStatus(args, { home, transport, timeoutMs, waitForAgent
         return EXIT.OK;
     }
     out(`Computer:              ${s.computerId}\nApproved:              ${WORDS[s.approved]}\nAgents on:             ${WORDS[s.agents]}\nOnty plan:             ${WORDS[s.ontyPlan]}`);
+    for (const o of kept)
+        out(identityLine(o));
     if (s.error)
         err(s.error.message);
     else if (s.approved === 'yes' && s.ontyPlan === 'no')
@@ -84,6 +142,10 @@ export default async function cmdAgent(argv, opts) {
     const [sub, ...rest] = argv;
     if (sub === 'create')
         return cmdAgentCreate(rest, opts);
+    if (sub === 'list')
+        return cmdAgentList(rest, opts);
+    if (sub === 'renew' || sub === 'rekey')
+        return cmdNewCertificate('agent', sub, USAGE, rest, opts);
     (opts?.err || console.error)(USAGE);
     return EXIT.USAGE;
 }

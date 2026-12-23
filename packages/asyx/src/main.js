@@ -2,6 +2,7 @@
 import { createRequire } from 'node:module';
 import cmdSetup from "./commands/setup.js";
 import cmdSts from "./commands/sts.js";
+import { startDailyCheck, statusLines } from "./lib/upgrade.js";
 const require = createRequire(import.meta.url);
 const pkg = require("../package.json");
 export const CLI_VERSION = pkg.version;
@@ -18,6 +19,7 @@ const handleFailure = (label) => (err) => {
 };
 async function run() {
     const cmd = process.argv[2];
+    startDailyCheck(process.argv.slice(2));
     if (!cmd || cmd === "help" || cmd === "--help" || cmd === "-h") {
         console.log(`asyx ${CLI_VERSION}
 
@@ -34,9 +36,16 @@ Usage: asyx <command>
     app export <name>    Hand an app's credentials over (--out <path>, a pipe, or --print)
     app list             The apps kept on this machine
     agent create         Create an agent identity from this computer (--name <name>)
+    agent list           The agents on this computer, with their certificates' dates
+    agent renew <id>     Give an agent a new key and certificate
+    agent rekey <id>     The same for an agent whose key file is missing on this computer
     service create       Give Onty its own identity from this computer (--ref <id>, --name <name>)
     service list         The Onty identities on this computer
+    service renew <id>   Give Onty a new key and certificate
+    service rekey <id>   The same when Onty's key file is missing on this computer
+    get onty             Download Onty, signed by Asyx (--version <v>; --guide for its install guide)
     status               Is this computer approved, and are agents on for it? (--json for scripts)
+    upgrade              Upgrade asyx now (<version>, stable or latest; --back, --auto on|off, --dry-run)
     help                 Show this help
 
   Examples:
@@ -94,8 +103,18 @@ Usage: asyx <command>
         const { default: cmdService } = await import("./commands/service.js");
         cmdService(process.argv.slice(3)).then((code) => process.exit(code), handleFailure('Command'));
     }
+    else if (cmd === "get") {
+        const { default: cmdGet } = await import("./commands/get.js");
+        cmdGet(process.argv.slice(3)).then((code) => process.exit(code), handleFailure('Get'));
+    }
+    else if (cmd === "upgrade") {
+        const { default: cmdUpgrade } = await import("./commands/upgrade.js");
+        cmdUpgrade(process.argv.slice(3)).then((code) => process.exit(code), handleFailure('Upgrade'));
+    }
     else if (cmd === "status") {
         const { cmdStatus } = await import("./commands/agent.js");
+        if (process.argv.length === 3)
+            console.log(statusLines().join("\n"));
         cmdStatus(process.argv.slice(3)).then((code) => process.exit(code), handleFailure('Status'));
     }
     else if (cmd === "tunnel") {

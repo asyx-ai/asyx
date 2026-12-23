@@ -34,12 +34,30 @@ What each command needs:
 | `asyx setup` | An Asyx account, and you to approve the computer in the browser |
 | `asyx agent create` | An approved computer, **Agents** turned on for it on the console's [Computers](https://www.asyx.ai/console/devices) page, and an Onty plan on the account. With the plan, a computer you approve has Agents on from the start while the plan has room, and the page shows the switch |
 | `asyx service create` | The same as `asyx agent create`, and a place for an Onty in the plan |
-| `asyx service list` | Nothing: it reads the files on this computer |
+| `asyx service list` | Nothing: it reads the files on this computer, and asks Asyx only to end a renewal that was interrupted |
+| `asyx agent renew`, `asyx service renew` | Agents on for the computer, and the key and certificate in their folder |
+| `asyx agent rekey`, `asyx service rekey` | The same as `asyx agent create`, on the computer that created the agent or Onty |
+| `asyx agent list` | Nothing: it reads the files on this computer, and asks Asyx only to end a renewal that was interrupted |
+| `asyx get onty` | Agents on for the computer and a plan that includes Onty on the account, and your acceptance of Onty's licence |
 | `asyx status` | Nothing: on a computer that is not set up, it tells you to run `asyx setup` |
 
 How many agents an account can have depends on its plan. When something is missing, `asyx agent create` says so and creates nothing. Without an Onty plan, `asyx agent create` and `asyx status` say that the plan is missing, where to ask for it (**Join the waiting list**, while it is coming soon) and that tunnels work without it. With the plan and Agents off, they tell you to turn Agents on for the computer on the console's Computers page. If the connection breaks before the answer arrives, run it again with the same name: you get the same agent, not a second one.
 
 **For scripts.** Both commands take `--json` and print one JSON object. In `asyx status --json`, `approved`, `agents` and `ontyPlan` are `"yes"`, `"no"` or `"unknown"`; when `ontyPlan` is `"no"`, `ontyPlanMessage` says where to get the plan. `asyx agent create --json` gives the reason of a refusal in `error`, for example `"no_plan"`. `asyx agent create` exits with 0 when the agent is created and 1 when it is not; `asyx status` exits with 0 when it has an answer, also when the answer is no, and 1 when Asyx could not be asked. Both exit with 2 for wrong options.
+
+### A new key and certificate
+
+```bash
+asyx agent list                         # the agents on this computer: id, name and the certificate's dates
+asyx agent renew agent_0A1B2C3D4E5F     # a new key and certificate for this agent
+asyx agent rekey agent_0A1B2C3D4E5F     # the same for an agent whose key file is missing
+```
+
+- **Nothing renews by itself.** Renew when a key may have been copied, for example. The agent keeps its id, its name and its Onty.
+- **`renew`** makes the new key on this computer, gets a certificate for it and uses it at once. From then on the certificate before it no longer works. When Asyx refuses, nothing changes. When the command is interrupted, the next `asyx` command for agents finishes it or puts the files back.
+- **`rekey`** is for an agent whose key file is missing on this computer. This computer asks, with its own certificate.
+- **For Onty**, use `asyx service renew <id>` and `asyx service rekey <id>`. Its agents still belong to it.
+- `asyx status` shows the dates too, for each agent and for Onty. With `--json` they are `notBefore` and `notAfter`, in `asyx status --json` under `certificates` when there are any.
 
 ### An identity for Onty
 
@@ -56,6 +74,23 @@ asyx service list                   # the Onty identities on this computer: id, 
 - **Your agents belong to it.** The agents already on this computer are tied to it when it is created, and each new one by `asyx agent create`. With more than one Onty on the computer, say which one with `--service <id>`.
 
 The state in `asyx service list` is `made`, or `not finished` when the answer did not arrive: run `asyx service create` again with the same `--ref`. Whether Agents is on for the computer is in `asyx status`. Both commands take `--json` and print one JSON object, in which a refusal has its reason in `error`. `asyx service create` also names the agents that belong to the Onty in `agents`. They exit with 0 when done, 1 when refused and 2 for wrong options.
+
+### Get Onty
+
+With a plan that includes Onty, one command downloads it from Asyx to this computer:
+
+```bash
+asyx get onty                     # the newest version, into this folder
+asyx get onty --version 1.2.3     # a version you name
+asyx get onty --guide             # Onty's install guide, install.md
+```
+
+- **You accept the licence.** Before the first download the command shows Onty's licence and you type `yes`. Asyx records the acceptance on your account and asks again only when the text of the licence changes. The guide needs no acceptance.
+- **An agent passes your answer on.** An agent or a script gets the text of the licence and its hash. It shows you the text and, after your own yes, runs the command again with `--accept-licence <hash>`. With `--agent <id>` it says which agent asked.
+- **Asyx signs every file.** The command checks Asyx's signature, the version and the file itself, and keeps the file only when all of them are right. The signature is kept beside it, in a file that ends with `.sig.json`.
+- **`--out <folder>`** says where the file goes. A file of the same name with other content is left as it is.
+
+With `--json` it prints one JSON object: `file`, `signature`, `version`, `sha256` and `newest`, or the reason of a refusal in `error`. When the licence has to be accepted first, `error` is `"licence_needed"` and `licence` has its text and hash. It exits with 0 when the file is there, 1 when it is not and 2 for wrong options.
 
 **From your own code.** The library [`@asyx/agent`](https://www.npmjs.com/package/@asyx/agent) creates agent identities, and Onty's, from Node.js.
 
@@ -114,13 +149,29 @@ Replace `PORT` with the actual port (e.g. `3000`, `5173`, `8080`) and `HOSTNAME`
 
 ## Install & update
 
+On a Mac with Apple silicon and macOS 13.5 or newer, one command brings `asyx` with its own Node and runs `asyx setup`:
+
 ```bash
-npm install -g asyx          # install
-npm update   -g asyx          # upgrade
+curl -fsSL https://www.asyx.ai/install/asyx.sh | bash                # read it first: ... | less
+curl -fsSL https://www.asyx.ai/install/asyx.sh | bash -s stable      # the stable channel
+```
+
+On any other computer, or if you prefer npm (Node.js **18.17+**):
+
+```bash
+npm install -g asyx           # install
 npm uninstall -g asyx         # remove
 ```
 
-Node.js **18.17+**.
+**Upgrades.** Installed either way, `asyx` upgrades by itself: when you start it, at most once a day, a separate process looks for a newer release signed by Asyx, and the next start uses it. A tunnel that is running keeps its version. With npm it runs npm's own `npm install -g asyx@<version>`.
+
+```bash
+asyx upgrade                  # now; or a version, stable or latest; --dry-run only says what it would do
+asyx upgrade --back           # the version before (installed with the one command)
+asyx upgrade --auto off       # not by itself any more; --auto on turns it on again
+```
+
+`asyx status` shows the version, how it was installed, the channel and whether `asyx` upgrades by itself, with the reason when it does not. For images and company machines: `ASYX_AUTO_UPGRADE=off` stops the upgrade by itself, and `ASYX_NO_UPGRADES=1` blocks every upgrade.
 
 ---
 
@@ -272,9 +323,17 @@ Messages name the other computer by its name; they never contain an IP address.
 asyx help                     # commands; asyx tunnel --help for tunnel options
 asyx setup [--hostname <name> | --random | --address <name>] [--json]
 asyx agent create [--name <name>] [--service <id>] [--json]
+asyx agent list [--json]
+asyx agent renew <id> [--json]                            # a new key and certificate
+asyx agent rekey <id> [--json]                            # when its key file is missing
 asyx service create --ref <id> [--name <name>] [--json]   # an identity for Onty
 asyx service list [--json]
+asyx service renew <id> [--json]
+asyx service rekey <id> [--json]
+asyx get onty [--version <v>] [--out <folder>] [--agent <id>] [--accept-licence <hash>] [--json]
+asyx get onty --guide [--version <v>] [--out <folder>] [--agent <id>] [--json]
 asyx status [--json]
+asyx upgrade [<version> | stable | latest] [--back] [--auto on|off] [--dry-run]
 asyx name check <name> [--json]
 asyx name add <name> [--json]
 asyx port release --tcp <port> | --udp <port> [--json]
@@ -291,10 +350,12 @@ asyx tunnel --minecraft --to <hostname> [--port <n>] [--name <alias>]
 
 ---
 
-## What's new in 0.16.0
+## What's new in 0.16.1
 
-- `asyx service create --ref <id>` gives Onty its own identity on this computer, and `asyx service list` shows it.
-- `asyx agent create` ties a new agent to the Onty on this computer; `--service <id>` names it when there is more than one.
+- One command installs `asyx` with its own Node on a Mac with Apple silicon, and `asyx` upgrades by itself. `asyx upgrade` does it at once, and goes back with `--back`.
+- `asyx agent renew` gives an agent a new key and certificate, `asyx agent rekey` does it for one whose key file is missing, and `asyx agent list` shows the agents on this computer. `asyx service renew` and `asyx service rekey` do the same for Onty.
+- `asyx get onty` downloads Onty, signed by Asyx, with a plan that includes it, and `asyx get onty --guide` its install guide.
+- Agent identities, and Onty's, are created with the newest release of the library [`@asyx/agent`](https://www.npmjs.com/package/@asyx/agent).
 
 Every release: [CHANGELOG.md](./CHANGELOG.md).
 

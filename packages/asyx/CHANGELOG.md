@@ -2,6 +2,30 @@
 
 Every release of the `asyx` package, newest first. How to use the CLI: [README](./README.md).
 
+## What's new in 0.16.1
+
+**One command to install on a Mac** — on a Mac with Apple silicon and macOS 13.5 or newer, `curl -fsSL https://www.asyx.ai/install/asyx.sh | bash` installs `asyx` with its own Node and runs `asyx setup`. It needs neither Node nor npm. `npm install -g asyx` works as before, there and on every other computer.
+
+**Upgrades by itself** — when you start `asyx`, at most once a day, it looks for a newer release signed by Asyx and uses it from the next start. The command you typed does not wait for it, and a running tunnel keeps its version. An `asyx` installed with npm is upgraded by npm. `asyx upgrade --auto off` turns this off.
+
+**asyx upgrade** — takes the newest release at once, a version you name, or the `stable` channel. `asyx upgrade --back` returns to the version before, and `--dry-run` only says what would change. `asyx status` shows the version, how it was installed, the channel and whether `asyx` upgrades by itself.
+
+**A new key and certificate** — `asyx agent renew <id>` gives an agent a new key, made on this computer, and a new certificate, under the same id. The new certificate is used at once, and the one before it then no longer works. `asyx service renew <id>` does the same for Onty. Nothing renews by itself, a refusal changes nothing, and what an interrupted renewal left is finished or put back by the next command.
+
+**A key that is missing** — `asyx agent rekey <id>` and `asyx service rekey <id>` give a new key and certificate to an agent, or to Onty, whose key file is missing on this computer.
+
+**The agents on this computer** — `asyx agent list` shows each one's id, name and the dates of its certificate. `asyx status` shows the dates too, for each agent and for Onty.
+
+**Get Onty** — with a plan that includes Onty, `asyx get onty` downloads it from Asyx to this computer: the newest version, or the one you name with `--version`. You read and accept Onty's licence before the first download, and again when its text changes. The command checks Asyx's signature and keeps only a file that passes.
+
+**Onty's install guide** — `asyx get onty --guide` downloads the guide, `install.md`, signed by Asyx too.
+
+**For scripts** — the new commands take `--json`; `asyx status --json` has the dates in `certificates`. An agent passes on your acceptance of Onty's licence with `asyx get onty --accept-licence <hash>`.
+
+**The newest agent library** — `asyx agent create` (also with `--service <id>`), `asyx service create --ref <id>` and `asyx service list` run on the newest release of the library for agent identities.
+
+The CLI uses [`@asyx/agent`](https://www.npmjs.com/package/@asyx/agent) 0.5.0.
+
 ## What's new in 0.16.0
 
 **An identity for Onty** — `asyx service create --ref <id>` gives Onty its own Asyx identity: its own id, its own key, made and kept on this computer in `~/.asyx/services/<id>/`, and its own certificate, issued by Asyx. `--ref` is Onty's own id for its installation: run the command again with the same one and you get the same identity. Without `--name` it takes the computer's name. The agents already on this computer then belong to that Onty.
