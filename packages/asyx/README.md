@@ -361,10 +361,10 @@ asyx tunnel --minecraft --to <hostname> [--port <n>] [--name <alias>]
 
 ---
 
-## What's new in 0.16.3
+## What's new in 0.17.0
 
+- One command installs `asyx` with its own Node on Linux (x64 and arm64, glibc 2.28 or newer), under WSL, and on a Mac with Apple silicon, and `asyx` upgrades by itself. `asyx upgrade` does it at once, and goes back with `--back`.
 - `asyx uninstall` removes `asyx` from this computer. It asks first, and asks apart before it removes `~/.asyx` with its keys.
-- One command installs `asyx` with its own Node on a Mac with Apple silicon, and `asyx` upgrades by itself. `asyx upgrade` does it at once, and goes back with `--back`.
 - `asyx agent renew` gives an agent a new key and certificate, `asyx agent rekey` does it for one whose key file is missing, and `asyx agent list` shows the agents on this computer. `asyx service renew` and `asyx service rekey` do the same for Onty.
 - `asyx get onty` downloads Onty, signed by Asyx, with a plan that includes it, and `asyx get onty --guide` its install guide.
 - Agent identities, and Onty's, are created with the newest release of the library [`@asyx/agent`](https://www.npmjs.com/package/@asyx/agent).

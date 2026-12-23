@@ -1,6 +1,6 @@
 {
   "name": "asyx",
-  "version": "0.16.3",
+  "version": "0.17.0",
   "description": "Give an AI agent its own Asyx identity, and share what it builds through HTTP, TCP and UDP tunnels",
   "license": "Apache-2.0",
   "repository": {

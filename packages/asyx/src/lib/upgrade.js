@@ -213,6 +213,7 @@ async function readRelease(version, c) {
         stop(`asyx ${version} has no archive for this computer (${system}).`, 'no_release');
     return archive;
 }
+const TAR = ['/usr/bin/tar', '/bin/tar'].find((f) => fs.existsSync(f)) ?? '/usr/bin/tar';
 const run = (cmd, args, opts = {}) => new Promise((resolve, reject) => { execFile(cmd, args, { encoding: 'utf8', timeout: 5 * 60_000, windowsHide: true, ...opts }, (e, out) => (e ? reject(e) : resolve(out))); });
 async function isRight(dir, version, env) {
     try {
@@ -252,7 +253,7 @@ async function fetchVersion(version, c) {
         }
         if (size !== archive.size || hash.digest('hex') !== archive.sha256)
             stop(`The download ${archive.name} is not the file Asyx released, so it was deleted.`, 'signature_invalid');
-        await run('/usr/bin/tar', ['-xzf', file, '-C', path.join(work, 'version'), '--strip-components', '1']).catch(() => stop(`${archive.name} could not be unpacked. Is the disk full?`));
+        await run(TAR, ['-xzf', file, '-C', path.join(work, 'version'), '--strip-components', '1']).catch(() => stop(`${archive.name} could not be unpacked. Is the disk full?`));
         if (!await isRight(path.join(work, 'version'), version, c.env))
             stop(`asyx ${version} does not start on this computer.`);
         fs.mkdirSync(path.dirname(dir), { recursive: true });
@@ -402,7 +403,7 @@ export function startDailyCheck(argv, { stderr = process.stderr, spawnImpl = spa
             return false;
         if (last?.code === 'channel_expired' && stderr.isTTY && !argv.includes('--json'))
             stderr.write(`${last.says}\n`);
-        const p = spawnImpl(process.execPath, [path.join(path.dirname(HERE), 'upgrade-check.js')], { detached: true, stdio: 'ignore', windowsHide: true, cwd: os.homedir(), env: c.env });
+        const p = spawnImpl(process.execPath, [...process.execArgv, path.join(path.dirname(HERE), 'upgrade-check.js')], { detached: true, stdio: 'ignore', windowsHide: true, cwd: os.homedir(), env: c.env });
         p.on('error', () => { });
         p.unref();
         return true;
