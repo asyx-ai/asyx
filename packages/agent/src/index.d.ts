@@ -7,12 +7,12 @@ import type { Transport } from '@asyx/mqtt-core';
  * - `agents_off`: Agents are off for this computer
  * - `no_plan`: agents are not enabled for the account (no plan that includes agents); `message` is Asyx's sentence
  * - `limit_reached`: the plan's number of agents, or of Onty identities, is in use
- * - `service_needed`: more than one Onty is on this computer; name the one the agent belongs to (`ontys` lists them)
- * - `service_not_here`: that Onty is not on this computer
+ * - `app_needed`: more than one Onty is on this computer; name the one the agent belongs to (`ontys` lists them)
+ * - `app_not_here`: that Onty is not on this computer
  * - `ref_on_other_computer`: this Onty has its identity on another computer of the account (`computerId`, `computerName`)
- * - `key_missing`: the key of Onty, or of the agent, is missing on this computer; rekeyAgent or rekeyService gives it a new one
- * - `key_here`: from rekeyAgent and rekeyService: the key is on this computer, so it is renewed instead
- * - `service_stopped`: Asyx does not accept Onty's certificate now (Agents off, or the computer or the Onty was removed)
+ * - `key_missing`: the key of Onty, or of the agent, is missing on this computer; rekeyAgent or rekeyApp gives it a new one
+ * - `key_here`: from rekeyAgent and rekeyApp: the key is on this computer, so it is renewed instead
+ * - `app_stopped`: Asyx does not accept Onty's certificate now (Agents off, or the computer or the Onty was removed)
  * - `agent_not_here`: that agent is not on this computer, or files of it are missing
  * - `agent_stopped`: Asyx does not accept the agent's certificate now (paused or removed, its Onty removed, Agents off, or the computer was removed)
  * - `ticket_refused`: checkSignInTicket does not accept the ticket; `message` says why
@@ -25,7 +25,7 @@ import type { Transport } from '@asyx/mqtt-core';
  */
 export type AsyxAgentErrorCode =
   | 'not_set_up' | 'not_approved' | 'agents_off' | 'no_plan' | 'limit_reached'
-  | 'service_needed' | 'service_not_here' | 'ref_on_other_computer' | 'key_missing' | 'key_here' | 'service_stopped'
+  | 'app_needed' | 'app_not_here' | 'ref_on_other_computer' | 'key_missing' | 'key_here' | 'app_stopped'
   | 'agent_not_here' | 'agent_stopped'
   | 'ticket_refused' | 'keys_unreachable'
   | 'version_too_old' | 'unreachable' | 'bad_answer' | 'folder_busy' | 'refused';
@@ -41,16 +41,21 @@ export class AsyxAgentError extends Error {
   readonly code: AsyxAgentErrorCode;
   /** Asyx's own fixed code for the refusal, exactly as it came, when Asyx answered. */
   readonly reason?: string;
+  /** Asyx's own code exactly as it came, when Asyx answered: `plan_refused` with `reason` beside it, `not_confirmed`, and every other. */
+  readonly asyxCode?: string;
+  /** With `not_confirmed`: the approval page's link and the code to enter there, for the person to see. Nothing waits for them. */
+  readonly link?: string;
+  readonly approvalCode?: string;
   /** Present only with `ticket_refused`; every other code has no kind. */
   readonly kind?: AsyxAgentKind;
   readonly limit?: number;
   readonly plan?: string;
   /** With `key_missing`: the Onty that Asyx has for this ref. */
-  readonly serviceId?: string;
+  readonly appId?: string;
   /** With `key_missing` from getToken: the agent. */
   readonly agentId?: string;
-  /** With `service_needed`, the Ontys of this computer; with a full plan, those that hold its places. */
-  readonly ontys?: ReadonlyArray<{ serviceId: string; name: string; computerId?: string; computer?: string }>;
+  /** With `app_needed`, the apps of this computer that accept agents; with a full plan, those that hold its places. */
+  readonly ontys?: ReadonlyArray<{ appId: string; name: string; computerId?: string; computer?: string }>;
   /** With `ref_on_other_computer`: the computer that has the identity. */
   readonly computerId?: string;
   readonly computerName?: string;
@@ -59,7 +64,7 @@ export class AsyxAgentError extends Error {
 export interface CallOptions {
   /** The user's home folder, which holds .asyx. Default: this user's. */
   home?: string;
-  /** The whole call ends within this time. Default: 90 seconds for createAgent, createService and the calls that renew or rekey, 30 for the lists, 60 for the others. */
+  /** The whole call ends within this time. Default: 90 seconds for createAgent, createApp and the calls that renew or rekey, 30 for the lists, 60 for the others. */
   timeoutMs?: number;
   /** How long to go on trying while Agents looks off, because it takes a moment after it is turned on. Default: 20 seconds. */
   waitForAgentsMs?: number;
@@ -80,37 +85,61 @@ export interface CreatedAgent {
   computerId: string;
   /** The folder with its key and certificate, ~/.asyx/agents/<id>. The key never leaves this computer. */
   dir: string;
-  /** The Onty it belongs to, when there is one. */
-  serviceId?: string;
+  /** The app it belongs to, when there is one. */
+  appId?: string;
+  /** True when Asyx gave back the agent it had made already for this request. */
+  repeated: boolean;
 }
 
 /**
  * Creates an agent on the account of this computer. Refusals are thrown as AsyxAgentError. After `unreachable`, call it
  * again with the same name: it sends the same request and does not make a second agent.
  *
- * `service` is the id of the Onty the agent belongs to, one on this computer. Without it the agent belongs to the one Onty on
- * the computer; with more than one the call is refused with `service_needed`; with none the agent belongs to no Onty yet.
+ * `app` is the id of the app the agent belongs to, one on this computer that accepts agents. Without it the agent belongs to the
+ * one such app on the computer; with more than one the call is refused with `app_needed`; with none it belongs to no app yet.
+ *
+ * `requestId` (1 to 80 of letters, digits, `.` `:` `-` `_`) is made by the caller once and given on every retry of one create:
+ * the same request id gives the same agent, with `repeated` true; a new one after a finished create makes a second agent.
  */
-export function createAgent(options?: CallOptions & { name?: string; service?: string }): Promise<CreatedAgent>;
+export function createAgent(options?: CallOptions & { name?: string; app?: string; requestId?: string }): Promise<CreatedAgent>;
 
-export interface CreatedService {
-  /** Onty's id at Asyx, service_ and 12 characters. */
+export interface CreatedApp {
+  /** The app's id at Asyx, app_ and 12 characters. */
   id: string;
-  /** Onty's own id for this installation, as it was given. */
+  /** The program's own id for this installation, as it was given. */
   ref: string;
   name: string;
   computerId: string;
-  /** The folder with its key and certificate, ~/.asyx/services/<id>. The key never leaves this computer. */
+  /** The folder with its key and certificate, ~/.asyx/apps/<id>. The key never leaves this computer. */
   dir: string;
-  /** The ids of the agents that belong to it: those of this computer that belonged to no Onty before. Empty when there are none. */
+  /** The ids of the agents that belong to it: those of this computer that belonged to no app before. Empty when there are none. */
   agents: string[];
+  /** True when the same ref gave back the app made already. */
+  repeated: boolean;
 }
 
 /**
- * Gives Onty its own identity at Asyx. `ref` is Onty's own id for its installation: the same ref on this computer gives the same
- * identity again and writes nothing new. Without `name` it takes the computer's name. Refusals are thrown as AsyxAgentError.
+ * Makes an app that accepts agents, as asyx app create --accepts-agents does. `ref` is the program's own id for its installation:
+ * the same ref on this computer gives the same app again and writes nothing new. Without `name` it takes the computer's name.
+ * `acceptsAgents` must be true. Refusals are thrown as AsyxAgentError.
  */
-export function createService(options: CallOptions & { ref: string; name?: string }): Promise<CreatedService>;
+export function createApp(options: CallOptions & { ref: string; name?: string; acceptsAgents: true }): Promise<CreatedApp>;
+
+export interface RemovedApp {
+  id: string;
+  name: string | null;
+  state: 'removed';
+  /** How many of its agents were removed with it, when Asyx said. */
+  agentsRemoved?: number;
+  /** The folder that was removed. */
+  dir: string;
+}
+
+/**
+ * Gives an app that accepts agents back to Asyx from its own computer, as asyx app remove does: Asyx marks it removed, stops its
+ * certificate and its agents', and frees its ref; then its folder here is removed. After `unreachable` the folder stays; call it again.
+ */
+export function removeApp(appId: string, options?: Pick<CallOptions, 'home' | 'timeoutMs' | 'transport'>): Promise<RemovedApp>;
 
 /** When a certificate starts and ends (ISO 8601), read from the file on this computer; both null when there is none that can be read. */
 export interface CertificateDates {
@@ -127,7 +156,7 @@ export interface ListedAgent extends CertificateDates {
   computerId: string;
   dir: string;
   /** The Onty it belonged to when it was created, when there was one. */
-  serviceId?: string;
+  appId?: string;
 }
 
 /** What a list takes: Asyx is asked only when a renewal was interrupted, to end it. */
@@ -136,7 +165,7 @@ export type ListOptions = Pick<CallOptions, 'home' | 'timeoutMs' | 'transport'>;
 /** The agents kept on this computer, read from its files. */
 export function listAgents(options?: ListOptions): Promise<ListedAgent[]>;
 
-export interface ListedService {
+export interface ListedApp {
   id: string;
   ref: string;
   /** null while it is not finished and no name was given. */
@@ -145,12 +174,15 @@ export interface ListedService {
   state: 'made' | 'not_finished';
   computerId: string;
   dir: string;
+  /** Always false here: an app that accepts agents has no address. */
+  hasAddress: false;
+  acceptsAgents: true;
 }
 
-/** The Onty identities kept on this computer, read from its files. */
-export function listServices(options?: ListOptions): Promise<ListedService[]>;
+/** The apps that accept agents kept on this computer, read from their files. */
+export function listApps(options?: ListOptions): Promise<ListedApp[]>;
 
-/** The dates of the certificate of one agent or Onty kept on this computer, read from its file. */
+/** The dates of the certificate of one agent or app kept on this computer, read from its file. */
 export function certificateDates(id: string, options?: { home?: string }): CertificateDates;
 
 export interface RenewedCertificate {
@@ -167,8 +199,8 @@ export interface RenewedCertificate {
  * were. Nothing renews by itself. When a call was interrupted, the next call of this package ends what it left.
  */
 export function renewAgent(agentId: string, options?: CallOptions): Promise<RenewedCertificate>;
-/** The same for Onty. */
-export function renewService(serviceId: string, options?: CallOptions): Promise<RenewedCertificate>;
+/** The same for an app that accepts agents. */
+export function renewApp(appId: string, options?: CallOptions): Promise<RenewedCertificate>;
 
 /**
  * Gives an agent whose key is missing on this computer a new key and certificate, under the same id. This computer asks, with its own
@@ -176,16 +208,16 @@ export function renewService(serviceId: string, options?: CallOptions): Promise<
  * not missing. After `unreachable`, call it again.
  */
 export function rekeyAgent(agentId: string, options?: CallOptions): Promise<RenewedCertificate>;
-/** The same for Onty. Its agents still belong to it. */
-export function rekeyService(serviceId: string, options?: CallOptions): Promise<RenewedCertificate>;
+/** The same for an app that accepts agents. Its agents still belong to it. */
+export function rekeyApp(appId: string, options?: CallOptions): Promise<RenewedCertificate>;
 
 /**
  * Asks Asyx one question as Onty, with Onty's own certificate: connects, asks, takes the answer and leaves. No connection stays
  * open. Two calls for one Onty in this process wait for each other, because an Onty has a single connection; ask from one
  * process at a time. Gives Asyx's answer; a refusal is thrown as AsyxAgentError.
  */
-export function askAsService(options: CallOptions & {
-  /** The Onty's id, one of listServices. */
+export function askAsApp(options: CallOptions & {
+  /** The Onty's id, one of listApps. */
   id: string;
   /** Asyx's name of the command: small letters and underscores. */
   command: string;
@@ -199,7 +231,7 @@ export type SignInRefusal =
   | 'internal_error';
 
 export interface StartedSignIn {
-  serviceId: string;
+  appId: string;
   /**
    * The id of the Asyx account this Onty belongs to, the same for the Onty's whole life. Missing when Asyx did not send it, and a
    * ticket cannot be checked then.
@@ -219,10 +251,10 @@ export interface StartedSignIn {
  * keeps: 22 to 128 letters, digits, - or _. A refusal is thrown as AsyxAgentError: `reason` is Asyx's fixed code (SignInRefusal)
  * and `message` Asyx's words.
  */
-export function startSignIn(serviceId: string, options: CallOptions & { requestValue: string }): Promise<StartedSignIn>;
+export function startSignIn(appId: string, options: CallOptions & { requestValue: string }): Promise<StartedSignIn>;
 
 export interface SignInTicket {
-  serviceId: string;
+  appId: string;
   /** A secret: it says who signed in. Check it with checkSignInTicket at once. */
   ticket: string;
   /** When the ticket ends, as Asyx gave it (ISO 8601). */
@@ -236,7 +268,7 @@ export interface SignInTicket {
  *
  * A ticket counts only as the answer of this call, never when a browser or a command brings it.
  */
-export function exchangeSignInCode(serviceId: string, code: string, options?: CallOptions): Promise<SignInTicket>;
+export function exchangeSignInCode(appId: string, code: string, options?: CallOptions): Promise<SignInTicket>;
 
 /** A public key as Asyx publishes it (JWK). */
 export interface PublicKey { kty?: string; kid?: string; [field: string]: unknown }
@@ -262,7 +294,7 @@ export interface SignedInPerson {
  * for it, and takes no second one.
  */
 export function checkSignInTicket(ticket: string, expected: {
-  serviceId: string;
+  appId: string;
   /** The id of the Asyx account this Onty belongs to: the `account` of its agents' tokens. */
   account: string;
   /** The value this Onty gave to startSignIn for this sign-in. */
@@ -273,13 +305,13 @@ export function checkSignInTicket(ticket: string, expected: {
 
 /** Asyx's fixed codes for a token it does not give, in the `reason` of the error. A code added later comes as it is. */
 export type AgentTokenRefusal =
-  | 'no_onty_plan' | 'agents_off' | 'not_an_active_computer' | 'agent_paused' | 'agent_removed' | 'no_onty' | 'service_removed'
+  | 'no_onty_plan' | 'agents_off' | 'not_an_active_computer' | 'agent_paused' | 'agent_removed' | 'no_onty' | 'app_removed'
   | 'create_in_progress' | 'identity_refused' | 'internal_error';
 
 export interface AgentToken {
   agentId: string;
   /** The Onty the token is for, the one the agent belongs to. */
-  serviceId: string;
+  appId: string;
   /** A secret: whoever has it is this agent to its Onty until it ends. */
   token: string;
   /** When the token ends, as Asyx gave it (ISO 8601). */

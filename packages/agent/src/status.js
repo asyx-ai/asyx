@@ -3,7 +3,7 @@ const os = require('node:os');
 const { readComputer } = require('./computer.js');
 const { openLink, askAgentsStatus } = require('./connection.js');
 const { AGENT } = require('./create.js');
-const { SERVICE } = require('./service.js');
+const { APP } = require('./service.js');
 const { settle } = require('./renew.js');
 const { problem, refusalFrom } = require('./errors.js');
 const TIMEOUT_MS = 60_000;
@@ -25,7 +25,7 @@ async function computerStatus({ home = os.homedir(), timeoutMs = TIMEOUT_MS, wai
     const unknown = { approved: 'unknown', agents: 'unknown', ontyPlan: 'unknown' };
     if (!computer.complete)
         return answer(unknown, problem('incomplete'));
-    for (const kind of [AGENT, SERVICE])
+    for (const kind of [AGENT, APP])
         await settle(kind, { home, transport, deadline });
     const withPlan = (found, message) => ({ ...found, ...(found.ontyPlan === 'no' && typeof message === 'string' && message ? { ontyPlanMessage: message } : {}) });
     const q = await askAgentsStatus(computer, { transport, deadline });

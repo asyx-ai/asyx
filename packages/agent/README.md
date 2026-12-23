@@ -27,36 +27,41 @@ the certificate are kept in `~/.asyx/agents/<id>/`, readable by you alone.
 
 When the answer is lost, call it again with the same name: it sends the same request and does not make a second agent.
 
-When Onty has an identity on this computer, the agent belongs to it, and `agent.serviceId` says which one. With more than one
-Onty, name it: `createAgent({ name: 'Agent 1', service: 'service_0A1B2C3D4E5F' })`.
+To be sure of one agent across retries, make a request id once and give it on every try: `createAgent({ requestId })`. The
+same request id gives the same agent, with `agent.repeated` true; a new one after a finished create makes a second agent.
 
-## Give Onty its identity
+When an app on this computer accepts agents, the agent belongs to it, and `agent.appId` says which one. With more than one
+such app, name it: `createAgent({ name: 'Agent 1', app: 'app_AAAAAAAAAAAA' })`.
+
+## Make an app that accepts agents
 
 ```js
-import { createService, listServices, askAsService } from '@asyx/agent';
+import { createApp, listApps, askAsApp, removeApp } from '@asyx/agent';
 
-const onty = await createService({ ref: 'my-onty' }); // the command asyx service create
+const onty = await createApp({ ref: 'my-onty', acceptsAgents: true }); // the command asyx app create --accepts-agents
 console.log(onty.id, onty.name, onty.agents); // agents: the ids of the agents that belong to it
 
-await listServices(); // [{ id, ref, name, state: 'made' | 'not_finished', computerId, dir }], read from this computer's files
+await listApps(); // [{ id, ref, name, state: 'made' | 'not_finished', computerId, dir, hasAddress: false, acceptsAgents: true }]
+await removeApp(onty.id); // the command asyx app remove: Asyx removes it, then its folder here goes
 ```
 
-`ref` is Onty's own id for its installation. The same `ref` on this computer gives the same identity again and writes nothing
-new. Without `name` it takes the computer's name. The key and the certificate are kept in `~/.asyx/services/<id>/`.
+Onty is such an app. `ref` is the program's own id for its installation. The same `ref` on this computer gives the same app again
+and writes nothing new. Without `name` it takes the computer's name. The key and the certificate are kept in `~/.asyx/apps/<id>/`,
+where `asyx app create` keeps them too. After `unreachable` from `removeApp`, the folder stays: call it again.
 
-`askAsService({ id, command, message })` asks Asyx one question as Onty, with Onty's own certificate: it connects, asks, takes
+`askAsApp({ id, command, message })` asks Asyx one question as Onty, with Onty's own certificate: it connects, asks, takes
 the answer and leaves. An Onty has one connection, so ask from one process at a time. Loading the package connects nothing.
 
 ## Renew a key and certificate
 
 ```js
-import { listAgents, renewAgent, renewService, rekeyAgent, rekeyService } from '@asyx/agent';
+import { listAgents, renewAgent, renewApp, rekeyAgent, rekeyApp } from '@asyx/agent';
 
-await listAgents(); // [{ id, name, state, computerId, dir, serviceId, notBefore, notAfter }], read from this computer's files
+await listAgents(); // [{ id, name, state, computerId, dir, appId, notBefore, notAfter }], read from this computer's files
 const { notAfter } = await renewAgent('agent_0A1B2C3D4E5F'); // the command asyx agent renew
 ```
 
-Nothing renews by itself. `renewAgent` and `renewService` make a new key on this computer, get a certificate for it under the same id, and
+Nothing renews by itself. `renewAgent` and `renewApp` make a new key on this computer, get a certificate for it under the same id, and
 use it at once. From then on the certificate before it no longer works. A refusal is thrown and changes no file.
 
 While it runs, `private.pem.key` and `device.pem.crt` hold a pair that works, and the other pair is beside them. Neither is removed before
@@ -65,7 +70,7 @@ two files are replaced a program may read a key and a certificate that do not be
 package does. When a call was interrupted, the next call of the package, or the next `asyx` command for agents, finishes it or puts the
 files back.
 
-`rekeyAgent` and `rekeyService` are for an agent, or an Onty, whose key file is missing on this computer: calls that need the key throw
+`rekeyAgent` and `rekeyApp` are for an agent, or an Onty, whose key file is missing on this computer: calls that need the key throw
 `key_missing` then. The computer that created it asks, with its own certificate. The id stays the same, and an Onty keeps its agents. After
 `unreachable`, call it again. `certificateDates(id)` gives the dates of one certificate.
 
@@ -84,7 +89,7 @@ let ownAccount; // the account of this Onty: kept by Onty for good
 // 1. Someone opens Onty without a session: start a sign-in and send the browser to asyx.ai
 const requestValue = randomBytes(32).toString('base64url');
 const state = randomBytes(32).toString('base64url'); // also in a cookie of this browser
-const { account, signInAddress } = await startSignIn(serviceId, { requestValue });
+const { account, signInAddress } = await startSignIn(appId, { requestValue });
 ownAccount ??= account; // kept at the first sign-in
 if (!ownAccount) throw new Error('no account: the ticket could not be checked');
 waiting.set(state, requestValue);
@@ -95,8 +100,8 @@ to.searchParams.set('state', state);
 // 2. The browser is back with ?code=...&state=..., and the state is the one in its cookie
 const expected = waiting.get(state);
 if (!expected) throw new Error('Onty did not start this sign-in');
-const { ticket } = await exchangeSignInCode(serviceId, code);
-const person = await checkSignInTicket(ticket, { serviceId, account: ownAccount, requestValue: expected });
+const { ticket } = await exchangeSignInCode(appId, code);
+const person = await checkSignInTicket(ticket, { appId, account: ownAccount, requestValue: expected });
 if (!waiting.delete(state)) throw new Error('this sign-in was used already');
 // { id, email, account, how: 'passkey' | 'email', signedInAt }: start Onty's own session
 ```
@@ -105,7 +110,7 @@ if (!waiting.delete(state)) throw new Error('this sign-in was used already');
   letters, digits, `-` or `_`. `startSignIn` does not take `state`: Onty adds it to the address, and only the page gets it. The page
   takes no address without it.
 - **The address to come back to** is the one this Onty told Asyx, with
-  `askAsService({ id, command: 'return_address', message: { returnAddress } })`. The browser is sent back only there.
+  `askAsApp({ id, command: 'return_address', message: { returnAddress } })`. The browser is sent back only there.
 - **Time.** The person has until the `expiresAt` of `startSignIn`, five minutes. A code works once, for one minute, and a ticket lasts
   two minutes, so exchange and check at once.
 - **A ticket counts only as the answer of `exchangeSignInCode`.** Never take one that a browser or a command brings, also when it
@@ -138,7 +143,7 @@ When Asyx refuses one of the two calls, the error's `reason` is Asyx's fixed cod
 | `bad_request` | The request has no request id | Update the package |
 
 Once Asyx has turned Onty's certificate off (Agents off, or the computer or the Onty removed), AWS refuses the connection before Asyx
-can answer, and both calls throw `service_stopped`, without a `reason`. After `unreachable` from `exchangeSignInCode`, start the sign-in
+can answer, and both calls throw `app_stopped`, without a `reason`. After `unreachable` from `exchangeSignInCode`, start the sign-in
 again: the code may be used up.
 
 ## Get an agent's token
@@ -150,7 +155,7 @@ const { token, expiresAt } = await getToken('agent_0A1B2C3D4E5F');
 ```
 
 The token tells the agent's Onty which agent it is. Onty checks it by itself with the public keys at
-`https://agents.asyx.ai/.well-known/jwks.json`. The answer is `{ agentId, serviceId, token, expiresAt, renewAt }`; `serviceId`
+`https://agents.asyx.ai/.well-known/jwks.json`. The answer is `{ agentId, appId, token, expiresAt, renewAt }`; `appId`
 is the Onty the token is for.
 
 `getToken` connects with the agent's own certificate, asks Asyx and leaves. It holds the token in memory and gives the same
@@ -168,7 +173,7 @@ When Asyx gives no token, the error's `reason` is Asyx's fixed code and its `mes
 | `no_onty_plan` | The account has no plan that includes agents | After the account has one |
 | `not_an_active_computer` | The computer is not approved on the account | After `asyx setup` |
 | `no_onty` | The agent belongs to no Onty | After Onty has its identity on this computer |
-| `agent_removed`, `service_removed` | The agent, or its Onty, was removed | Never |
+| `agent_removed`, `app_removed` | The agent, or its Onty, was removed | Never |
 | `identity_refused` | The certificate is not the agent's current one | Never |
 
 Once Asyx has stopped an agent (the agent is paused or removed, its Onty was removed, Agents are off, or the computer was removed), it turns
@@ -203,12 +208,12 @@ The calls that ask Asyx, and `checkSignInTicket`, throw an `AsyxAgentError`. Its
 | `agents_off` | Agents are off for this computer |
 | `no_plan` | The account has no plan that includes agents; `message` is Asyx's sentence saying where to get it |
 | `limit_reached` | All agents of the plan are in use, or its place for Onty is taken |
-| `service_needed` | More than one Onty is on this computer; `ontys` lists them |
-| `service_not_here` | That Onty is not on this computer, or files of it are missing |
+| `app_needed` | More than one Onty is on this computer; `ontys` lists them |
+| `app_not_here` | That Onty is not on this computer, or files of it are missing |
 | `ref_on_other_computer` | This Onty has its identity on another computer, named in `computerName` |
-| `key_missing` | The key of Onty, or of the agent, is missing on this computer: `rekeyAgent` or `rekeyService` gives it a new one. Or remove it in the Asyx console and create it again; removing Onty also removes its agents |
-| `key_here` | From `rekeyAgent` and `rekeyService`: the key is on this computer, so nothing was changed; renew it instead |
-| `service_stopped` | Asyx does not accept Onty's certificate now: Agents off, or the computer or the Onty was removed |
+| `key_missing` | The key of Onty, or of the agent, is missing on this computer: `rekeyAgent` or `rekeyApp` gives it a new one. Or remove it in the Asyx console and create it again; removing Onty also removes its agents |
+| `key_here` | From `rekeyAgent` and `rekeyApp`: the key is on this computer, so nothing was changed; renew it instead |
+| `app_stopped` | Asyx does not accept Onty's certificate now: Agents off, or the computer or the Onty was removed |
 | `agent_not_here` | That agent is not on this computer, or files of it are missing |
 | `agent_stopped` | Asyx does not accept the agent's certificate now: it is paused or removed, its Onty was removed, Agents are off, or the computer was removed |
 | `ticket_refused` | From `checkSignInTicket`: the ticket does not count; `message` says why, and `kind` is the fixed reason |
@@ -223,7 +228,7 @@ A `ticket_refused` also carries `kind`, a fixed code for the reason. A program c
 
 ```js
 try {
-  await checkSignInTicket(ticket, { serviceId, account, requestValue });
+  await checkSignInTicket(ticket, { appId, account, requestValue });
 } catch (e) {
   if (e.code === 'ticket_refused' && e.kind === 'ended') {
     // start the sign-in again
@@ -254,7 +259,7 @@ A sign-in to Onty, with the stand-in as the page at asyx.ai:
 const { signInAddress } = await startSignIn(onty.id, { requestValue, transport: asyx.transport });
 const { code } = asyx.openSignInPage(`${signInAddress}&state=${state}`); // the owner signs in
 const { ticket } = await exchangeSignInCode(onty.id, code, { transport: asyx.transport });
-await checkSignInTicket(ticket, { serviceId: onty.id, account: 'stand-in', requestValue, keys: asyx.ticketKeys });
+await checkSignInTicket(ticket, { appId: onty.id, account: 'stand-in', requestValue, keys: asyx.ticketKeys });
 ```
 
 `signInRefusal: 'code_not_valid'`, or any other `reason` of the two calls, refuses both, and `person` says who signs in. The stand-in signs

@@ -2,6 +2,30 @@
 
 Every release of the `@asyx/agent` package, newest first. How to use it: [README](./README.md).
 
+## 0.7.0
+
+**One kind of app** — Onty is now an app that accepts agents, made as `asyx app create --accepts-agents` makes it and kept in
+`~/.asyx/apps/<id>/`, never in `~/.asyx/services`. Every name of a service becomes the name of an app:
+
+| Before | Now |
+| --- | --- |
+| `createService({ ref, name })` | `createApp({ ref, name, acceptsAgents: true })` |
+| `listServices()` | `listApps()`, whose items also say `hasAddress: false` and `acceptsAgents: true` |
+| `renewService(id)` | `renewApp(id)` |
+| `rekeyService(id)` | `rekeyApp(id)` |
+| `askAsService(options)` | `askAsApp(options)` |
+| `createAgent({ service })` | `createAgent({ app })` |
+| `serviceId` | `appId` |
+| `service_` ids | `app_` ids |
+| `service_needed`, `service_not_here`, `service_files_missing`, `service_stopped`, `service_key_here`, `service_removed`, `service_exists`, `service_id_taken` | `app_needed`, `app_not_here`, `app_files_missing`, `app_stopped`, `app_key_here`, `app_removed`, `app_exists`, `app_id_taken` |
+| `CreatedService`, `ListedService` | `CreatedApp`, `ListedApp` |
+
+**Repeats** — `createAgent` takes `requestId`: the same request id gives the same agent again. `createAgent` and `createApp` answer `repeated`, true when Asyx gave back what it had made already.
+
+**Removing an app** — `removeApp(id)` gives an app that accepts agents back to Asyx from its own computer, and then removes its folder.
+
+**Stand-in** — `@asyx/agent/testing` takes `plan.apps` in place of `plan.services`, and refuses a full plan with `plan_refused`.
+
 ## 0.6.0
 
 **A new key and certificate** — `renewAgent(id)` and `renewService(id)` give an agent, or Onty, a new key and certificate under the same

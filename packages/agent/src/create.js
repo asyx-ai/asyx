@@ -19,11 +19,12 @@ const BUSY = 'busy';
 const same = (a, b) => (a ?? null) === (b ?? null);
 const AGENT = Object.freeze({
     folder: 'agents', word: 'agent', idField: 'agentId', op: 'create', gone: 'agent_removed', saysNothing: SAYS_NOTHING, noAnswer: 'no_answer',
-    keep: ({ name, service }) => ({ name: name ?? null, ...(service === undefined ? {} : { service }) }),
-    send: ({ name, service }) => ({ ...(name === undefined ? {} : { name }), ...(service === undefined ? {} : { service }) }),
-    fits: (kept, asked) => kept.status === 'pending' && same(kept.name, asked.name) && same(kept.service, asked.service),
-    stored: (data) => (typeof data.serviceId === 'string' ? { serviceId: data.serviceId } : {}),
-    given: (data, stored) => (stored.serviceId ? { serviceId: stored.serviceId } : {}),
+    keep: ({ name, app }) => ({ name: name ?? null, ...(app === undefined ? {} : { app }) }),
+    send: ({ name, app }) => ({ ...(name === undefined ? {} : { name }), ...(app === undefined ? {} : { app }) }),
+    fits: (kept, asked) => (asked.requestId !== undefined ? kept.requestId === asked.requestId : kept.status === 'pending' && same(kept.name, asked.name) && same(kept.app, asked.app)),
+    requestOf: (asked) => asked.requestId,
+    stored: (data, kept) => ({ ...(typeof data.appId === 'string' ? { appId: data.appId } : {}), ...(kept.requestId ? { requestId: kept.requestId } : {}) }),
+    given: (data, stored) => (stored.appId ? { appId: stored.appId } : {}),
     lacks: { identity: 'agent_not_here', key: 'agent_key_missing', files: 'agent_files_missing', nothing: 'agent_key_here' }, stopped: 'agent_stopped',
 });
 const kindDir = (kind, home) => path.join(asyxFolder(home), kind.folder);
@@ -54,7 +55,7 @@ function keptHere(kind, home) {
         const dir = path.join(kindDir(kind, home), id);
         try {
             const kept = JSON.parse(fs.readFileSync(fileOf(kind, dir), 'utf8'));
-            return kept && typeof kept === 'object' ? [{ id, dir, kept }] : [];
+            return kept && typeof kept === 'object' && (!kind.owns || kind.owns(kept)) ? [{ id, dir, kept }] : [];
         }
         catch {
             return [];
@@ -105,8 +106,8 @@ function takeKept(kind, home, computerId, asked, until, not) {
                 }
                 const keyPem = fs.readFileSync(keyOf(dir), 'utf8');
                 createPrivateKey(keyPem);
-                if (kept.status === 'active')
-                    return { id, dir, keyPem, requestId: `${kind.word}-${randomUUID()}`, kept, again: true, whole: true };
+                if (kept.status === 'active' && (kind.once || kind.requestOf?.(asked) !== undefined))
+                    return { id, dir, keyPem, requestId: kind.requestOf?.(asked) ?? `${kind.word}-${randomUUID()}`, kept, again: true, whole: true };
                 let csrPem;
                 try {
                     csrPem = fs.readFileSync(csrOf(kind, dir), 'utf8');
@@ -125,7 +126,7 @@ async function newRequest(kind, home, computerId, asked, until, seen) {
     const id = `${kind.word}_${randomBytes(6).toString('hex').toUpperCase()}`;
     const { keyPem, csrPem } = await makeKeyAndRequest(id);
     const dir = path.join(kindDir(kind, home), id);
-    const kept = { [kind.idField]: id, status: 'pending', ...kind.keep(asked), computerId, requestId: `${kind.word}-${randomUUID()}`, asking: askedBy(until) };
+    const kept = { [kind.idField]: id, status: 'pending', ...kind.keep(asked), computerId, requestId: kind.requestOf?.(asked) ?? `${kind.word}-${randomUUID()}`, asking: askedBy(until) };
     return withFolderLock(() => {
         if (kind.once && keptHere(kind, home).some((o) => !seen.includes(o.id) && o.kept.computerId === computerId && kind.fits(o.kept, asked)))
             return null;
@@ -161,7 +162,7 @@ const remove = (kind, home, request) => ifMine(kind, home, request, () => fs.rmS
 const keepForLater = (kind, home, request) => ifMine(kind, home, request, () => writeSafely(fileOf(kind, request.dir), json({ ...request.kept, asking: null })));
 function store(kind, home, computer, request, data) {
     return withFolderLock(() => {
-        const made = (o) => ({ id: request.id, name: o.name, computerId: computer.id, dir: request.dir, ...kind.given(data, o) });
+        const made = (o) => ({ id: request.id, name: o.name, computerId: computer.id, dir: request.dir, ...kind.given(data, o), repeated: data.repeated === true || Boolean(request.whole) });
         const file = (name) => path.join(request.dir, name);
         const now = stateOf(kind, request);
         if (now?.status === 'active' && !request.whole)
@@ -228,7 +229,7 @@ async function createIdentity(kind, asked, { home = os.homedir(), timeoutMs = TI
             const data = left > 0 ? await link.ask(kind.op, { requestId: request.requestId, csrPem: request.csrPem, ...kind.send(asked) }, Math.min(ANSWER_MS, left)) : null;
             if (data?.ok === true)
                 return store(kind, home, computer, request, data);
-            const other = kind.exists && data?.error === kind.exists && keptHere(kind, home).some((o) => o.id === data.serviceId && !givenUp.includes(o.id) && o.id !== request.id && kind.fits(o.kept, asked) && hasKey(o.dir));
+            const other = kind.exists && data?.error === kind.exists && keptHere(kind, home).some((o) => o.id === data.appId && !givenUp.includes(o.id) && o.id !== request.id && kind.fits(o.kept, asked) && hasKey(o.dir));
             if (other || (data?.error === kind.gone && request.again)) {
                 givenUp.push(request.id);
                 remove(kind, home, request);
@@ -267,5 +268,10 @@ async function createIdentity(kind, asked, { home = os.homedir(), timeoutMs = TI
         await link.close();
     }
 }
-const createAgent = async ({ name, service, ...options } = {}) => createIdentity(AGENT, { name, service }, options);
+const REQUEST_ID = /^[A-Za-z0-9_.:-]{1,80}$/;
+const createAgent = async ({ name, app, requestId, ...options } = {}) => {
+    if (requestId !== undefined && !REQUEST_ID.test(String(requestId)))
+        throw new TypeError('createAgent: requestId is 1 to 80 of letters, digits, . : - _');
+    return createIdentity(AGENT, { name, app, ...(requestId === undefined ? {} : { requestId }) }, options);
+};
 module.exports = { AGENT, createAgent, createIdentity, connectsAs, keptHere, usable, hasKey, taken, askedBy, SAYS_NOTHING };

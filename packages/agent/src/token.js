@@ -11,7 +11,7 @@ const WAIT_MS = 20_000;
 const PASSING = ['internal_error', 'create_in_progress'];
 const held = new Map();
 const asking = new Map();
-const FIELDS = ['agentId', 'serviceId', 'token', 'expiresAt', 'renewAt'];
+const FIELDS = ['agentId', 'appId', 'token', 'expiresAt', 'renewAt'];
 async function ask(agentId, { home, transport, deadline, waitMs, onWait }) {
     connectsAs(AGENT, agentId, home);
     const data = await inTurn(home, agentId, { deadline, noAnswer: 'no_answer_asked' }, async () => {

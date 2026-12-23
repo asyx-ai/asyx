@@ -9,7 +9,7 @@ export interface StandInSettings {
   /** Agents on or off for the computer. Off: AWS closes the connection at the subscription. */
   agents?: boolean;
   /** The account's plan, its number of agents kept (null: no limit), of active agents and of Onty identities (each left out: no limit), or null for no plan. */
-  plan?: { name: string; agents: number | null; active?: number | null; services?: number | null } | null;
+  plan?: { name: string; agents: number | null; active?: number | null; apps?: number | null } | null;
   /**
    * How agents_status on the computer's own identity topics is answered: true as Asyx does (the default), false not at all
    * (an earlier Asyx version), or in place of the stand-in (null as the result: the answer is lost).
@@ -44,9 +44,9 @@ export interface StandIn extends Required<StandInSettings> {
   /** Pass it as the `transport` option of a call. */
   transport: (computer: { id: string }) => Promise<Transport>;
   /** Set `paused` or `removed` on an agent, as the console does. */
-  agentsMade: Array<{ agentId: string; name: string; computerId: string; requestId: string; certificatePem: string; serviceId?: string; paused?: boolean; removed?: boolean }>;
+  agentsMade: Array<{ agentId: string; name: string; computerId: string; requestId: string; certificatePem: string; appId?: string; paused?: boolean; removed?: boolean }>;
   /** Set `removed` to true to remove an Onty, as the console does. */
-  servicesMade: Array<{ serviceId: string; kind: 'onty'; ref: string; name: string; computerId: string; publicKey: string; certificatePem: string; removed?: boolean }>;
+  appsMade: Array<{ appId: string; acceptsAgents: true; ref: string; name: string; computerId: string; publicKey: string; certificatePem: string; removed?: boolean }>;
   /**
    * Plays the page at asyx.ai, where the owner is signed in: takes the address of startSignIn with Onty's state added, and gives
    * what the browser brings back to Onty. An address without a state, or of a sign-in that was not started, throws an Error whose

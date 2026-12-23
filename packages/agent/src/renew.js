@@ -52,7 +52,7 @@ function clean(dir) {
 }
 const datesIn = (cert) => { const c = new X509Certificate(cert); return { notBefore: new Date(c.validFrom).toISOString(), notAfter: new Date(c.validTo).toISOString() }; };
 function certificateDates(id, { home = os.homedir() } = {}) {
-    const folder = /^agent_[0-9A-F]{12}$/.test(id) ? 'agents' : /^service_[0-9A-F]{12}$/.test(id) ? 'services' : null;
+    const folder = /^agent_[0-9A-F]{12}$/.test(id) ? 'agents' : /^app_[0-9A-F]{12}$/.test(id) ? 'apps' : null;
     try {
         return datesIn(fs.readFileSync(path.join(asyxFolder(home), folder, id, CERT)));
     }
@@ -321,7 +321,7 @@ async function listAgents({ home = os.homedir(), timeoutMs = SETTLE_MS, transpor
     await settle(AGENT, { home, transport, deadline: Date.now() + timeoutMs });
     const { id: computerId } = readComputer(home);
     return keptHere(AGENT, home).filter(({ kept }) => !computerId || kept.computerId === computerId).map(({ id, dir, kept }) => ({
-        id, name: kept.name ?? null, state: kept.status === 'active' ? 'made' : 'not_finished', computerId: kept.computerId, dir, ...(kept.serviceId ? { serviceId: kept.serviceId } : {}), ...certificateDates(id, { home }),
+        id, name: kept.name ?? null, state: kept.status === 'active' ? 'made' : 'not_finished', computerId: kept.computerId, dir, ...(kept.appId ? { appId: kept.appId } : {}), ...certificateDates(id, { home }),
     }));
 }
 const renewAgent = async (agentId, options) => renew(AGENT, agentId, options);

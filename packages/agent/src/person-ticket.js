@@ -32,9 +32,9 @@ function keyNumberOf(ticket) {
         return null;
     }
 }
-function checkPersonTicket(ticket, { keys, serviceId, account, request }, { nowSec = Math.floor(Date.now() / 1000), aheadSec = 30 } = {}) {
+function checkPersonTicket(ticket, { keys, appId, account, request }, { nowSec = Math.floor(Date.now() / 1000), aheadSec = 30 } = {}) {
     const no = (kind) => ({ ok: false, why: WHY[kind], kind });
-    if (!text(serviceId) || !text(account) || !text(request) || !Number.isFinite(nowSec) || !Number.isFinite(aheadSec))
+    if (!text(appId) || !text(account) || !text(request) || !Number.isFinite(nowSec) || !Number.isFinite(aheadSec))
         return { ok: false, why: 'nothing to check it against' };
     const pieces = String(ticket).split('.');
     let header;
@@ -64,7 +64,7 @@ function checkPersonTicket(ticket, { keys, serviceId, account, request }, { nowS
         return no('issuer_wrong');
     if (c.use !== 'person')
         return no('not_for_a_person');
-    if (c.aud !== serviceId)
+    if (c.aud !== appId)
         return no('other_onty');
     if (c.account !== account)
         return no('other_account');
