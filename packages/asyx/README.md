@@ -350,7 +350,7 @@ asyx tunnel --minecraft --to <hostname> [--port <n>] [--name <alias>]
 
 ---
 
-## What's new in 0.16.1
+## What's new in 0.16.2
 
 - One command installs `asyx` with its own Node on a Mac with Apple silicon, and `asyx` upgrades by itself. `asyx upgrade` does it at once, and goes back with `--back`.
 - `asyx agent renew` gives an agent a new key and certificate, `asyx agent rekey` does it for one whose key file is missing, and `asyx agent list` shows the agents on this computer. `asyx service renew` and `asyx service rekey` do the same for Onty.

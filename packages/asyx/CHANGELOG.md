@@ -2,7 +2,7 @@
 
 Every release of the `asyx` package, newest first. How to use the CLI: [README](./README.md).
 
-## What's new in 0.16.1
+## What's new in 0.16.2
 
 **One command to install on a Mac** — on a Mac with Apple silicon and macOS 13.5 or newer, `curl -fsSL https://www.asyx.ai/install/asyx.sh | bash` installs `asyx` with its own Node and runs `asyx setup`. It needs neither Node nor npm. `npm install -g asyx` works as before, there and on every other computer.
 
@@ -24,7 +24,7 @@ Every release of the `asyx` package, newest first. How to use the CLI: [README](
 
 **The newest agent library** — `asyx agent create` (also with `--service <id>`), `asyx service create --ref <id>` and `asyx service list` run on the newest release of the library for agent identities.
 
-The CLI uses [`@asyx/agent`](https://www.npmjs.com/package/@asyx/agent) 0.5.0.
+The CLI uses [`@asyx/agent`](https://www.npmjs.com/package/@asyx/agent) 0.6.0.
 
 ## What's new in 0.16.0
 
