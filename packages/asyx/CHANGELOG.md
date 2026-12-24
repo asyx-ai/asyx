@@ -2,6 +2,10 @@
 
 Every release of the `asyx` package, newest first. How to use the CLI: [README](./README.md).
 
+## What's new in 0.18.0
+
+**One kind of app** — Onty's own identity is an app that accepts agents: `asyx app create --ref <id> --accepts-agents` makes it, and the same ref gives the same app, with `"repeated":true`. `asyx app list` shows every app with whether it has an address and accepts agents, `asyx app renew <id>` and `asyx app rekey <id>` give it a new key and certificate, and `asyx app remove --app <id>` gives it back to Asyx with its agents. `asyx agent create --app <id> --request-id <id>` makes an agent for it, and the same request id gives the same agent. `asyx service` and its commands are gone: `asyx service` names `asyx app`.
+
 ## What's new in 0.17.0
 
 **One command to install on Linux and WSL** — on Linux with glibc 2.28 or newer, on x64 or arm64, and under WSL on Windows, `curl -fsSL https://www.asyx.ai/install/asyx.sh | bash` installs `asyx` with its own Node and runs `asyx setup`, as on a Mac. It downloads with `wget` where there is no `curl`. `npm install -g asyx` works as before.

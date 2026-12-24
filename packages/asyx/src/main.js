@@ -34,15 +34,17 @@ Usage: asyx <command>
     tunnel               Open an HTTP, TCP or UDP tunnel to a local port
     app create <name>    Create an app identity (its own key, certificate and address) from this device
     app export <name>    Hand an app's credentials over (--out <path>, a pipe, or --print)
+    app create --ref <id> --accepts-agents
+                         Create an app that accepts agents, such as Onty (--name <name>; the same --ref gives the same app)
     app list             The apps kept on this machine
-    agent create         Create an agent identity from this computer (--name <name>)
+    app renew <id>       Give an app that accepts agents a new key and certificate
+    app rekey <id>       The same when that app's key file is missing on this computer
+    app remove --app <id>
+                         Give an app that accepts agents back to Asyx, with its agents
+    agent create         Create an agent identity from this computer (--name <name>, --app <id>, --request-id <id>)
     agent list           The agents on this computer, with their certificates' dates
     agent renew <id>     Give an agent a new key and certificate
     agent rekey <id>     The same for an agent whose key file is missing on this computer
-    service create       Give Onty its own identity from this computer (--ref <id>, --name <name>)
-    service list         The Onty identities on this computer
-    service renew <id>   Give Onty a new key and certificate
-    service rekey <id>   The same when Onty's key file is missing on this computer
     get onty             Download Onty, signed by Asyx (--version <v>; --guide for its install guide)
     status               Is this computer approved, and are agents on for it? (--json for scripts)
     upgrade              Upgrade asyx now (<version>, stable or latest; --back, --auto on|off, --dry-run)
@@ -63,7 +65,7 @@ Usage: asyx <command>
     asyx app list                         (each app's state: active, revoked or deleted)
     asyx app forget orders-api            (remove this computer's copy of its credentials)
     asyx agent create --name "Agent 1"    (needs Agents on for this computer in the Asyx console)
-    asyx service create --ref my-onty     (the same --ref gives the same identity again)
+    asyx app create --ref my-onty --accepts-agents   (the same --ref gives the same app again)
 
   Options for each tunnel type: asyx tunnel --help
   Documentation: https://www.asyx.ai/docs

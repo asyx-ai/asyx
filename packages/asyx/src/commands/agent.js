@@ -1,6 +1,6 @@
 import { EXIT } from '../lib/naming.js';
 import { keepPrivate } from '../lib/private-modes.js';
-const USAGE = 'Usage: asyx agent create [--name <name>] [--service <id>] [--json]\n       asyx agent list [--json]\n       asyx agent renew <id> [--json]\n       asyx agent rekey <id> [--json]';
+const USAGE = 'Usage: asyx agent create [--name <name>] [--app <id>] [--request-id <id>] [--json]\n       asyx agent list [--json]\n       asyx agent renew <id> [--json]\n       asyx agent rekey <id> [--json]';
 const STATUS_USAGE = 'Usage: asyx status [--json]';
 export function parse(args, valued = []) {
     const o = { json: false };
@@ -22,16 +22,29 @@ export function parse(args, valued = []) {
 export const waiting = (err) => ({ seconds, ontyPlan }) => err(ontyPlan === 'yes'
     ? `Agents are off for this computer: turn them on for it on the Computers page of the Asyx console. If you just turned them on, this takes a moment: trying for ${seconds} more seconds…`
     : `Agents look off for this computer. If you just turned them on, this takes a moment: trying for ${seconds} more seconds…`);
-export function failed(e, json, { out, err }) {
-    const { serviceId, ontys, computerId, computerName } = e;
+export function partBCode(e) {
+    if (e.asyxCode)
+        return e.asyxCode;
+    if (e.reason === 'app_exists')
+        return 'app_exists';
+    return { not_approved: 'not_an_active_computer', bad_answer: 'internal_error' }[e.code] || e.code || 'internal_error';
+}
+export function failed(e, json, { out, err }, partB = false) {
+    const { appId, ontys, computerId, computerName, limit, plan } = e;
+    const error = partB ? partBCode(e) : e.code || 'failed';
+    const reason = e.reason && e.reason !== error ? { reason: e.reason } : {};
+    const approval = partB && e.link ? { link: e.link, code: e.approvalCode } : {};
     if (json)
-        out(JSON.stringify({ ok: false, error: e.code || 'failed', ...(e.reason ? { reason: e.reason } : {}), message: e.message, serviceId, ontys, computerId, computerName }));
+        out(JSON.stringify({ ok: false, error, ...reason, message: e.message, ...approval, ...(partB ? { limit, plan } : {}), appId, ontys, computerId, computerName }));
     else
-        err([e.message, ...(e.code === 'service_needed' && Array.isArray(ontys) ? ontys.map((s) => `  ${s.serviceId}  ${s.name}`) : [])].join('\n'));
+        err([e.message, ...(e.link ? [`  ${e.link}`, ...(e.approvalCode ? [`  code ${e.approvalCode}`] : [])] : []), ...(e.code === 'app_needed' && Array.isArray(ontys) ? ontys.map((s) => `  ${s.appId}  ${s.name}`) : [])].join('\n'));
     return EXIT.FAILED;
 }
 export async function cmdAgentCreate(args, { home, transport, timeoutMs, waitForAgentsMs, out = console.log, err = console.error } = {}) {
-    const o = parse(args, ['name', 'service']);
+    const o = parse(args, ['name', 'app', 'request-id']);
+    const requestId = o['request-id'];
+    if (!o.error && requestId !== undefined && !/^[A-Za-z0-9_.:-]{1,80}$/.test(requestId))
+        o.error = '--request-id has 1 to 80 letters, digits, dots, colons, hyphens or underscores';
     if (o.error) {
         err(`${o.error}\n${USAGE}`);
         return EXIT.USAGE;
@@ -39,15 +52,15 @@ export async function cmdAgentCreate(args, { home, transport, timeoutMs, waitFor
     keepPrivate(home);
     const { createAgent } = await import('@asyx/agent');
     try {
-        const agent = await createAgent({ name: o.name, service: o.service, home, transport, timeoutMs, waitForAgentsMs, onWait: waiting(err) });
+        const agent = await createAgent({ name: o.name, app: o.app, ...(requestId !== undefined ? { requestId } : {}), home, transport, timeoutMs, waitForAgentsMs, onWait: waiting(err) });
         if (o.json)
-            out(JSON.stringify({ ok: true, agentId: agent.id, name: agent.name, computerId: agent.computerId, dir: agent.dir, ...(agent.serviceId ? { serviceId: agent.serviceId } : {}) }));
+            out(JSON.stringify({ ok: true, agentId: agent.id, ...(agent.appId ? { appId: agent.appId } : {}), name: agent.name, computerId: agent.computerId, dir: agent.dir, ...(requestId !== undefined ? { repeated: agent.repeated === true } : {}) }));
         else
-            out(`${agent.name} created (${agent.id}).\nIts key and certificate: ${agent.dir} (only on this computer)${agent.serviceId ? `\nIt belongs to Onty (${agent.serviceId}).` : ''}`);
+            out(`${agent.name} ${agent.repeated ? 'was made already' : 'created'} (${agent.id}).\nIts key and certificate: ${agent.dir} (only on this computer)${agent.appId ? `\nIt belongs to the app ${agent.appId}.` : ''}`);
         return EXIT.OK;
     }
     catch (e) {
-        return failed(e, o.json, { out, err });
+        return failed(e, o.json, { out, err }, requestId !== undefined);
     }
 }
 const day = (time) => time.slice(0, 10);
@@ -73,7 +86,7 @@ export async function cmdAgentList(args, { home, transport, timeoutMs, out = con
 }
 const KINDS = {
     agent: { field: 'agentId', who: (id) => id, same: 'Its id, its name and its Onty are the same.', calls: { renew: 'renewAgent', rekey: 'rekeyAgent' } },
-    service: { field: 'serviceId', who: (id) => `Onty (${id})`, same: 'Its id is the same and its agents still belong to it.', calls: { renew: 'renewService', rekey: 'rekeyService' } },
+    app: { field: 'appId', who: (id) => `The app ${id}`, same: 'Its id is the same and its agents still belong to it.', calls: { renew: 'renewApp', rekey: 'rekeyApp' } },
 };
 const stillRefused = (err) => ({ seconds }) => err(`Asyx does not accept the certificate at this moment: trying for ${seconds} more seconds…`);
 export async function cmdNewCertificate(word, what, usage, args, { home, transport, timeoutMs, waitForAgentsMs, out = console.log, err = console.error } = {}) {
@@ -109,10 +122,10 @@ export async function cmdStatus(args, { home, transport, timeoutMs, waitForAgent
         return EXIT.USAGE;
     }
     keepPrivate(home);
-    const { computerStatus, listAgents, listServices, certificateDates } = await import('@asyx/agent');
+    const { computerStatus, listAgents, listApps, certificateDates } = await import('@asyx/agent');
     const s = await computerStatus({ home, transport, timeoutMs, waitForAgentsMs, onWait: waiting(err) });
     const kept = s.setUp ? [
-        ...(await listServices({ home, transport, timeoutMs })).map((o) => ({ ...o, ...certificateDates(o.id, { home }) })),
+        ...(await listApps({ home, transport, timeoutMs })).map((o) => ({ ...o, ...certificateDates(o.id, { home }) })),
         ...await listAgents({ home, transport, timeoutMs }),
     ] : [];
     const asked = s.error && s.approved === 'unknown' ? EXIT.FAILED : EXIT.OK;

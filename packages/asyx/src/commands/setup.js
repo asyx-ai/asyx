@@ -31,7 +31,7 @@ export async function runSetup(argv = [], deps = {}) {
         return code;
     };
     if (opts.error)
-        return fail(EXIT.USAGE, 'usage', `${opts.error}\nUsage: asyx setup [--hostname <name> | --random | --address <name>] [--json]`);
+        return fail(EXIT.USAGE, 'usage', `${opts.error}\nUsage: asyx setup [--hostname <name> | --random | --address <name>] [--onty] [--json]`);
     const clientId = clientIdImpl();
     if (!/^cli_[A-F0-9]{12}$/.test(clientId))
         return fail(EXIT.FAILED, 'invalid_client_id', 'Invalid clientId format (expected cli_[A-F0-9]{12})');
@@ -51,7 +51,7 @@ export async function runSetup(argv = [], deps = {}) {
         }
     }
     const ticket = randHex(16);
-    const url = approvalUrl(CONSOLE_URL, { clientId, ticket, hostname: opts.hostname, random: opts.random, address: opts.address });
+    const url = approvalUrl(CONSOLE_URL, { clientId, ticket, hostname: opts.hostname, random: opts.random, address: opts.address, onty: opts.onty });
     const code = setupCode(ticket);
     emit({ event: 'approval_required', url, code, clientId, expiresInSeconds: Math.round(deadlineMs / 1000) });
     say('Approve this device in your browser:');

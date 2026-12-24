@@ -33,10 +33,10 @@ What each command needs:
 | --- | --- |
 | `asyx setup` | An Asyx account, and you to approve the computer in the browser |
 | `asyx agent create` | An approved computer, **Agents** turned on for it on the console's [Computers](https://www.asyx.ai/console/devices) page, and an Onty plan on the account. With the plan, a computer you approve has Agents on from the start while the plan has room, and the page shows the switch |
-| `asyx service create` | The same as `asyx agent create`, and a place for an Onty in the plan |
-| `asyx service list` | Nothing: it reads the files on this computer, and asks Asyx only to end a renewal that was interrupted |
-| `asyx agent renew`, `asyx service renew` | Agents on for the computer, and the key and certificate in their folder |
-| `asyx agent rekey`, `asyx service rekey` | The same as `asyx agent create`, on the computer that created the agent or Onty |
+| `asyx app create --accepts-agents` | The same as `asyx agent create`, and a place for an Onty in the plan |
+| `asyx app remove` | Asyx reached at once: it never waits |
+| `asyx agent renew`, `asyx app renew` | Agents on for the computer, and the key and certificate in their folder |
+| `asyx agent rekey`, `asyx app rekey` | The same as `asyx agent create`, on the computer that created the agent or the app |
 | `asyx agent list` | Nothing: it reads the files on this computer, and asks Asyx only to end a renewal that was interrupted |
 | `asyx get onty` | Agents on for the computer and a plan that includes Onty on the account, and your acceptance of Onty's licence |
 | `asyx status` | Nothing: on a computer that is not set up, it tells you to run `asyx setup` |
@@ -56,24 +56,27 @@ asyx agent rekey agent_0A1B2C3D4E5F     # the same for an agent whose key file i
 - **Nothing renews by itself.** Renew when a key may have been copied, for example. The agent keeps its id, its name and its Onty.
 - **`renew`** makes the new key on this computer, gets a certificate for it and uses it at once. From then on the certificate before it no longer works. When Asyx refuses, nothing changes. When the command is interrupted, the next `asyx` command for agents finishes it or puts the files back.
 - **`rekey`** is for an agent whose key file is missing on this computer. This computer asks, with its own certificate.
-- **For Onty**, use `asyx service renew <id>` and `asyx service rekey <id>`. Its agents still belong to it.
+- **For an app that accepts agents**, such as Onty, use `asyx app renew <id>` and `asyx app rekey <id>`. Its agents still belong to it.
 - `asyx status` shows the dates too, for each agent and for Onty. With `--json` they are `notBefore` and `notAfter`, in `asyx status --json` under `certificates` when there are any.
 
-### An identity for Onty
+### An app that accepts agents
 
-Onty, which your agents work with, has an identity of its own, like each agent. It is made once for each installation, on a computer you have approved:
+Onty, which your agents work with, is an app that accepts agents. Onty makes it once for each installation, on a computer you have approved:
 
 ```bash
-asyx service create --ref my-onty   # prints Onty's name and id
-asyx service list                   # the Onty identities on this computer: id, name, ref and state
+asyx app create --ref my-onty --accepts-agents   # prints the app's name and id
+asyx app list                                    # every app on this computer, with whether it has an address and accepts agents
+asyx app remove --app app_AAAAAAAAAAAA           # gives the app back to Asyx, with its agents
 ```
 
-- **`--ref` is Onty's own id for its installation.** Run the command again with the same one and you get the same identity, never a second one. On another computer of your account it is refused, and the answer names the computer that has it.
+- **`--ref` is the program's own id for its installation.** Run the command again with the same one and you get the same app, with `"repeated":true`, never a second one. On another computer of your account it is refused, and the answer names the computer that has it.
 - **Its name** is the computer's name; choose another with `--name`.
-- **Its key** is made on this computer and stays there, in `~/.asyx/services/<id>/`, beside its certificate.
-- **Your agents belong to it.** The agents already on this computer are tied to it when it is created, and each new one by `asyx agent create`. With more than one Onty on the computer, say which one with `--service <id>`.
+- **Its key** is made on this computer and stays there, in `~/.asyx/apps/<id>/`, beside its certificate. Such an app cannot be exported.
+- **Your agents belong to it.** The agents already on this computer are tied to it when it is created, and each new one by `asyx agent create`. With more than one such app on the computer, say which one with `--app <id>`. `--request-id <id>` makes a create sent again give the same agent.
+- **No command makes an app with an address accept agents.** `--accepts-agents` always makes an app of its own.
+- **`asyx app remove`** is for an app that accepts agents. Asyx marks it removed with its agents, and its ref then makes a new app. When Asyx cannot be reached it says so at once and changes nothing. An app with an address is removed in the console.
 
-The state in `asyx service list` is `made`, or `not finished` when the answer did not arrive: run `asyx service create` again with the same `--ref`. Whether Agents is on for the computer is in `asyx status`. Both commands take `--json` and print one JSON object, in which a refusal has its reason in `error`. `asyx service create` also names the agents that belong to the Onty in `agents`. They exit with 0 when done, 1 when refused and 2 for wrong options.
+Each command takes `--json` and prints one line of JSON, in which a refusal has its code in `error`. They exit with 0 when done, also when repeated, 1 when refused and 2 for wrong options.
 
 ### Get Onty
 
@@ -332,14 +335,14 @@ Messages name the other computer by its name; they never contain an IP address.
 ```bash
 asyx help                     # commands; asyx tunnel --help for tunnel options
 asyx setup [--hostname <name> | --random | --address <name>] [--json]
-asyx agent create [--name <name>] [--service <id>] [--json]
+asyx agent create [--name <name>] [--app <id>] [--request-id <id>] [--json]
 asyx agent list [--json]
 asyx agent renew <id> [--json]                            # a new key and certificate
 asyx agent rekey <id> [--json]                            # when its key file is missing
-asyx service create --ref <id> [--name <name>] [--json]   # an identity for Onty
-asyx service list [--json]
-asyx service renew <id> [--json]
-asyx service rekey <id> [--json]
+asyx app create --ref <id> --accepts-agents [--name <name>] [--json]   # an app that accepts agents, such as Onty
+asyx app remove --app <id> [--json]
+asyx app renew <id> [--json]
+asyx app rekey <id> [--json]
 asyx get onty [--version <v>] [--out <folder>] [--agent <id>] [--accept-licence <hash>] [--json]
 asyx get onty --guide [--version <v>] [--out <folder>] [--agent <id>] [--json]
 asyx status [--json]
@@ -361,17 +364,13 @@ asyx tunnel --minecraft --to <hostname> [--port <n>] [--name <alias>]
 
 ---
 
-## What's new in 0.17.0
+## What's new in 0.18.0
 
-- One command installs `asyx` with its own Node on Linux (x64 and arm64, glibc 2.28 or newer), under WSL, and on a Mac with Apple silicon, and `asyx` upgrades by itself. `asyx upgrade` does it at once, and goes back with `--back`.
-- `asyx uninstall` removes `asyx` from this computer. It asks first, and asks apart before it removes `~/.asyx` with its keys.
-- `asyx agent renew` gives an agent a new key and certificate, `asyx agent rekey` does it for one whose key file is missing, and `asyx agent list` shows the agents on this computer. `asyx service renew` and `asyx service rekey` do the same for Onty.
-- `asyx get onty` downloads Onty, signed by Asyx, with a plan that includes it, and `asyx get onty --guide` its install guide.
-- Agent identities, and Onty's, are created with the newest release of the library [`@asyx/agent`](https://www.npmjs.com/package/@asyx/agent).
+- Onty's own identity is an app that accepts agents: `asyx app create --ref <id> --accepts-agents` makes it, and the same ref gives the same app back. `asyx app list`, `asyx app renew <id>`, `asyx app rekey <id>` and `asyx app remove --app <id>` look after it.
+- `asyx agent create --app <id> --request-id <id>` makes an agent for an app; the same request id gives the same agent.
+- The service commands are gone: Onty's identity is looked after with the app commands above.
 
 Every release: [CHANGELOG.md](./CHANGELOG.md).
-
----
 
 ## Documentation
 
@@ -417,8 +416,8 @@ Levels: `error` | `warn` | `info` | `debug` (default `warn`).
 | `asyx setup --hostname` exits with code 3 | The name is taken or reserved; pick one of the suggestions or run `asyx name check` |
 | "Agents are off for this computer" | Turn **Agents** on for it on the console's [Computers](https://www.asyx.ai/console/devices) page |
 | "Agents are not enabled for your account" | The account has no Onty plan, the plan that includes agents. It is coming soon: press **Join the waiting list** on the Onty card of your console's [Overview](https://www.asyx.ai/console/overview). Tunnels work without it |
-| "Onty's key is missing on this computer" | The files in `~/.asyx/services/` are gone. Remove that Onty in the Asyx console and run `asyx service create` again; removing it also removes its agents |
-| "More than one Onty is on this computer" | Run `asyx agent create` with `--service <id>`; `asyx service list` shows the ids |
+| "Onty's key is missing on this computer" | The files in `~/.asyx/apps/` are gone. Remove that Onty under Apps in the Asyx console and run `asyx app create --accepts-agents` again with the same `--ref`; removing it also removes its agents |
+| "More than one app on this computer accepts agents" | Run `asyx agent create` with `--app <id>`; `asyx app list` shows the ids |
 | Windows PowerShell: "running scripts is disabled on this system" | Run `asyx.cmd` instead of `asyx` (or use Command Prompt), or allow local scripts once: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` |
 | Tunnel stops right after starting with `jwt_expired_before_refresh` | Your computer's clock is wrong; turn on automatic time and try again |
 | Tunnel URL 502 / unreachable | Dev server not running on the same port |
