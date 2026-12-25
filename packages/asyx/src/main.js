@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import cmdSetup from "./commands/setup.js";
 import cmdSts from "./commands/sts.js";
 import { startDailyCheck, statusLines } from "./lib/upgrade.js";
+import { recordHelper } from "./lib/keys.js";
 const require = createRequire(import.meta.url);
 const pkg = require("../package.json");
 export const CLI_VERSION = pkg.version;
@@ -20,6 +21,10 @@ const handleFailure = (label) => (err) => {
 async function run() {
     const cmd = process.argv[2];
     startDailyCheck(process.argv.slice(2));
+    try {
+        recordHelper();
+    }
+    catch { }
     if (!cmd || cmd === "help" || cmd === "--help" || cmd === "-h") {
         console.log(`asyx ${CLI_VERSION}
 
@@ -45,7 +50,7 @@ Usage: asyx <command>
     agent list           The agents on this computer, with their certificates' dates
     agent renew <id>     Give an agent a new key and certificate
     agent rekey <id>     The same for an agent whose key file is missing on this computer
-    get onty             Download Onty, signed by Asyx (--version <v>; --guide for its install guide)
+    get onty             Download Onty, check it and start its installer (--version <v>; --out <folder>)
     status               Is this computer approved, and are agents on for it? (--json for scripts)
     upgrade              Upgrade asyx now (<version>, stable or latest; --back, --auto on|off, --dry-run)
     uninstall            Remove asyx from this computer; asks first (--yes, --remove-keys, --json)
@@ -76,6 +81,13 @@ Usage: asyx <command>
         console.log(`asyx ${CLI_VERSION}`);
         process.exit(0);
     }
+    try {
+        const { protectLineFor } = await import("./lib/computer-key.js");
+        const line = await protectLineFor(process.argv.slice(2));
+        if (line)
+            console.error(line);
+    }
+    catch { }
     if (cmd === "setup") {
         cmdSetup(process.argv.slice(2)).catch(handleFailure('Setup'));
     }

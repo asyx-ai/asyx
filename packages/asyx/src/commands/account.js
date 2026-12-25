@@ -2,9 +2,9 @@ import { normalizeLabel, describeAnswer, EXIT } from '../lib/naming.js';
 const CONSOLE = 'asyx.ai/console/tunnel';
 async function loadCredentials() {
     const { loadAwsIotConfig } = await import('../lib/aws-iot-config.js');
-    const { readFileSync } = await import('node:fs');
+    const { credentialsFor } = await import('../lib/keys.js');
     const cfg = await loadAwsIotConfig();
-    return { endpoint: cfg.endpoint, clientId: cfg.clientId, ca: readFileSync(cfg.caPath), cert: readFileSync(cfg.certPath), key: readFileSync(cfg.keyPath) };
+    return credentialsFor(cfg);
 }
 async function defaultSend(credentials, command) {
     const { sendAccountCommand } = await import('#tunnel-core/flows/account.js');

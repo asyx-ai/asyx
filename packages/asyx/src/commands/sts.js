@@ -8,6 +8,7 @@ import os from 'node:os';
 import { withFolderLock, writeSafely } from '@asyx/agent/folder';
 import { ensureKeyAndCsr } from '../lib/csr.js';
 import { loadOrCreateClientId, getDeviceJsonPath } from '../lib/device.js';
+import { withKeyStorage } from '../lib/key-storage.js';
 const STS_URL = process.env.ASYX_STS_URL || 'https://www.asyx.ai/www/sts';
 export default async function cmdSts(argv = process.argv.slice(2)) {
     const deviceJsonPath = getDeviceJsonPath();
@@ -29,7 +30,7 @@ export default async function cmdSts(argv = process.argv.slice(2)) {
     }
     console.log(`🔐 Fetching certificate via STS for ${clientId} …`);
     const { csrPem, dir } = await ensureKeyAndCsr(clientId);
-    const payload = { ticket, clientId, csrPem };
+    const payload = withKeyStorage({ ticket, clientId, csrPem });
     const res = await fetch(STS_URL, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },

@@ -20,6 +20,8 @@ export function parseSetupArgs(argv) {
             out.json = true;
         else if (a === '--random')
             out.random = true;
+        else if (a === '--yes')
+            out.yes = true;
         else if (a === '--onty')
             out.onty = true;
         else if (a === '--hostname' || a.startsWith('--hostname=')) {
@@ -47,7 +49,7 @@ export function parseSetupArgs(argv) {
         return { error: 'use one of --hostname, --random or --address' };
     return out;
 }
-export function approvalUrl(base, { clientId, ticket, hostname, random, address, onty, machine = os.hostname() }) {
+export function approvalUrl(base, { clientId, ticket, hostname, random, address, onty, system, machine = os.hostname() }) {
     const q = new URLSearchParams({ clientId, ticket, v: '2' });
     if (machine)
         q.set('machine', String(machine).slice(0, 64));
@@ -59,6 +61,8 @@ export function approvalUrl(base, { clientId, ticket, hostname, random, address,
         q.set('address', address);
     if (onty)
         q.set('onty', '1');
+    if (system)
+        q.set('system', String(system).slice(0, 32));
     return `${base}?${q.toString()}`;
 }
 export async function checkName(label, { fetchImpl = fetch, url = NAMES_URL } = {}) {

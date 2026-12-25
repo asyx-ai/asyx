@@ -5,7 +5,8 @@ import { randomBytes } from 'node:crypto';
 import { EXIT, describeAnswer } from '../lib/naming.js';
 import { keepPrivate, setMode } from '../lib/private-modes.js';
 import { asyxFolder, withFolderLock, writeSafely } from '@asyx/agent/folder';
-import { cmdNewCertificate, failed, parse as parseOptions, waiting } from './agent.js';
+import { KEY_WORDS, cmdNewCertificate, failed, parse as parseOptions, waiting } from './agent.js';
+import { credentialsFor, copyForExport, keyStorageOf, usesHelper } from '../lib/keys.js';
 const LABEL_RE = /^[a-z0-9](?:[a-z0-9-]{1,28}[a-z0-9])$/;
 const CA_URL = 'https://www.amazontrust.com/repository/AmazonRootCA1.pem';
 export const appsDir = (home = os.homedir()) => path.join(home, '.asyx', 'apps');
@@ -33,7 +34,8 @@ async function deviceCredentials() {
     delete process.env.ASYX_CLIENT_ID;
     try {
         const cfg = await loadAwsIotConfig();
-        return { endpoint: cfg.endpoint, region: cfg.region, clientId: cfg.clientId, caPath: cfg.caPath, ca: fs.readFileSync(cfg.caPath), cert: fs.readFileSync(cfg.certPath), key: fs.readFileSync(cfg.keyPath) };
+        const { endpoint, clientId, tls } = credentialsFor(cfg);
+        return { endpoint, region: cfg.region, clientId, caPath: cfg.caPath, tls };
     }
     finally {
         if (prev !== undefined)
@@ -221,7 +223,7 @@ export async function cmdAppCreate(args, { home = os.homedir(), cwd = process.cw
                 setMode(path.join(dir, f), 0o600);
         });
         fs.writeFileSync(path.join(cwd, 'asyx.json'), json({ app: name, appId: r.appId, hostname: r.hostname }), { mode: 0o644 });
-        say({ ok: true, appId: r.appId, name, hostname: r.hostname, address: r.address, dir, project: path.join(cwd, 'asyx.json') }, `App ${name} created (${r.appId}): it serves https://${r.hostname}${r.replaces ? `\nIt replaces ${r.replaces}, which can no longer serve this address; revoke or delete it in the console.` : ''}\nCredentials: ${dir} (only on this machine)\nProject: asyx.json written here (no secrets)\nRun it: asyx tunnel --http --port <port> --app ${name}`);
+        say({ ok: true, appId: r.appId, name, hostname: r.hostname, address: r.address, dir, key_storage: keyStorageOf(dir), project: path.join(cwd, 'asyx.json') }, `App ${name} created (${r.appId}): it serves https://${r.hostname}${r.replaces ? `\nIt replaces ${r.replaces}, which can no longer serve this address; revoke or delete it in the console.` : ''}\nCredentials: ${dir} (only on this machine)\nProject: asyx.json written here (no secrets)\nRun it: asyx tunnel --http --port <port> --app ${name}`);
         return EXIT.OK;
     }
     const e = r?.error || 'refused';
@@ -268,7 +270,7 @@ export async function cmdAppExport(args, { home = os.homedir(), stdoutIsTTY = pr
         return EXIT.FAILED;
     }
     const read = (f) => fs.readFileSync(path.join(app.dir, f), 'utf8');
-    const bundle = JSON.stringify({ appId: app.appId, name: app.name, hostname: app.hostname, ...JSON.parse(read('manifest.json')), certificatePem: read('device.pem.crt'), privateKeyPem: read('private.pem.key'), caPem: read('AmazonRootCA1.pem') }, null, 2) + '\n';
+    const bundle = JSON.stringify({ appId: app.appId, name: app.name, hostname: app.hostname, ...JSON.parse(read('manifest.json')), certificatePem: read('device.pem.crt'), privateKeyPem: copyForExport(app.dir), caPem: read('AmazonRootCA1.pem') }, null, 2) + '\n';
     if (o.out) {
         fs.writeFileSync(o.out, bundle, { mode: 0o600 });
         fs.chmodSync(o.out, 0o600);
@@ -299,7 +301,7 @@ export async function cmdAppList(args, { home = os.homedir(), status = defaultSt
     for (const a of apps)
         out(`${a.name}  ${a.hostname || '-'}  ${a.appId}  ${a.status}`);
     for (const a of accepting)
-        out(`${a.name ?? '-'}  accepts agents  ${a.appId}  ${a.state === 'made' ? 'made' : 'not finished'}`);
+        out(`${a.name ?? '-'}  accepts agents  ${a.appId}  ${a.state === 'made' ? 'made' : 'not finished'}  ${KEY_WORDS[a.key_storage]}`);
     if (apps.length && !rec.checked)
         out(rec.reason === 'no_device' ? '(states as last known here: this computer is not set up, so the service was not asked)' : `(states as last known here: the service could not be asked${rec.reason && rec.reason !== 'unreachable' ? ` (${rec.reason})` : ''})`);
     return EXIT.OK;
@@ -353,7 +355,7 @@ async function agentsApps({ home, transport, timeoutMs }) {
         return [];
     const { listApps } = await import('@asyx/agent');
     try {
-        return (await listApps({ home, transport, timeoutMs })).map(({ id, name, ref, state, hasAddress, acceptsAgents }) => ({ appId: id, name, ref, state, hasAddress, acceptsAgents }));
+        return (await listApps({ home, transport, timeoutMs })).map(({ id, name, ref, state, hasAddress, acceptsAgents }) => ({ appId: id, name, ref, state, hasAddress, acceptsAgents, key_storage: keyStorageOf(path.join(appsDir(home), id)) }));
     }
     catch {
         return [];
@@ -372,9 +374,10 @@ export async function cmdAppCreateAccepting(args, { home = os.homedir(), transpo
     try {
         const app = await createApp({ ref: o.ref, name: o.name, acceptsAgents: true, home, transport, timeoutMs, waitForAgentsMs, onWait: waiting(err) });
         if (o.json)
-            out(JSON.stringify({ ok: true, appId: app.id, ref: app.ref, name: app.name, computerId: app.computerId, dir: app.dir, agents: app.agents, repeated: app.repeated === true }));
+            out(JSON.stringify({ ok: true, appId: app.id, ref: app.ref, name: app.name, computerId: app.computerId, dir: app.dir, key_storage: keyStorageOf(app.dir), agents: app.agents, repeated: app.repeated === true }));
         else {
             out(`${app.repeated ? 'This app was made already' : 'App created'}: ${app.name} (${app.id}). It accepts agents.\nIts key and certificate: ${app.dir} (only on this computer)`);
+            out(keyStorageOf(app.dir) === 'enclave' ? "Its key is in this Mac's Secure Enclave." : `Its key is in a file.${usesHelper() ? ' The next asyx setup tries the chip again.' : ''}`);
             if (app.agents.length)
                 out(`Agents that belong to it: ${app.agents.join(', ')}`);
         }
@@ -403,10 +406,12 @@ export async function cmdAppRemove(args, { home = os.homedir(), transport, timeo
         return EXIT.FAILED;
     }
     const { removeApp } = await import('@asyx/agent');
+    const kept = agentsApp(o.app, home);
+    const keyStorage = kept ? keyStorageOf(kept.dir) : undefined;
     try {
         const r = await removeApp(o.app, { home, transport, ...(timeoutMs ? { timeoutMs } : {}) });
         if (o.json)
-            out(JSON.stringify({ ok: true, appId: r.id, name: r.name, state: 'removed', agentsRemoved: r.agentsRemoved ?? 0 }));
+            out(JSON.stringify({ ok: true, appId: r.id, name: r.name, state: 'removed', agentsRemoved: r.agentsRemoved ?? 0, ...(keyStorage ? { key_storage: keyStorage } : {}) }));
         else
             out(`The app ${r.name ? `${r.name} (${r.id})` : r.id} was removed, with ${r.agentsRemoved === 1 ? 'its 1 agent' : `its ${r.agentsRemoved ?? 0} agents`}. Its key and certificate are removed from this computer.`);
         return EXIT.OK;

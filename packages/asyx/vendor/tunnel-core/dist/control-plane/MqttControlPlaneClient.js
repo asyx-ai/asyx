@@ -1,5 +1,6 @@
 import mqtt from 'mqtt';
 import { ulid } from 'ulid';
+import { openMqtt, tlsPresent } from '../keys.js';
 export class MqttControlPlaneClient {
     constructor(opts) {
         this.url = opts.url;
@@ -185,9 +186,6 @@ export class MqttControlPlaneClient {
             clean: true,
             keepalive: this.mqttOptions.keepalive ?? 25,
             reconnectPeriod: 0,
-            cert: this.mqttOptions.cert,
-            key: this.mqttOptions.key,
-            ca: this.mqttOptions.ca,
             rejectUnauthorized: true,
             connectTimeout: this.mqttOptions.connectTimeout ?? 8000,
             resubscribe: false,
@@ -199,13 +197,11 @@ export class MqttControlPlaneClient {
             clientId: this.currentClientId,
             mode: this.mode,
             initial,
-            hasCert: !!options.cert,
-            hasKey: !!options.key,
-            hasCa: !!options.ca,
+            ...tlsPresent(this.mqttOptions),
             rejectUnauthorized: options.rejectUnauthorized,
             alpnProtocols: options.ALPNProtocols
         });
-        const client = this.mqtt.connect(this.url, options);
+        const client = openMqtt(this.mqtt, this.url, options, this.mqttOptions);
         this.client = client;
         this.mqttOnline = false;
         this.connectStartTime = Date.now();
@@ -274,6 +270,14 @@ export class MqttControlPlaneClient {
             const onError = (err) => {
                 if (this.forceClosing === client || this.client !== client)
                     return;
+                if (err?.name === 'KeyError' && err.code && err.code !== 'key_try_again') {
+                    this.handleFatal(err.code, err);
+                    if (!resolvedOrRejected) {
+                        resolvedOrRejected = true;
+                        reject(err);
+                    }
+                    return;
+                }
                 lastError = err;
                 let socketError = null;
                 let streamError = null;

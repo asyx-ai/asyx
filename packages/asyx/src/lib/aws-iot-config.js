@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { keepPrivate } from './private-modes.js';
+import { identityFiles } from './keys.js';
 export function loadAwsIotConfig() {
     const home = process.env.HOME || process.env.USERPROFILE || '.';
     keepPrivate(process.env.HOME || process.env.USERPROFILE);
@@ -22,11 +23,9 @@ export function loadAwsIotConfig() {
         throw new Error(`invalid endpoint in manifest: ${endpoint}`);
     if (!region || !/^[a-z0-9-]+$/.test(region))
         throw new Error(`invalid region in manifest: ${region}`);
-    const caPath = join(base, 'AmazonRootCA1.pem');
-    const certPath = join(base, 'device.pem.crt');
-    const keyPath = join(base, 'private.pem.key');
-    for (const p of [caPath, certPath, keyPath])
+    const files = identityFiles(base);
+    for (const p of Object.values(files))
         if (!existsSync(p))
             throw new Error(`missing file: ${p}`);
-    return { endpoint, region, clientId, certPath, keyPath, caPath };
+    return { endpoint, region, clientId, ...files };
 }

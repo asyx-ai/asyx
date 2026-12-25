@@ -1,5 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { MqttControlPlaneClient } from './MqttControlPlaneClient.js';
+import { connectionTls } from '../keys.js';
 class SessionEvents extends EventEmitter {
     emit(name, ...args) {
         if (name === 'error')
@@ -80,9 +81,7 @@ export function createControlPlaneSession(o) {
         mqttOptions: {
             protocol: 'mqtts',
             port: 443,
-            cert: credentials.cert,
-            key: credentials.key,
-            ca: credentials.ca,
+            ...connectionTls(credentials),
             rejectUnauthorized: true,
             keepalive: keepaliveSec,
             connectTimeout: 8000,

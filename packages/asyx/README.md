@@ -38,12 +38,12 @@ What each command needs:
 | `asyx agent renew`, `asyx app renew` | Agents on for the computer, and the key and certificate in their folder |
 | `asyx agent rekey`, `asyx app rekey` | The same as `asyx agent create`, on the computer that created the agent or the app |
 | `asyx agent list` | Nothing: it reads the files on this computer, and asks Asyx only to end a renewal that was interrupted |
-| `asyx get onty` | Agents on for the computer and a plan that includes Onty on the account, and your acceptance of Onty's licence |
+| `asyx get onty` | Agents on for the computer, a plan that includes Onty on the account, and Onty's licence accepted on Asyx's approval page |
 | `asyx status` | Nothing: on a computer that is not set up, it tells you to run `asyx setup` |
 
 How many agents an account can have depends on its plan. When something is missing, `asyx agent create` says so and creates nothing. Without an Onty plan, `asyx agent create` and `asyx status` say that the plan is missing, where to ask for it (**Join the waiting list**, while it is coming soon) and that tunnels work without it. With the plan and Agents off, they tell you to turn Agents on for the computer on the console's Computers page. If the connection breaks before the answer arrives, run it again with the same name: you get the same agent, not a second one.
 
-**For scripts.** Both commands take `--json` and print one JSON object. In `asyx status --json`, `approved`, `agents` and `ontyPlan` are `"yes"`, `"no"` or `"unknown"`; when `ontyPlan` is `"no"`, `ontyPlanMessage` says where to get the plan. `asyx agent create --json` gives the reason of a refusal in `error`, for example `"no_plan"`. `asyx agent create` exits with 0 when the agent is created and 1 when it is not; `asyx status` exits with 0 when it has an answer, also when the answer is no, and 1 when Asyx could not be asked. Both exit with 2 for wrong options.
+**For scripts.** Both commands take `--json` and print one JSON object. In `asyx status --json`, `approved`, `agents` and `ontyPlan` are `"yes"`, `"no"` or `"unknown"`; when `ontyPlan` is `"no"`, `ontyPlanMessage` says where to get the plan. When the plan includes Onty, its place is free and this computer has no Onty, `ontyHint` says how to install it here. `asyx agent create --json` gives the reason of a refusal in `error`, for example `"no_plan"`. `asyx agent create` exits with 0 when the agent is created and 1 when it is not; `asyx status` exits with 0 when it has an answer, also when the answer is no, and 1 when Asyx could not be asked. Both exit with 2 for wrong options.
 
 ### A new key and certificate
 
@@ -80,20 +80,23 @@ Each command takes `--json` and prints one line of JSON, in which a refusal has 
 
 ### Get Onty
 
-With a plan that includes Onty, one command downloads it from Asyx to this computer:
+With a plan that includes Onty, one command downloads Onty from Asyx, checks it and starts Onty's installer:
 
 ```bash
-asyx get onty                     # the newest version, into this folder
-asyx get onty --version 1.2.3     # a version you name
-asyx get onty --guide             # Onty's install guide, install.md
+asyx get onty                          # the newest version of your channel
+asyx get onty --version 1.2.3          # a version you name
+asyx get onty --out <folder>           # only download, check and unpack it into <folder>/onty-<version>/ to read
 ```
 
-- **You accept the licence.** Before the first download the command shows Onty's licence and you type `yes`. Asyx records the acceptance on your account and asks again only when the text of the licence changes. The guide needs no acceptance.
-- **An agent passes your answer on.** An agent or a script gets the text of the licence and its hash. It shows you the text and, after your own yes, runs the command again with `--accept-licence <hash>`. With `--agent <id>` it says which agent asked.
-- **Asyx signs every file.** The command checks Asyx's signature, the version and the file itself, and keeps the file only when all of them are right. The signature is kept beside it, in a file that ends with `.sig.json`.
-- **`--out <folder>`** says where the file goes. A file of the same name with other content is left as it is.
+- **You accept the licence on Asyx's page.** When Onty's licence is not yet accepted for your account, or its text changed, the command gives no file and shows the link of Asyx's approval page and a code to check there. Accept it there and run the command again. A new version with the same text asks nothing.
+- **Asyx signs every file.** The command checks the channel file (when you name no version), the release file and then the archive against Asyx's signatures, and keeps nothing that fails. The archive is kept in `~/.asyx/onty/<version>/`, and is not downloaded again while it matches.
+- **Onty's installer takes over.** The command unpacks Onty and starts its installer in your terminal. An install or a move that did not finish is taken back first, by the installer that started it. An Onty that is installed already is upgraded with `onty upgrade`.
+- **Onty's own upgrade** runs `asyx get onty --for-upgrade [--version <v>] --json`: the same checks, unpacked into `~/.onty/releases/<version>/`, nothing started.
+- **Every refusal** is one sentence and a fixed code; with `--json` one line of JSON. The installer's refusals and failures come as `install_refused`, `install_failed`, `install_not_taken_back` and `install_fault`, with the installer's own code and its log.
 
-With `--json` it prints one JSON object: `file`, `signature`, `version`, `sha256` and `newest`, or the reason of a refusal in `error`. When the licence has to be accepted first, `error` is `"licence_needed"` and `licence` has its text and hash. It exits with 0 when the file is there, 1 when it is not and 2 for wrong options.
+With `--json` it prints one JSON line: `ok`, `version` and the installer's `status` and `message`, or the reason of a refusal in `error` with its `message`. When the licence is not yet accepted, `error` is `"licence_not_accepted"` and `link` and `code` name the approval page. It exits with 0 when Onty is installed (or unpacked), 1 when it is not and 2 for wrong options.
+
+On a Mac with Apple silicon, the install command does it all with the word `onty`: `curl -fsSL https://www.asyx.ai/install/asyx.sh | bash -s onty`. Before it writes anything it checks that Claude Code is installed and signed in, the free disk space for asyx and Onty, and the clock, and says what to do about anything missing in one sentence ending with a fixed code. Without git it says how to get Apple's tools and goes on. Then it installs `asyx`, runs `asyx setup --onty` and, once the computer is approved, `asyx get onty`. Run again after a stop, it keeps what is done and does the rest.
 
 **From your own code.** The library [`@asyx/agent`](https://www.npmjs.com/package/@asyx/agent) creates agent identities, and Onty's, from Node.js.
 
@@ -157,6 +160,7 @@ On a Mac with Apple silicon and macOS 13.5 or newer, one command brings `asyx` w
 ```bash
 curl -fsSL https://www.asyx.ai/install/asyx.sh | bash                # read it first: ... | less
 curl -fsSL https://www.asyx.ai/install/asyx.sh | bash -s stable      # the stable channel
+curl -fsSL https://www.asyx.ai/install/asyx.sh | bash -s onty        # then Onty, with a plan that includes it
 ```
 
 On any other computer, or if you prefer npm (Node.js **18.17+**):
@@ -195,11 +199,25 @@ asyx setup
 ```
 
 - Prints an approval link and a short code, and opens your browser. Sign in, type the code from your terminal, and press **Approve computer**. Only approve a setup you started yourself—never a link someone sent you.
-- The terminal never asks questions; it waits up to 10 minutes for the approval, then reports the device's hostname.
-- Provisions a device certificate and client ID under `~/.asyx/certs/<clientId>/`. The private key never leaves the machine.
+- The terminal does not ask for the approval; it waits up to 10 minutes for it, then reports the device's hostname. The one question it may ask comes before the link, and only while tunnels of this computer are open: it names them and asks whether to go on, since they stop while the key changes. `--yes` answers it; with `--json` or no terminal it stops instead (exit 1, `tunnels_open`).
+- Provisions a device certificate and client ID under `~/.asyx/certs/<clientId>/`. The private key never leaves the machine; on a Mac, see [Where the computer's key is kept](#where-the-computers-key-is-kept).
 - Hardware fingerprint is hashed locally; its raw attributes never leave the device. The computer's name is sent, so that you can recognise it in the console.
 - Running `asyx setup` again on the same machine keeps the same device and hostname (it renews the certificate).
 - Run `asyx setup` on each host you want to trust—certificates are single-device.
+
+### Where the computer's key is kept
+
+- **On a Mac with a Secure Enclave,** `asyx setup` makes the computer's key in that chip. The key cannot be read or copied out of the Mac: `~/.asyx/certs/<clientId>/` keeps only a reference to it, `enclave-key.ref`, beside the certificate, readable by you only. Every connection made with it, tunnels and the making of agents and apps, goes through `asyx-keys`, the small helper that ships with asyx.
+- **A computer set up before** keeps its id, its agents, apps and addresses. Until it is done, asyx prints once per command `Run asyx setup once to protect this Mac's keys.` (never with `--json`, never while a tunnel is open). After the new key has connected, the old key file is moved to `~/.asyx/old/computer/`; nothing is deleted.
+- **Where the chip is missing or fails,** the key is made in a file as before, setup says so in one line, and the next `asyx setup` tries the chip again. Windows and Linux keep their keys in files. Apps' own keys stay in files.
+- **Agents' keys** are kept the same way: on a Mac with a Secure Enclave, `asyx agent create` makes the agent's key in the chip, and `~/.asyx/agents/<agentId>/` keeps its reference, `enclave-key.ref`, beside its certificate, readable by you only. both agent libraries, `@asyx/agent` and its Go counterpart, reach these keys only through the same helper, which they start themselves. An agent made before moves to the chip at its next renewal, under the same id; its old key file is moved to `~/.asyx/old/agent-keys/<agentId>/`, and nothing is deleted. Where the chip is missing or fails, the agent's key is made in a file, and the next renewal or `asyx setup` tries the chip again. On a Mac whose keys do not work, for example one restored or moved to another Mac, one `asyx setup` with one approval gives the computer and its agents new keys under the same ids.
+- **`asyx status`** says `Keys: in this Mac's Secure Enclave` or `Keys: in files`, and names where each agent's key is; every `--json` answer that makes or gives a key (`asyx setup`, `asyx status`, `asyx agent create`, `asyx app create`, renew and rekey) carries `key_storage`: `enclave` or `file`.
+- **When a key does not work,** asyx says which of three it is and makes no new key by itself: `key_try_again` (the chip does not answer now: try again), `key_run_setup` (run `asyx setup`), `key_reinstall_asyx` (the key helper is missing, does not start or is too old: install asyx again).
+- **`ASYX_KEYS=file`** keeps every key in a file and never asks the chip; tests and trials use it.
+
+**What it does not stop.** A bad program that runs as the same user on that Mac can ask the chip to sign while it is there. It can use a key on that Mac, but it cannot take it away. For the same reason it does not keep two agents on one Mac apart from each other. Asking for Touch ID at each use would stop it, but then no agent or tunnel could work unattended.
+
+**Agents on one Mac are not kept apart.** In this first release, a program that runs as the same user on that Mac can ask the key helper to sign with any agent's key kept there, so one agent could use another agent's key while it runs on that Mac. No agent can take any key away. Keeping agents apart is a later step.
 
 ### Addresses, devices and names
 
@@ -225,7 +243,9 @@ With `--json`, `asyx setup` prints one JSON object per line on stdout and nothin
 {"event":"enrolled","clientId":"cli_…","hostname":"orders-api.tunnel.asyx.ai"}
 ```
 
-On failure the last line is `{"event":"error","error":"<code>",…}` (with `suggestions` when a `--hostname` is not available). `asyx name check --json` prints `{"label","hostname","status","suggestions"}`, where `status` is `available`, `hostname_taken`, `hostname_reserved`, `hostname_cooling_down` or `hostname_invalid`.
+When your plan includes Onty and its place is free, the `enrolled` line also carries `ontyHint`, the line setup prints last: how to install Onty on this computer. When the approval page asked whether to install Onty and you ticked it, setup goes on with `asyx get onty`, and its line follows.
+
+The `enrolled` line also names `key_storage`, `enclave` or `file`. On failure the last line is `{"event":"error","error":"<code>",…}` (with `suggestions` when a `--hostname` is not available). `asyx name check --json` prints `{"label","hostname","status","suggestions"}`, where `status` is `available`, `hostname_taken`, `hostname_reserved`, `hostname_cooling_down` or `hostname_invalid`.
 
 | Exit code | `asyx setup` | `asyx name check` |
 | --- | --- | --- |
@@ -334,7 +354,7 @@ Messages name the other computer by its name; they never contain an IP address.
 
 ```bash
 asyx help                     # commands; asyx tunnel --help for tunnel options
-asyx setup [--hostname <name> | --random | --address <name>] [--json]
+asyx setup [--hostname <name> | --random | --address <name>] [--yes] [--json]
 asyx agent create [--name <name>] [--app <id>] [--request-id <id>] [--json]
 asyx agent list [--json]
 asyx agent renew <id> [--json]                            # a new key and certificate
@@ -343,8 +363,9 @@ asyx app create --ref <id> --accepts-agents [--name <name>] [--json]   # an app 
 asyx app remove --app <id> [--json]
 asyx app renew <id> [--json]
 asyx app rekey <id> [--json]
-asyx get onty [--version <v>] [--out <folder>] [--agent <id>] [--accept-licence <hash>] [--json]
-asyx get onty --guide [--version <v>] [--out <folder>] [--agent <id>] [--json]
+asyx get onty [--version <v>] [--json]                    # download, check, and start Onty's installer
+asyx get onty --for-upgrade [--version <v>] [--json]      # for Onty's upgrade: unpack only
+asyx get onty --out <folder> [--version <v>] [--json]     # unpack into <folder> to read
 asyx status [--json]
 asyx upgrade [<version> | stable | latest] [--back] [--auto on|off] [--dry-run]
 asyx uninstall [--yes] [--remove-keys] [--json]
@@ -364,11 +385,12 @@ asyx tunnel --minecraft --to <hostname> [--port <n>] [--name <alias>]
 
 ---
 
-## What's new in 0.18.0
+## What's new in 0.19.0
 
-- Onty's own identity is an app that accepts agents: `asyx app create --ref <id> --accepts-agents` makes it, and the same ref gives the same app back. `asyx app list`, `asyx app renew <id>`, `asyx app rekey <id>` and `asyx app remove --app <id>` look after it.
-- `asyx agent create --app <id> --request-id <id>` makes an agent for an app; the same request id gives the same agent.
-- The service commands are gone: Onty's identity is looked after with the app commands above.
+- On a Mac with a Secure Enclave, the keys of this Computer, of its agents and of its apps that accept agents are made in that chip, through the key helper that ships with asyx. `asyx setup` moves a Computer set up before, and `asyx status` says where the keys are. `ASYX_KEYS=file` keeps every key in a file; Windows and Linux keep theirs in files.
+- A key that does not work says which of three it is: `key_try_again`, `key_run_setup` or `key_reinstall_asyx`.
+- `asyx get onty` checks Onty's signatures, unpacks it and starts Onty's installer; Onty's licence and agents are approved on Asyx's approval page. A plain `asyx setup` asks whether to install Onty when your plan includes it.
+- The commands take `no_plan` as they take `no_onty_plan`, and with `--json` name the kind of plan that is missing.
 
 Every release: [CHANGELOG.md](./CHANGELOG.md).
 
@@ -426,6 +448,9 @@ Levels: `error` | `warn` | `info` | `debug` (default `warn`).
 | External port rejected | `--external-port` must be inside your account's 10-port block; a port in use by a running tunnel, or held by an app's address, is refused with where it is |
 | "… is not an address of this account" | Check the `--to` hostname; it must be one of your account's addresses (see the console) |
 | "This device is not set up for your account yet" | Run `asyx setup` again on that computer; if it persists, contact support@asyx.ai |
+| "The Mac's chip does not answer now: try again." (`key_try_again`) | Run the command again |
+| "This key does not work on this Mac: run asyx setup." (`key_run_setup`) | Run `asyx setup`; it keeps the computer's id, agents, apps and addresses |
+| "The asyx key helper is missing, does not start or is too old: install asyx again." (`key_reinstall_asyx`) | Install asyx again with the one command; the keys stay where they are |
 | Windows: secure connection fails at startup | Run `asyx setup` again: it puts the computer's key in the form Windows needs and renews the certificate |
 
 ---

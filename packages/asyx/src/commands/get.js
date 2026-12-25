@@ -1,85 +1,193 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
-import { createInterface } from 'node:readline/promises';
-import { writeSafely } from '@asyx/agent/folder';
+import { execFile, spawn } from 'node:child_process';
+import { withFolderLock, writeSafely } from '@asyx/agent/folder';
+import { randomUUID } from 'node:crypto';
 import { EXIT } from '../lib/naming.js';
-import { askAsComputer } from '../lib/agents-request.js';
-import { HASH_RE, SignatureRefused, VERSION_RE, checkSignature, fileName, sha256, signatureName } from '../lib/onty-release.js';
-import { ONTY_SIGNING_KEYS } from '../lib/onty-signing-keys.js';
+import { askAsComputer, askOnIdentityTopic, RequestFailed } from '../lib/agents-request.js';
+import { ensureLauncher } from '../lib/launcher.js';
+import { SignatureRefused, VERSION_RE, checkChannel, checkSigned, sha256 } from '../lib/release-signature.js';
+import { SIGNING_KEYS } from '../lib/onty-signing-keys.js';
+import { ArchiveRefused, checkArchive, unpack } from '../lib/onty-archive.js';
+import { installOf, newer, settingsOf } from '../lib/upgrade.js';
 import { parse } from './agent.js';
-const USAGE = 'Usage: asyx get onty [--version <v>] [--out <folder>] [--agent <id>] [--accept-licence <hash>] [--json]\n       asyx get onty --guide [--version <v>] [--out <folder>] [--agent <id>] [--json]';
-const AGENT_RE = /^agent_[0-9A-F]{12}$/;
-class Failed extends Error {
+const USAGE = 'Usage: asyx get onty [--version <v>] [--json]\n       asyx get onty --for-upgrade [--version <v>] [--json]\n       asyx get onty --out <folder> [--version <v>] [--json]';
+export const SYSTEM = 'darwin-arm64';
+export const archiveName = (version) => `onty-${version}-${SYSTEM}.tar.gz`;
+const CONSOLE_APPS = 'the Asyx console, on the Computers page, under this computer\'s apps';
+class Stop extends Error {
     constructor(code, message, more = {}) { super(message); this.code = code; this.more = more; }
 }
+const stop = (code, message, more) => { throw new Stop(code, message, more); };
 function read(argv) {
     const [what, ...rest] = argv;
     if (what !== 'onty')
         return { error: what ? `asyx get knows only onty, not ${what}` : 'say what to get: onty' };
-    const guide = rest.includes('--guide');
-    const o = parse(rest.filter((a) => a !== '--guide'), ['version', 'out', 'agent', 'accept-licence']);
+    const forUpgrade = rest.includes('--for-upgrade');
+    const o = parse(rest.filter((a) => a !== '--for-upgrade'), ['version', 'out']);
     if (o.error)
         return o;
     if (o.version !== undefined && !VERSION_RE.test(o.version))
         return { error: '--version needs a version such as 1.2.3' };
-    if (o.agent !== undefined && !AGENT_RE.test(o.agent))
-        return { error: '--agent needs the id of an agent, such as agent_0A1B2C3D4E5F' };
-    if (o['accept-licence'] !== undefined && !HASH_RE.test(o['accept-licence']))
-        return { error: '--accept-licence needs the hash that asyx get onty printed with the licence' };
-    if (guide && o['accept-licence'])
-        return { error: 'the guide needs no licence acceptance' };
-    return { ...o, kind: guide ? 'guide' : 'release' };
+    if (forUpgrade && o.out !== undefined)
+        return { error: '--for-upgrade and --out do not go together' };
+    return { ...o, forUpgrade };
 }
-async function typed(question) {
-    const io = createInterface({ input: process.stdin, output: process.stderr });
-    try {
-        return await io.question(question);
-    }
-    finally {
-        io.close();
-    }
+export function placesOf(home) {
+    const onty = path.join(home, '.onty');
+    const keep = path.join(home, '.asyx', 'onty');
+    return {
+        onty, keep, record: path.join(keep, 'install.json'), numbers: path.join(keep, 'channels.json'),
+        releases: path.join(onty, 'releases'), data: path.join(onty, 'data'), uninstalled: path.join(onty, 'uninstalled.json'),
+        archive: (v) => path.join(keep, v, archiveName(v)), moveRelease: (v) => path.join(keep, v, 'release'), release: (v) => path.join(onty, 'releases', v),
+    };
 }
-async function download(url, fetchImpl) {
-    if (!/^https:\/\//.test(url || ''))
-        throw new Failed('bad_answer', 'Asyx gave an answer without a link. Try again.');
-    try {
-        const res = await fetchImpl(url);
-        if (!res.ok)
-            throw new Error(`HTTP ${res.status}`);
-        return Buffer.from(await res.arrayBuffer());
-    }
-    catch (e) {
-        throw new Failed('download_failed', `The download did not finish (${e.cause?.code || e.message}). Nothing was kept. Run the same command again.`);
-    }
+const exists = (p) => { try {
+    fs.lstatSync(p);
+    return true;
 }
-const hashOf = (file) => { try {
-    return sha256(fs.readFileSync(file));
-}
-catch (e) {
-    if (e.code === 'ENOENT')
-        return null;
-    throw e;
+catch {
+    return false;
 } };
-async function keep(data, o, { keys, fetchImpl, cwd }) {
-    const signed = checkSignature(data.signature, { kind: o.kind, keys });
-    const asked = o.version ?? data.version;
-    if (signed.version !== asked)
-        throw new SignatureRefused(`The signature is for version ${signed.version}, not for ${asked}.`);
-    const dir = path.resolve(cwd, o.out ?? '.');
-    fs.mkdirSync(dir, { recursive: true });
-    const target = path.join(dir, fileName(o.kind, signed.version));
-    const there = hashOf(target);
-    if (there && there !== signed.sha256)
-        throw new Failed('file_exists', `${target} is there already with other content. Nothing was changed. Move it away, or name another folder with --out.`);
-    if (!there) {
-        const bytes = await download(data.url, fetchImpl);
-        if (sha256(bytes) !== signed.sha256)
-            throw new SignatureRefused('The file is not the one that was signed.');
-        writeSafely(target, bytes);
+const readJson = (p) => { try {
+    const o = JSON.parse(fs.readFileSync(p, 'utf8'));
+    return o && typeof o === 'object' && !Array.isArray(o) ? o : null;
+}
+catch {
+    return null;
+} };
+const userOnly = (dir) => { fs.mkdirSync(dir, { recursive: true, mode: 0o700 }); fs.chmodSync(dir, 0o700); };
+export function placeOf(P, { recordGone = false } = {}) {
+    if (recordGone)
+        return 'first';
+    const record = exists(P.record);
+    if (!record && exists(P.uninstalled))
+        return 'first';
+    if (!record && exists(P.data))
+        stop('onty_installed', 'Onty is installed on this computer already. To get a newer version, run onty upgrade.');
+    let names = [];
+    try {
+        names = fs.readdirSync(P.onty).filter((n) => n !== '.DS_Store');
     }
-    const signature = path.join(dir, signatureName(o.kind, signed.version));
-    writeSafely(signature, data.signature);
-    return { file: target, signature, version: signed.version, sha256: signed.sha256 };
+    catch { }
+    if (names.some((n) => n !== 'releases') && !exists(P.data) && !record)
+        return 'move';
+    return 'first';
+}
+export function installAnswer(code, line, { mode, back = false } = {}) {
+    const j = line && typeof line === 'object' ? line : {};
+    const said = typeof j.message === 'string' ? j.message : null;
+    const log = typeof j.log === 'string' ? j.log : null;
+    const more = { installCode: j.code ?? null, installStatus: j.status ?? null, log };
+    if (code === 0)
+        return { ok: true, status: j.status || (back ? 'taken_back' : 'installed'), message: said || (back ? 'The unfinished install was taken back.' : 'Onty is installed.'), more: { ...more, ...(j.identity ? { identity: j.identity } : {}), ...(back ? { identityMade: j.identity_made === true } : {}) } };
+    const logWords = log ? ` The log is at ${log}.` : '';
+    if (code === 10)
+        return { ok: false, error: 'install_refused', message: `Onty's installer refused before it wrote anything: ${said || j.code || 'no reason given'}.${logWords}`, more };
+    if (code === 20)
+        return { ok: false, error: 'install_failed', message: `Onty's installer failed and took back what it had written: ${said || j.code || 'no reason given'}.${(j.mode || mode) === 'move' ? ' The old Onty runs again.' : ''}${logWords}`, more };
+    if (code === 21 && j.code === 'record_not_ended')
+        return { ok: false, error: 'install_not_taken_back', message: `Onty's move finished, and only its record is left: ${(said || j.code).replace(/[.\s]+$/, '')}. Run asyx get onty again: it ends the record and keeps the new Onty.${logWords}`, more };
+    if (code === 21)
+        return { ok: false, error: 'install_not_taken_back', message: `Onty's installer failed and did not take everything back: ${said || j.code || 'no reason given'}. Run asyx get onty again, which takes it back.${logWords}`, more };
+    return { ok: false, error: 'install_fault', message: `Onty's installer stopped with a fault (exit ${code}): ${line && typeof line === 'object' ? JSON.stringify(line) : String(line || 'no answer')}.${logWords}`, more: { ...more, exitCode: code, line: line ?? null } };
+}
+function startWithTerminal(file, args, cwd) {
+    return new Promise((resolve) => {
+        let out = '';
+        let child;
+        try {
+            child = spawn(file, args, { cwd, stdio: ['inherit', 'pipe', 'inherit'] });
+        }
+        catch (e) {
+            resolve({ code: null, line: `could not start ${file}: ${e.message}` });
+            return;
+        }
+        child.stdout.on('data', (b) => { out += b.toString('utf8'); });
+        child.on('error', (e) => resolve({ code: null, line: `could not start ${file}: ${e.message}` }));
+        child.on('close', (code) => {
+            const last = out.trim().split('\n').filter(Boolean).at(-1) || '';
+            let line;
+            try {
+                line = JSON.parse(last);
+            }
+            catch {
+                line = last || null;
+            }
+            resolve({ code, line });
+        });
+    });
+}
+const askOverTopics = (r) => (r.space === 'identity' ? askOnIdentityTopic(r) : askAsComputer(r));
+const POLL_MS = 3_000;
+const SETTLE_MS = 30_000;
+const LINK_SECONDS = 3600;
+const ticketOf = (link) => { try {
+    return new URL(link).searchParams.get('ticket');
+}
+catch {
+    return null;
+} };
+const minutes = (seconds) => { const m = Math.max(1, Math.round(seconds / 60)); return `${m} minute${m === 1 ? '' : 's'}`; };
+async function askAsyx(ask, message, requestId, tries = 3) {
+    for (let i = 1;; i += 1) {
+        try {
+            return await ask({ group: 'onty', op: 'get', message, requestId });
+        }
+        catch (e) {
+            if (!(e instanceof RequestFailed) || !['unreachable', 'no_answer'].includes(e.code) || i >= tries)
+                throw e;
+        }
+    }
+}
+async function approvalLink(ask, version, requestId) {
+    let data;
+    try {
+        data = await ask({ space: 'identity', op: 'onty_approval', message: { licence: true, ...(version ? { version } : {}) }, requestId });
+    }
+    catch {
+        return null;
+    }
+    if (!data || typeof data !== 'object')
+        return null;
+    const { op: _op, ok, error, message, ...more } = data;
+    if (ok === false && error === 'not_confirmed' && typeof more.link === 'string' && typeof more.code === 'string') {
+        return { link: more.link, code: more.code, expiresInSeconds: Number.isSafeInteger(more.expiresInSeconds) ? more.expiresInSeconds : LINK_SECONDS, message };
+    }
+    if (ok === false && typeof error === 'string')
+        stop(error, message || 'Asyx refused the request.', more);
+    return null;
+}
+async function waitForApproval(ask, { link, code, expiresInSeconds }, { say, now, sleep, newRequestId, onNoAnswer, answered = false }) {
+    const ticket = ticketOf(link);
+    const until = now() + expiresInSeconds * 1000;
+    say('Approve Onty on this computer in your browser:');
+    say(`  ${link}`);
+    say(`The page will ask for this code: ${code}`);
+    say(`The code works for ${minutes(expiresInSeconds)}.`);
+    if (!ticket)
+        return onNoAnswer();
+    say('⏳ Waiting for approval…');
+    for (let first = true;; first = false) {
+        let data = null;
+        try {
+            data = await ask({ space: 'identity', op: 'onty_approval', message: { ticket }, requestId: newRequestId() });
+        }
+        catch { }
+        const state = data?.ok === true && typeof data.state === 'string' ? data.state : null;
+        if (!state && first && !answered)
+            return onNoAnswer();
+        if (state === 'approved') {
+            say('✅ Approved.');
+            return 'approved';
+        }
+        if (state === 'denied')
+            stop('approval_denied', 'The approval was denied on the page, so Onty was not installed. To ask again, run asyx get onty.');
+        if (state === 'expired' || now() >= until)
+            stop('approval_expired', 'The code ran out before it was approved, so Onty was not installed. Run asyx get onty for a new code.');
+        await sleep(POLL_MS);
+    }
 }
 async function planSentence() {
     try {
@@ -91,61 +199,285 @@ async function planSentence() {
         return null;
     }
 }
-export default async function cmdGet(argv, { ask = askAsComputer, keys = ONTY_SIGNING_KEYS, fetchImpl = fetch, cwd = process.cwd(), person = process.stdin.isTTY && process.stdout.isTTY, type = typed, noPlan = planSentence, out = console.log, err = console.error } = {}) {
+function checkAnswer(data, { asked, channel, lastNumber, now, keys, testKeys }) {
+    const version = data.version;
+    if (typeof version !== 'string' || !VERSION_RE.test(version) || (asked && version !== asked))
+        stop('internal_error', 'Asyx gave an answer for another version. Nothing was kept.');
+    let number = null;
+    if (!asked) {
+        try {
+            const s = checkChannel(String(data.channel ?? ''), { product: 'onty', channel, lastNumber, now, keys, testKeys });
+            if (s.version !== version)
+                stop('signature_invalid', `The channel file names ${s.version}, not ${version}. Nothing was kept.`);
+            number = s.number;
+        }
+        catch (e) {
+            if (e.code === 'channel_expired') {
+                let endsAt = null;
+                try {
+                    endsAt = JSON.parse(JSON.parse(data.channel).signed).endsAt;
+                }
+                catch { }
+                stop('channel_expired', `The ${channel} channel of Onty is past its end date, so nothing is taken by channel until Asyx renews it. asyx get onty --version <version> still takes a version by its number.`, { endsAt });
+            }
+            throw e;
+        }
+    }
+    const s = checkSigned(String(data.releaseSignature ?? ''), { product: 'onty', kinds: ['release', 'replacement'], keys, testKeys });
+    const bytes = Buffer.from(String(data.release ?? ''), 'utf8');
+    if (s.version !== version || s.sha256 !== sha256(bytes))
+        stop('signature_invalid', `The release file of Onty ${version} is not the one Asyx signed. Nothing was kept.`);
+    let release;
+    try {
+        release = JSON.parse(bytes.toString('utf8'));
+    }
+    catch {
+        release = null;
+    }
+    const archive = Array.isArray(release?.files) ? release.files.find((f) => f?.name === archiveName(version)) : null;
+    if (!archive || !/^[0-9a-f]{64}$/.test(archive.sha256 || '') || !Number.isSafeInteger(archive.size))
+        stop('version_not_found', `Onty ${version} has no archive for this computer (${SYSTEM}).`);
+    return { version, archive, number };
+}
+async function keepArchive(P, version, archive, url, fetchImpl) {
+    userOnly(P.keep);
+    userOnly(path.dirname(P.archive(version)));
+    const file = P.archive(version);
+    const hashOf = (f) => { try {
+        return sha256(fs.readFileSync(f));
+    }
+    catch {
+        return null;
+    } };
+    if (hashOf(file) === archive.sha256)
+        return { file, downloaded: false };
+    if (!/^https:\/\//.test(url || ''))
+        stop('internal_error', 'Asyx gave an answer without a link. Nothing was kept. Try again.');
+    let bytes;
+    try {
+        const res = await fetchImpl(url);
+        if (!res.ok)
+            throw new Error(`HTTP ${res.status}`);
+        bytes = Buffer.from(await res.arrayBuffer());
+    }
+    catch (e) {
+        stop('download_failed', `The download did not finish (${e.cause?.code || e.message}). Nothing was kept. Run the same command again.`);
+    }
+    if (bytes.length !== archive.size || sha256(bytes) !== archive.sha256)
+        stop('file_differs', `The archive of Onty ${version} is not the file Asyx signed. Nothing was kept.`);
+    withFolderLock(() => writeSafely(file, bytes, { mode: 0o600 }), { dir: path.dirname(P.keep) });
+    return { file, downloaded: true };
+}
+async function unpackAnew(file, folder) {
+    await checkArchive(file);
+    fs.rmSync(folder, { recursive: true, force: true });
+    await unpack(file, folder);
+    return folder;
+}
+async function unpackWhole(file, folder) {
+    const work = `${folder}.partial`;
+    await unpackAnew(file, work);
+    fs.rmSync(folder, { recursive: true, force: true });
+    await new Promise((resolve, reject) => execFile('/bin/mv', ['-n', work, folder], (e) => (e ? reject(new Error(`${work} could not be renamed to ${folder}.`)) : resolve())));
+    return folder;
+}
+function installedVersion(P) {
+    try {
+        const v = path.basename(fs.readlinkSync(path.join(P.onty, 'current')));
+        return VERSION_RE.test(v) ? v : null;
+    }
+    catch {
+        return null;
+    }
+}
+async function takeBack(P, { say, start, note = () => { } }) {
+    if (!exists(P.record))
+        return { goOn: true };
+    const r = readJson(P.record);
+    if (!r)
+        stop('install_not_taken_back', `The step record ${P.record} of an install or a move of Onty cannot be read, so it cannot be taken back by itself. Nothing was downloaded. asyx never deletes it: Onty's install guide says what to do.`, { record: P.record });
+    const installer = typeof r.installer === 'string' && path.isAbsolute(r.installer) ? r.installer : null;
+    if (installer && exists(installer)) {
+        say('An install or a move of Onty did not finish. Taking it back first…');
+        const { code, line } = await start(installer, ['install', '--back', '--json'], path.dirname(path.dirname(installer)));
+        const a = installAnswer(code, line, { mode: r.mode, back: true });
+        if (a.more?.identityMade)
+            note({ identityMade: true });
+        if (a.ok && a.more.identityMade)
+            say(`An Onty may have been made at Asyx while it was being installed. Look for it in ${CONSOLE_APPS}.`);
+        if (!a.ok)
+            stop(a.error, a.message, a.more);
+        say(a.message);
+        if (a.status === 'moved')
+            return { goOn: false, moved: a };
+        note({ takenBack: true });
+        if (exists(P.record))
+            stop('install_not_taken_back', 'The unfinished install of Onty is still there after it was taken back. Run asyx get onty again.');
+        return { goOn: true, takenBack: a };
+    }
+    if (r.mode === 'first') {
+        say('An unfinished install of Onty was set aside: its installer is gone. Onty is unpacked anew and its installer started; it ends the old record.');
+        return { goOn: true, recordGone: true };
+    }
+    const oldFolder = typeof r.old_folder === 'string' ? r.old_folder : '(not named in the record)';
+    const login = typeof r.login_entry_saved === 'string' ? r.login_entry_saved : '(not named in the record)';
+    stop('install_not_taken_back', [
+        `A move of Onty did not finish, and its installer (${installer || 'not named in the record'}) is gone, so it cannot be taken back by itself. Nothing was downloaded.`,
+        `The old Onty is in ${oldFolder}, and its login entry was saved as ${login}. Two acts put them back:`,
+        `  1. move what is in ~/.onty now aside, and move ${oldFolder} back to ~/.onty;`,
+        `  2. put the saved login entry ${login} back in ~/Library/LaunchAgents/ and log out and in again.`,
+        `The record ${P.record} stays: asyx never deletes it.`,
+    ].join('\n'), { oldFolder: r.old_folder ?? null, loginEntrySaved: r.login_entry_saved ?? null, record: P.record });
+}
+export default async function cmdGet(argv, { keys = SIGNING_KEYS, testKeys = false, fetchImpl = fetch, home = os.homedir(), now = () => Date.now(), cwd = process.cwd(), channel = undefined, start = startWithTerminal, newId = () => `onty-${randomUUID()}`, noPlan = planSentence, out = console.log, err = console.error, ask: askOn = askOverTopics, terminal = () => Boolean(process.stdin.isTTY && process.stderr.isTTY), sleep = (ms) => new Promise((r) => setTimeout(r, ms)), launcher = ensureLauncher, } = {}) {
     const o = read(argv);
     if (o.error) {
         err(`${o.error}\n${USAGE}`);
         return EXIT.USAGE;
     }
-    const no = (code, message, more = {}) => {
-        if (o.json)
-            out(JSON.stringify({ ok: false, error: code, message, ...more }));
-        else
-            err(message);
-        return EXIT.FAILED;
-    };
-    if (!Object.values(keys).some(Boolean))
-        return no('no_signing_key', "This version of asyx cannot check Asyx's signature on Onty, so it downloads nothing. A later version can.");
-    const request = (accept) => ask({ group: 'onty', op: 'get', message: { kind: o.kind, version: o.version, agentId: o.agent, acceptLicence: accept } });
+    const P = placesOf(home);
+    const say = (s) => err(s);
+    const sayLauncher = (r) => { if (r?.words && !o.json)
+        say(r.words); };
+    const done = (answer, words) => { if (o.json)
+        out(JSON.stringify({ ok: true, error: null, ...answer, ...takenBack }));
+    else
+        out(words); return EXIT.OK; };
+    const requestId = newId();
+    let takenBack = {};
+    let gotVersion = null;
     try {
-        let data = await request(o['accept-licence']);
-        if (data.error === 'licence_needed') {
-            const { licence, version, newest } = data;
-            if (typeof licence?.text !== 'string' || sha256(licence.text) !== licence.sha256)
-                throw new Failed('bad_answer', 'Asyx gave a licence whose text does not fit its hash. Try again.');
-            if (o.json)
-                return no('licence_needed', data.message, { version, newest, licence });
-            out(`${licence.text.trimEnd()}\n`);
-            if (!person || o.agent) {
-                err(`${data.message}\nThe licence is above; its hash is ${licence.sha256}.\nOnly the person whose account this is may accept it. Show it to them, and after their own yes run:\n  asyx get onty --version ${version}${o.agent ? ` --agent ${o.agent}` : ''}${o.out ? ` --out ${JSON.stringify(o.out)}` : ''} --accept-licence ${licence.sha256}${o.agent ? '' : '\nAn agent that runs it adds --agent and its own id.'}`);
-                return EXIT.FAILED;
-            }
-            if ((await type(`${data.message}\nType yes to accept it for your account: `)).trim().toLowerCase() !== 'yes') {
-                err('The licence was not accepted. Nothing was downloaded.');
-                return EXIT.FAILED;
-            }
-            o.version = version;
-            data = await request(licence.sha256);
+        let place = null;
+        if (o.forUpgrade) {
+            if (exists(P.record))
+                stop('install_in_progress', 'An install or a move of Onty is under way or did not finish. Run asyx get onty, which takes it back first.');
         }
-        if (!data.ok)
-            return no(data.error || 'refused', data.message || 'Asyx refused the request.', data.newest ? { newest: data.newest } : {});
+        else if (o.out === undefined) {
+            const t = await takeBack(P, { say, start, note: (n) => { takenBack = { ...takenBack, ...n }; } });
+            if (!t.goOn)
+                return done({ status: 'moved', message: t.moved.message, request: requestId, ...t.moved.more }, t.moved.message);
+            place = placeOf(P, { recordGone: t.recordGone });
+        }
+        const ch = channel ?? settingsOf(installOf().runtime).channel;
+        const ask = askOn;
+        const waits = !o.json && terminal();
+        let ids = 0;
+        const newRequestId = () => `${requestId}-${ids += 1}`;
+        let data;
+        let approvedAt = null;
+        for (let round = 0;; round += 1) {
+            try {
+                data = await askAsyx(ask, { version: o.version, channel: o.version ? undefined : ch, system: SYSTEM }, requestId);
+            }
+            catch (e) {
+                if (!(e instanceof RequestFailed))
+                    throw e;
+                if (e.code === 'agents_off' && approvedAt !== null) {
+                    if (now() - approvedAt < SETTLE_MS) {
+                        await sleep(POLL_MS);
+                        continue;
+                    }
+                    stop('agents_off', e.message);
+                }
+                if (e.code === 'agents_off') {
+                    const l = await approvalLink(ask, o.version, newRequestId());
+                    if (!l) {
+                        const words = await noPlan();
+                        if (words)
+                            stop('plan_refused', words, { reason: 'no_plan' });
+                        stop('agents_off', e.message);
+                    }
+                    if (!waits)
+                        stop('not_confirmed', `${l.message || 'Agents are off for this computer.'}\nOpen ${l.link} and enter the code ${l.code} on the approval page (it works for ${minutes(l.expiresInSeconds)}), then run asyx get onty again.`, { link: l.link, code: l.code, expiresInSeconds: l.expiresInSeconds });
+                    await waitForApproval(ask, l, { say, now, sleep, newRequestId, onNoAnswer: () => stop('agents_off', e.message), answered: true });
+                    approvedAt = now();
+                    continue;
+                }
+                stop(e.code === 'not_approved' ? 'not_an_active_computer' : e.code, e.message);
+            }
+            if (!data?.ok) {
+                const { op: _op, ok: _ok, error, message, ...more } = data || {};
+                if (error === 'licence_not_accepted') {
+                    const again = `${message || "Onty's licence is not yet accepted for your account."}${more.link ? `\nOpen ${more.link}${more.code ? ` and check the code ${more.code}` : ''}, accept the licence there, then run asyx get onty again.` : ''}`;
+                    if (waits && more.link && more.code && round < 3) {
+                        const expiresInSeconds = Number.isSafeInteger(more.expiresInSeconds) ? more.expiresInSeconds : LINK_SECONDS;
+                        await waitForApproval(ask, { link: more.link, code: more.code, expiresInSeconds }, { say, now, sleep, newRequestId, onNoAnswer: () => stop(error, again, more) });
+                        continue;
+                    }
+                    stop(error, again, more);
+                }
+                stop(error || 'internal_error', message || 'Asyx refused the request.', more);
+            }
+            break;
+        }
+        const numbers = readJson(P.numbers) || {};
+        const { version, archive, number } = checkAnswer(data, { asked: o.version, channel: ch, lastNumber: Number.isSafeInteger(numbers[ch]) ? numbers[ch] : 0, now: now(), keys, testKeys });
+        gotVersion = version;
+        if (o.forUpgrade)
+            sayLauncher(launcher({ home }));
+        const installed = o.forUpgrade ? installedVersion(P) : null;
+        if (installed && newer(installed, version))
+            stop('older_version', `Onty ${version} is older than ${installed}, the one installed. Going back is onty home rollback.`);
+        const licence = { licence: data.licence, licenceAt: data.licenceAt, request: requestId };
+        if (o.forUpgrade && exists(P.release(version))) {
+            return done({ version, release: P.release(version), ...licence, repeated: true }, `Onty ${version} is unpacked already: ${P.release(version)}`);
+        }
         if (!o.json)
-            err(`Downloading ${o.kind === 'guide' ? "Onty's guide" : 'Onty'} ${data.version}…`);
-        const kept = await keep(data, o, { keys, fetchImpl, cwd });
-        if (o.json)
-            out(JSON.stringify({ ok: true, kind: o.kind, ...kept, newest: data.newest }));
-        else
-            out(`${o.kind === 'guide' ? "Onty's guide" : 'Onty'} ${kept.version} is downloaded and signed by Asyx: ${kept.file}${data.newest !== kept.version ? `\nThe newest version is ${data.newest}.` : ''}`);
-        return EXIT.OK;
+            say(`Getting Onty ${version}…`);
+        const kept = await keepArchive(P, version, archive, data.archive?.url, fetchImpl);
+        if (number !== null)
+            withFolderLock(() => writeSafely(P.numbers, `${JSON.stringify({ ...numbers, [ch]: number }, null, 2)}\n`, { mode: 0o600 }), { dir: path.dirname(P.keep) });
+        if (o.forUpgrade) {
+            userOnly(P.onty);
+            userOnly(P.releases);
+            const release = await unpackWhole(kept.file, P.release(version));
+            return done({ version, release, ...licence, repeated: false }, `Onty ${version} is unpacked: ${release}`);
+        }
+        if (o.out !== undefined) {
+            const folder = path.join(path.resolve(cwd, o.out), `onty-${version}`);
+            await unpackAnew(kept.file, folder);
+            return done({ version, folder, archive: kept.file, ...licence }, `Onty ${version} is unpacked for reading in ${folder}. Nothing was started.`);
+        }
+        let folder;
+        if (place === 'move')
+            folder = await unpackAnew(kept.file, P.moveRelease(version));
+        else {
+            userOnly(P.onty);
+            userOnly(P.releases);
+            folder = await unpackWhole(kept.file, P.release(version));
+        }
+        sayLauncher(launcher({ home }));
+        say(`Starting Onty's installer from ${folder}…`);
+        const { code, line } = await start(path.join(folder, 'bin', 'onty'), ['install', '--licence', data.licence, '--licence-at', data.licenceAt, '--request', requestId, '--json'], folder);
+        const a = installAnswer(code, line, { mode: place });
+        if (!a.ok)
+            stop(a.error, a.message, { ...a.more, version, request: requestId });
+        const id = a.more.identity;
+        const idWords = id && id.made === false ? `\nOnty could not be made at Asyx yet${id.error ? ` (${id.error})` : ''}.${id.link ? ` Open ${id.link}${id.code ? ` and check the code ${id.code}` : ''}.` : ''} Onty asks again when it next starts or opens.` : '';
+        return done({ version, status: a.status, message: a.message, request: requestId, ...a.more }, `${a.message}${idWords}`);
     }
     catch (e) {
+        let code = e.code;
+        let message = e.message;
+        let more = e.more || {};
         if (e instanceof SignatureRefused)
-            return no(e.code, `${e.message} Nothing was kept.`);
-        if (e.code === 'agents_off') {
-            const words = await noPlan();
-            if (words)
-                return no('no_onty_plan', words);
+            message = `${e.message} Nothing was kept.`;
+        else if (e instanceof ArchiveRefused)
+            message = `${e.message} Nothing was unpacked.`;
+        else if (!(e instanceof Stop)) {
+            code = 'internal_error';
+            message = `Something went wrong: ${e.message}`;
+            more = {};
         }
-        return no(e.code || 'failed', e.message, e.more);
+        if (o.json)
+            out(JSON.stringify({ ok: false, error: code, message, ...more, ...takenBack }));
+        if (gotVersion) {
+            try {
+                fs.rmdirSync(path.dirname(P.archive(gotVersion)));
+            }
+            catch { }
+        }
+        err(message);
+        return EXIT.FAILED;
     }
 }

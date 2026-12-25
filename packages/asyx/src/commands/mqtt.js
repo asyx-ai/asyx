@@ -101,7 +101,8 @@ async function inject() {
 async function connect() {
     const { AwsIotTransport } = await import("@asyx/mqtt-broker-aws");
     const { AsyxMqttClient, topics } = await import("@asyx/mqtt-client");
-    const t = new AwsIotTransport();
+    const { brokerTls } = await import("../lib/keys.js");
+    const t = new AwsIotTransport(undefined, brokerTls);
     await t.connect();
     const { readFile } = await import('node:fs/promises');
     const { join: pathJoin } = await import('node:path');

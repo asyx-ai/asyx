@@ -21,6 +21,14 @@ async function explainAppStop(error) {
 }
 import { exitInUse, printWaiting, tunnelOutput } from './in-use-messages.js';
 import { createControlPlaneSession } from '#tunnel-core/control-plane/session.js';
+import { KEY_SAYS } from '../lib/keys.js';
+function controlFatal({ reason }) {
+    if (KEY_SAYS[reason])
+        process.stderr.write(`❌ ${KEY_SAYS[reason]} (${reason})\n`);
+    else
+        process.stderr.write(`❌ Fatal control-plane error: ${reason}\n`);
+    process.exit(1);
+}
 import { publishRefreshRequestWithErrorHandling, jwtExpOf } from '#tunnel-core/lib/refresh-helpers.js';
 export { publishRefreshRequestWithErrorHandling };
 export default async function tunnel(args = []) {
@@ -347,6 +355,7 @@ function parseArgs(args) {
 async function connect() {
     const { AwsIotTransport } = await import("@asyx/mqtt-broker-aws");
     const { loadAwsIotConfig } = await import("../lib/aws-iot-config.js");
+    const { brokerTls } = await import("../lib/keys.js");
     const { MqttCore } = await import("@asyx/mqtt-core");
     const { default: clientPolicyFactory } = (await import("@asyx/mqtt-client/dist/policy.js").catch(() => ({ default: null })));
     let cfg;
@@ -370,7 +379,7 @@ async function connect() {
         logger.error("mqtt.endpoint.unresolved", { endpoint: cfg.endpoint });
         process.exit(1);
     }
-    const t = new AwsIotTransport(logger);
+    const t = new AwsIotTransport(logger, brokerTls);
     const policy = clientPolicyFactory ? clientPolicyFactory(cfg.clientId) : { canPublish: () => true, canSubscribe: () => true };
     const core = new MqttCore(t, policy);
     const evtWildcard = `asyx/tunnel/clients/${cfg.clientId}/evt/#`;
@@ -490,7 +499,7 @@ async function httpTunnel(localPort, secGroupSlug) {
     logger.info("cli.http.start", { localPort, secGroupSlug });
     process.stdout.write(`⚙️ Initializing tunnel on port ${localPort}…\n`);
     const { loadAwsIotConfig } = await import("../lib/aws-iot-config.js");
-    const { readFileSync } = await import("node:fs");
+    const { credentialsFor } = await import("../lib/keys.js");
     let cfg;
     try {
         cfg = loadAwsIotConfig();
@@ -505,7 +514,7 @@ async function httpTunnel(localPort, secGroupSlug) {
     const { createHttpTunnel } = await import("#tunnel-core/flows/http.js");
     const handle = createHttpTunnel({
         waitIfInUse: tunnelOutput.wait === true,
-        credentials: { endpoint: cfg.endpoint, clientId: cfg.clientId, ca: readFileSync(cfg.caPath), cert: readFileSync(cfg.certPath), key: readFileSync(cfg.keyPath) },
+        credentials: credentialsFor(cfg),
         localPort,
         secGroupSlug,
         logger,
@@ -522,10 +531,7 @@ async function httpTunnel(localPort, secGroupSlug) {
     handle.on('reopen_refused', printRefusedReopen);
     handle.on('control-connected', () => process.stdout.write("✅ Control-plane sealed\n"));
     handle.on('control-offline', ({ reason }) => process.stderr.write(`[mqtt] Control-plane connection lost: ${reason}\n`));
-    handle.on('control-fatal', ({ reason }) => {
-        process.stderr.write(`❌ Fatal control-plane error: ${reason}\n`);
-        process.exit(1);
-    });
+    handle.on('control-fatal', controlFatal);
     handle.on('notice', ({ code, reason, mqttReason, retry, port }) => {
         const mqttSuffix = (mqttReason && mqttReason !== 'unknown') ? `. MQTT reason: ${mqttReason}` : '';
         if (code === 'control_plane_offline')
@@ -655,7 +661,7 @@ async function tcpTunnel(localPort, serviceName, kind = null, requestedExternalP
     const target = buildTcpTarget(localPort);
     logger.info('cli.tcp.target', { target });
     const { loadAwsIotConfig } = await import("../lib/aws-iot-config.js");
-    const { readFileSync } = await import("node:fs");
+    const { credentialsFor } = await import("../lib/keys.js");
     let cfg;
     try {
         cfg = loadAwsIotConfig();
@@ -670,7 +676,7 @@ async function tcpTunnel(localPort, serviceName, kind = null, requestedExternalP
     const { createTcpTunnel } = await import("#tunnel-core/flows/tcp.js");
     const handle = createTcpTunnel({
         waitIfInUse: tunnelOutput.wait === true,
-        credentials: { endpoint: cfg.endpoint, clientId: cfg.clientId, ca: readFileSync(cfg.caPath), cert: readFileSync(cfg.certPath), key: readFileSync(cfg.keyPath) },
+        credentials: credentialsFor(cfg),
         localPort,
         target,
         serviceName,
@@ -689,10 +695,7 @@ async function tcpTunnel(localPort, serviceName, kind = null, requestedExternalP
     });
     handle.on('reopen_refused', printRefusedReopen);
     handle.on('control-connected', () => process.stdout.write("✅ Control-plane sealed\n"));
-    handle.on('control-fatal', ({ reason }) => {
-        process.stderr.write(`❌ Fatal control-plane error: ${reason}\n`);
-        process.exit(1);
-    });
+    handle.on('control-fatal', controlFatal);
     handle.on('closed', ({ error }) => {
         if (!error)
             return;
@@ -816,7 +819,7 @@ async function udpTunnel(targetPort, requestedExternalPort = null, targetHost = 
     process.stdout.write(`⚙️ Initializing UDP tunnel to ${targetHost}:${targetPort}…\n`);
     logger.info('cli.udp.target', { target: `${targetHost}:${targetPort}` });
     const { loadAwsIotConfig } = await import("../lib/aws-iot-config.js");
-    const { readFileSync } = await import("node:fs");
+    const { credentialsFor } = await import("../lib/keys.js");
     let cfg;
     try {
         cfg = loadAwsIotConfig();
@@ -831,7 +834,7 @@ async function udpTunnel(targetPort, requestedExternalPort = null, targetHost = 
     const { createUdpTunnel } = await import("#tunnel-core/flows/udp.js");
     const handle = createUdpTunnel({
         waitIfInUse: tunnelOutput.wait === true,
-        credentials: { endpoint: cfg.endpoint, clientId: cfg.clientId, ca: readFileSync(cfg.caPath), cert: readFileSync(cfg.certPath), key: readFileSync(cfg.keyPath) },
+        credentials: credentialsFor(cfg),
         targetPort,
         targetHost,
         requestedExternalPort,
@@ -849,10 +852,7 @@ async function udpTunnel(targetPort, requestedExternalPort = null, targetHost = 
     handle.on('reopen_refused', printRefusedReopen);
     handle.on('control-connected', () => process.stdout.write("✅ Control-plane sealed\n"));
     handle.on('control-offline', ({ reason }) => process.stderr.write(`[mqtt] Control-plane connection lost: ${reason}\n`));
-    handle.on('control-fatal', ({ reason }) => {
-        process.stderr.write(`❌ Fatal control-plane error: ${reason}\n`);
-        process.exit(1);
-    });
+    handle.on('control-fatal', controlFatal);
     handle.on('closed', ({ error }) => {
         if (!error)
             return;

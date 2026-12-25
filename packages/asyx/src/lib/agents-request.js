@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { loadAwsIotConfig } from './aws-iot-config.js';
+import { credentialsFor, tlsOptions, connectionMaker } from './keys.js';
 export class RequestFailed extends Error {
     constructor(code, message) { super(message); this.name = 'RequestFailed'; this.code = code; }
 }
@@ -19,7 +19,8 @@ export function computerCredentials() {
         const c = loadAwsIotConfig();
         if (!c.clientId.startsWith('cli_'))
             throw new Error('not a computer');
-        return { id: c.clientId, endpoint: c.endpoint, ca: readFileSync(c.caPath), cert: readFileSync(c.certPath), key: readFileSync(c.keyPath) };
+        const { clientId: id, endpoint, tls } = credentialsFor(c);
+        return { id, endpoint, tls };
     }
     catch {
         throw failed('not_set_up');
@@ -29,19 +30,25 @@ export function computerCredentials() {
             process.env.ASYX_CLIENT_ID = before;
     }
 }
-async function mqttConnect(options) {
+async function mqttConnect(options, open) {
     const { default: mqtt } = await import('mqtt');
-    return mqtt.connect(options);
+    return open ? new mqtt.MqttClient(open, options) : mqtt.connect(options);
 }
-export async function askAsComputer({ group, op, message }, { credentials = computerCredentials, connect = mqttConnect, timeoutMs = 30_000 } = {}) {
+export function askAsComputer({ group, op, message, requestId = `${group}-${randomUUID()}` }, options = {}) {
+    return ask({ base: (id) => `asyx/agents/clients/${id}`, command: `cmd/${group}/${op}`, type: `${group}_${op}`, refused: 'agents_off', message, requestId }, options);
+}
+export function askOnIdentityTopic({ op, message = {}, requestId = `identity-${randomUUID()}` }, options = {}) {
+    return ask({ base: (id) => `asyx/tunnel/clients/${id}`, command: `cmd/identity/${op}`, type: `identity_${op}`, refused: 'no_answer', message, requestId }, options);
+}
+async function ask({ base, command, type, refused, message, requestId }, { credentials = computerCredentials, connect = mqttConnect, timeoutMs = 30_000 } = {}) {
     const me = credentials();
-    const own = `asyx/agents/clients/${me.id}`;
-    const requestId = `${group}-${randomUUID()}`;
+    const own = base(me.id);
+    const open = connectionMaker(me);
     const client = await connect({
-        protocol: 'mqtts', host: me.endpoint, servername: me.endpoint, port: 443, ALPNProtocols: ['x-amzn-mqtt-ca'], ca: me.ca, cert: me.cert, key: me.key,
+        protocol: 'mqtts', host: me.endpoint, servername: me.endpoint, port: 443, ALPNProtocols: ['x-amzn-mqtt-ca'], ...(open ? {} : tlsOptions(me)),
         clientId: `${me.id}_agents_${randomBytes(4).toString('hex')}`,
         clean: true, reconnectPeriod: 0, connectTimeout: 10_000, keepalive: 30,
-    });
+    }, open);
     let timer;
     try {
         return await new Promise((resolve, reject) => {
@@ -50,9 +57,10 @@ export async function askAsComputer({ group, op, message }, { credentials = comp
             let reached = false;
             client.stream?.once?.('secureConnect', () => { reached = true; });
             timer = setTimeout(() => reject(failed(step === 'connecting' ? 'unreachable' : 'no_answer')), timeoutMs);
-            client.on('error', (e) => { lost = e; if (e?.code === 5 || /alert (bad |unsupported |revoked |expired |unknown )?certificate|certificate (revoked|expired|unknown)/i.test(e?.message || ''))
+            client.on('error', (e) => { lost = e; if (e?.name === 'KeyError')
+                reject(e); if (e?.code === 5 || /alert (bad |unsupported |revoked |expired |unknown )?certificate|certificate (revoked|expired|unknown)/i.test(e?.message || ''))
                 reject(failed('not_approved')); });
-            client.on('close', () => reject(failed(lost ? 'unreachable' : { connecting: reached ? 'not_approved' : 'unreachable', subscribing: 'agents_off' }[step] || 'no_answer')));
+            client.on('close', () => reject(failed(lost ? 'unreachable' : { connecting: reached ? 'not_approved' : 'unreachable', subscribing: refused }[step] || 'no_answer')));
             client.on('message', (topic, payload) => {
                 let body;
                 try {
@@ -69,11 +77,11 @@ export async function askAsComputer({ group, op, message }, { credentials = comp
                 client.subscribe(`${own}/evt/ack`, { qos: 1 }, (e, granted) => {
                     if (e || !granted?.length || granted.some((g) => g.qos === 128)) {
                         if (!lost)
-                            reject(failed('agents_off'));
+                            reject(failed(refused));
                         return;
                     }
                     step = 'asking';
-                    client.publish(`${own}/cmd/${group}/${op}`, JSON.stringify({ type: `${group}_${op}`, v: 1, ...message, requestId, instanceId: requestId }), { qos: 1, retain: false });
+                    client.publish(`${own}/${command}`, JSON.stringify({ type, v: 1, ...message, requestId, instanceId: requestId }), { qos: 1, retain: false });
                 });
             });
         });

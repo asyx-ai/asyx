@@ -1,5 +1,6 @@
 import { EXIT } from '../lib/naming.js';
 import { keepPrivate } from '../lib/private-modes.js';
+import { keyStorageOf } from '../lib/keys.js';
 const USAGE = 'Usage: asyx agent create [--name <name>] [--app <id>] [--request-id <id>] [--json]\n       asyx agent list [--json]\n       asyx agent renew <id> [--json]\n       asyx agent rekey <id> [--json]';
 const STATUS_USAGE = 'Usage: asyx status [--json]';
 export function parse(args, valued = []) {
@@ -30,12 +31,12 @@ export function partBCode(e) {
     return { not_approved: 'not_an_active_computer', bad_answer: 'internal_error' }[e.code] || e.code || 'internal_error';
 }
 export function failed(e, json, { out, err }, partB = false) {
-    const { appId, ontys, computerId, computerName, limit, plan } = e;
+    const { appId, ontys, computerId, computerName, limit, plan, planKind } = e;
     const error = partB ? partBCode(e) : e.code || 'failed';
     const reason = e.reason && e.reason !== error ? { reason: e.reason } : {};
     const approval = partB && e.link ? { link: e.link, code: e.approvalCode } : {};
     if (json)
-        out(JSON.stringify({ ok: false, error, ...reason, message: e.message, ...approval, ...(partB ? { limit, plan } : {}), appId, ontys, computerId, computerName }));
+        out(JSON.stringify({ ok: false, error, ...reason, message: e.message, ...approval, ...(partB ? { limit, plan } : {}), ...(planKind ? { kind: planKind } : {}), appId, ontys, computerId, computerName }));
     else
         err([e.message, ...(e.link ? [`  ${e.link}`, ...(e.approvalCode ? [`  code ${e.approvalCode}`] : [])] : []), ...(e.code === 'app_needed' && Array.isArray(ontys) ? ontys.map((s) => `  ${s.appId}  ${s.name}`) : [])].join('\n'));
     return EXIT.FAILED;
@@ -54,7 +55,7 @@ export async function cmdAgentCreate(args, { home, transport, timeoutMs, waitFor
     try {
         const agent = await createAgent({ name: o.name, app: o.app, ...(requestId !== undefined ? { requestId } : {}), home, transport, timeoutMs, waitForAgentsMs, onWait: waiting(err) });
         if (o.json)
-            out(JSON.stringify({ ok: true, agentId: agent.id, ...(agent.appId ? { appId: agent.appId } : {}), name: agent.name, computerId: agent.computerId, dir: agent.dir, ...(requestId !== undefined ? { repeated: agent.repeated === true } : {}) }));
+            out(JSON.stringify({ ok: true, agentId: agent.id, ...(agent.appId ? { appId: agent.appId } : {}), name: agent.name, computerId: agent.computerId, dir: agent.dir, key_storage: keyStorageOf(agent.dir), ...(requestId !== undefined ? { repeated: agent.repeated === true } : {}) }));
         else
             out(`${agent.name} ${agent.repeated ? 'was made already' : 'created'} (${agent.id}).\nIts key and certificate: ${agent.dir} (only on this computer)${agent.appId ? `\nIt belongs to the app ${agent.appId}.` : ''}`);
         return EXIT.OK;
@@ -76,7 +77,7 @@ export async function cmdAgentList(args, { home, transport, timeoutMs, out = con
     const { listAgents } = await import('@asyx/agent');
     const agents = await listAgents({ home, transport, timeoutMs });
     if (o.json)
-        out(JSON.stringify({ ok: true, agents: agents.map(({ id, ...a }) => ({ agentId: id, ...a })) }));
+        out(JSON.stringify({ ok: true, agents: agents.map(({ id, ...a }) => ({ agentId: id, ...a, key_storage: keyStorageOf(a.dir) })) }));
     else if (!agents.length)
         out('No agent on this computer. asyx agent create makes one.');
     else
@@ -105,16 +106,22 @@ export async function cmdNewCertificate(word, what, usage, args, { home, transpo
     try {
         const c = await call(id, { home, transport, timeoutMs, waitForAgentsMs, onWait: what === 'renew' ? stillRefused(err) : waiting(err) });
         if (o.json)
-            out(JSON.stringify({ ok: true, [kind.field]: c.id, dir: c.dir, notBefore: c.notBefore, notAfter: c.notAfter }));
+            out(JSON.stringify({ ok: true, [kind.field]: c.id, dir: c.dir, key_storage: keyStorageOf(c.dir), notBefore: c.notBefore, notAfter: c.notAfter }));
         else
             out(`${kind.who(c.id)} has a new key, made on this computer, and a new ${certificateLine(c)}.\nThe certificate before it no longer works. ${kind.same}`);
         return EXIT.OK;
     }
     catch (e) {
-        return failed(e, o.json, { out, err });
+        return failed(word === 'app' ? appKeyRefusal(e) : e, o.json, { out, err });
     }
 }
+function appKeyRefusal(e) {
+    if (e?.code !== 'key_run_setup' || e.appKeyHere !== true)
+        return e;
+    return Object.assign(new Error("This app's key does not work on this Mac. Run asyx setup: it gives the app a new key under the same id."), { code: 'app_not_here', reason: 'key_run_setup' });
+}
 const WORDS = { yes: 'yes', no: 'no', unknown: 'not known' };
+export const KEY_WORDS = { enclave: "key in this Mac's Secure Enclave", file: 'key in a file' };
 export async function cmdStatus(args, { home, transport, timeoutMs, waitForAgentsMs, out = console.log, err = console.error } = {}) {
     const o = parse(args);
     if (o.error) {
@@ -130,7 +137,7 @@ export async function cmdStatus(args, { home, transport, timeoutMs, waitForAgent
     ] : [];
     const asked = s.error && s.approved === 'unknown' ? EXIT.FAILED : EXIT.OK;
     if (o.json) {
-        const certificates = kept.map(({ id, name, state, notBefore, notAfter }) => ({ id, name, state, notBefore, notAfter }));
+        const certificates = kept.map(({ id, name, state, notBefore, notAfter, dir }) => ({ id, name, state, notBefore, notAfter, key_storage: keyStorageOf(dir) }));
         out(JSON.stringify({ ...s, ...(certificates.length ? { certificates } : {}) }));
         return asked;
     }
@@ -139,8 +146,9 @@ export async function cmdStatus(args, { home, transport, timeoutMs, waitForAgent
         return EXIT.OK;
     }
     out(`Computer:              ${s.computerId}\nApproved:              ${WORDS[s.approved]}\nAgents on:             ${WORDS[s.agents]}\nOnty plan:             ${WORDS[s.ontyPlan]}`);
+    out(s.key_storage === 'enclave' ? "Keys: in this Mac's Secure Enclave" : 'Keys: in files');
     for (const o of kept)
-        out(identityLine(o));
+        out(`${identityLine(o)}  ${KEY_WORDS[keyStorageOf(o.dir)]}`);
     if (s.error)
         err(s.error.message);
     else if (s.approved === 'yes' && s.ontyPlan === 'no')
@@ -149,6 +157,8 @@ export async function cmdStatus(args, { home, transport, timeoutMs, waitForAgent
         out('Turn Agents on for this computer on the Computers page of the Asyx console.');
     else if (s.approved === 'yes' && s.agents === 'no')
         out('Turn Agents on for this computer in the Asyx console.');
+    if (s.ontyHint)
+        out(s.ontyHint);
     return asked;
 }
 export default async function cmdAgent(argv, opts) {

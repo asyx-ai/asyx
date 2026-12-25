@@ -5,6 +5,7 @@ import path from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { EXIT } from '../lib/naming.js';
+import { launcherAt } from '../lib/launcher.js';
 import { currentOf, installOf, npmFolderWritable } from '../lib/upgrade.js';
 const USAGE = 'Usage: asyx uninstall [--yes] [--remove-keys] [--json]\n       --yes            remove asyx without that question\n       --remove-keys    also remove ~/.asyx: the keys of this Computer, its apps, Onty and its agents';
 const COMPUTERS_PAGE = 'https://www.asyx.ai/console/devices';
@@ -67,7 +68,7 @@ export function keysIn(folder) {
         ...of('agents', 'agent', named('the key of the agent')),
     ];
 }
-function processes() {
+export function processes() {
     const out = execFileSync('ps', ['-axww', '-o', 'pid=,uid=,command='], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, LC_ALL: 'en_US.UTF-8' } });
     const list = out.split('\n').flatMap((l) => { const m = /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(l); return m ? [{ pid: Number(m[1]), mine: Number(m[2]) === process.getuid(), command: m[3] }] : []; });
     if (!list.length)
@@ -153,12 +154,13 @@ async function uninstall(argv, { home = os.homedir(), env = process.env, install
     const onty = [path.join(home, '.onty'), path.join(home, '.local', 'bin', 'onty')].filter(kindOf);
     const hasStarter = kindOf(starter);
     const ours = Boolean(hasStarter) && isStarter(starter, runtime);
+    const launcher = Boolean(hasStarter) && !ours && launcherAt(starter).kind === 'own';
     const program = how === 'script' ? [runtime, ...(ours ? [starter] : [])].filter(kindOf) : [];
     const hasKeys = Boolean(kindOf(folder));
     const keys = keysIn(folder);
     const { clientId } = readObject(path.join(folder, 'device.json'));
-    const stays = [...(how === 'script' ? (hasStarter && !ours ? [starter] : []) : [PACKAGE, ...(kindOf(runtime) ? [runtime] : [])]), ...onty];
-    const nothing = () => { result.kept = [...program, ...(hasKeys ? [folder] : []), ...stays]; };
+    const stays = [...(how === 'script' ? (hasStarter && !ours && !launcher ? [starter] : []) : [PACKAGE, ...(kindOf(runtime) ? [runtime] : [])]), ...onty];
+    const nothing = () => { result.kept = [...program, ...(launcher ? [starter] : []), ...(hasKeys ? [folder] : []), ...stays]; };
     const refused = () => {
         let running;
         try {
@@ -190,6 +192,8 @@ async function uninstall(argv, { home = os.homedir(), env = process.env, install
         say(`asyx ${currentOf(install)} was installed with npm, so npm removes it. Run this line when asyx uninstall has ended:\n  ${npmLine}`);
     else
         say(`This asyx, in ${short(PACKAGE)}, was installed neither with the install script nor with npm install -g. Remove it the way it was installed.`);
+    if (launcher)
+        say(`${short(starter)}, the launcher asyx get onty wrote, goes too.`);
     let keysToo = false;
     if (hasKeys) {
         say([`${short(folder)} holds what Asyx knows this computer by. With it go:`, ...keys.map((k) => `  ${k}`), `  and everything else in ${short(folder)}`, 'Asyx has no copy of these keys.',
@@ -225,6 +229,8 @@ async function uninstall(argv, { home = os.homedir(), env = process.env, install
             result.kept.push(folder);
         else
             result.already_gone.push(folder);
+        if (launcher)
+            take(starter);
         if (how === 'script') {
             if (!hasStarter)
                 result.already_gone.push(starter);
@@ -255,7 +261,7 @@ async function uninstall(argv, { home = os.homedir(), env = process.env, install
         say(`Already gone: ${result.already_gone.map(short).join(', ')}`);
     if (hasKeys && !keysToo)
         say(`${short(folder)} stays, with its keys. To remove it later: rm -rf ~/.asyx`);
-    if (how === 'script' && hasStarter && !ours)
+    if (how === 'script' && hasStarter && !ours && !launcher)
         say(`${short(starter)} stays: it does not start the asyx in ~/.asyx-runtime.`);
     if (how !== 'script' && kindOf(runtime))
         say(namesIn(path.join(runtime, 'versions')).length ? `~/.asyx-runtime stays: it holds an asyx from the install script. To remove that one: ${short(starter)} uninstall` : "~/.asyx-runtime stays: it holds asyx's settings for upgrades.");

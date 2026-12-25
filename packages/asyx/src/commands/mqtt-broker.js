@@ -1,5 +1,6 @@
 import { AwsIotTransport } from "@asyx/mqtt-broker-aws";
 import { controlWildcard } from "@asyx/mqtt-client";
+import { brokerTls } from "../lib/keys.js";
 export default async function mqttBroker() {
     const subcommand = process.argv[4];
     if (!subcommand || subcommand === "help") {
@@ -17,7 +18,7 @@ export default async function mqttBroker() {
 async function probe() {
     try {
         console.log("🔍 Probing AWS IoT Core configuration...");
-        const transport = new AwsIotTransport();
+        const transport = new AwsIotTransport(undefined, brokerTls);
         await transport.connect({ clientId: "dummy" });
         const config = transport.getConfig();
         if (!config) {
