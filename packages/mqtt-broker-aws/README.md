@@ -43,7 +43,9 @@ Create `~/.asyx/config.json`:
 import { AwsIotTransport } from "@asyx/mqtt-broker-aws";
 import { AsyxMqttClient } from "@asyx/mqtt-client";
 
-const transport = new AwsIotTransport();
+// The transport reads no key: the caller gives it the TLS secure context of the identity it connects as.
+// cfg is the loaded configuration; cfg.dir is the identity's folder.
+const transport = new AwsIotTransport(logger, { secureContext: (cfg) => mySecureContext(cfg) });
 const client = new AsyxMqttClient(transport, { clientId: "cli_ABC123DEF456" });
 
 await client.core.connect({ clientId: "cli_ABC123DEF456" });

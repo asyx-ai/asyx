@@ -1,0 +1,113 @@
+package agent
+
+import (
+	"context"
+	"crypto/x509"
+	"encoding/json"
+	"encoding/pem"
+	"os"
+	"path/filepath"
+	"regexp"
+	"time"
+)
+
+// kind is what an Onty and an agent have of their own.
+type kind struct {
+	folder, file                    string
+	id                              *regexp.Regexp
+	notHere, noKey, broken, stopped *Error
+}
+
+var onty = kind{
+	folder: "apps", file: "app.json", id: regexp.MustCompile(`^app_[0-9A-F]{12}$`),
+	notHere: &Error{Code: CodeAppNotHere, Message: "This Onty is not on this computer. asyx app list shows the ones that are."},
+	noKey:   &Error{Code: CodeKeyMissing, Message: "Onty's key is missing on this computer, so its identity cannot be used here. Remove this Onty in the Asyx console and create it again. Removing it also removes its agents."},
+	broken:  &Error{Code: CodeAppNotHere, Message: "Files of this Onty's identity are missing or broken on this computer. Run asyx app create again with the same ref: it gives the same identity and puts them back."},
+	stopped: &Error{Code: CodeAppStopped, Message: "Asyx does not accept Onty's certificate now. Agents are off for this computer, or the computer or this Onty was removed. asyx status says how the computer stands, and asyx app list shows its apps."},
+}
+
+var anAgent = kind{
+	folder: "agents", file: "agent.json", id: regexp.MustCompile(`^agent_[0-9A-F]{12}$`),
+	notHere: &Error{Code: CodeAgentNotHere, Message: "This agent is not on this computer."},
+	noKey:   &Error{Code: CodeKeyMissing, Message: "This agent's key is missing on this computer, so its identity cannot be used here. Remove this agent in the Asyx console and create a new one."},
+	broken:  &Error{Code: CodeAgentNotHere, Message: "Files of this agent's identity are missing or broken on this computer. Remove this agent in the Asyx console and create a new one."},
+	stopped: &Error{Code: CodeAgentStopped, Message: "Asyx does not accept this agent's certificate now. The agent is paused or was removed, its Onty was removed, Agents are off for this computer, or the computer was removed. Open the page Agents in the Asyx console to see which."},
+}
+
+// identity is what an Onty or an agent connects with.
+type identity struct {
+	id, dir, endpoint string
+	key               *ownKey
+	chain             [][]byte
+	leaf              *x509.Certificate
+	roots             *x509.CertPool
+}
+
+// betweenReads is the moment a key and a certificate that do not fit are given before they are read again.
+var betweenReads = func(ctx context.Context) { sleep(ctx, 100*time.Millisecond) }
+
+// identity reads an identity's files. A key and a certificate that do not belong together may be in the middle of being replaced, so
+// they are read once more. It takes no lock and writes nothing.
+func (c *Client) identity(ctx context.Context, k *kind, id string) (*identity, error) {
+	if !k.id.MatchString(id) {
+		return nil, k.notHere
+	}
+	own, fits, refusal := k.read(filepath.Join(c.home(), ".asyx", k.folder, id), id)
+	if refusal == nil && !fits {
+		betweenReads(ctx)
+		own, fits, refusal = k.read(own.dir, id)
+	}
+	if refusal != nil {
+		return nil, refusal
+	}
+	if !fits {
+		return nil, unreachable // as @asyx/agent says it
+	}
+	return own, nil
+}
+
+func (k *kind) read(dir, id string) (own *identity, fits bool, refusal *Error) {
+	file := func(name string) []byte {
+		content, _ := os.ReadFile(filepath.Join(dir, name)) // one that cannot be read is as one that is not there
+		return content
+	}
+	if object(file(k.file))["status"] != "active" {
+		return nil, false, k.notHere
+	}
+	key := readKey(dir, id)
+	if key == nil {
+		return nil, false, k.noKey
+	}
+	endpoint, _ := object(file("manifest.json"))["endpoint"].(string)
+	chain := certificates(file("device.pem.crt"))
+	root := file("AmazonRootCA1.pem")
+	if endpoint == "" || len(chain) == 0 || len(root) == 0 {
+		return nil, false, k.broken
+	}
+	leaf, err := x509.ParseCertificate(chain[0])
+	if err != nil {
+		return nil, false, k.broken
+	}
+	roots := x509.NewCertPool()
+	roots.AppendCertsFromPEM(root) // without one in it no server is accepted
+	own = &identity{id: id, dir: dir, endpoint: endpoint, key: key, chain: chain, leaf: leaf, roots: roots}
+	return own, key.fits(leaf), nil
+}
+
+// object reads a JSON object; nil when it is none. A map and not a struct: encoding/json takes AUD for a field named aud.
+func object(text []byte) map[string]any {
+	var o map[string]any
+	if json.Unmarshal(text, &o) != nil {
+		return nil
+	}
+	return o
+}
+
+func certificates(text []byte) (chain [][]byte) {
+	for block, rest := pem.Decode(text); block != nil; block, rest = pem.Decode(rest) {
+		if block.Type == "CERTIFICATE" {
+			chain = append(chain, block.Bytes)
+		}
+	}
+	return chain
+}

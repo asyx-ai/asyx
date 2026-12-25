@@ -1,4 +1,7 @@
 import { Transport, PublishPacket, SubAck, Message, ConnectOptions } from "@asyx/mqtt-core";
+import type { AwsIotConfig } from "./config.js";
+import type { SecureContext } from "node:tls";
+import type { Duplex } from "node:stream";
 export declare class WaitForConnectError extends Error {
     reason: 'timeout' | 'terminated';
     constructor(reason: 'timeout' | 'terminated');
@@ -9,6 +12,10 @@ type LoggerLike = {
     warn: (m: string, f?: any) => void;
     error: (m: string, f?: any) => void;
 };
+export interface AwsIotTransportTls {
+    secureContext?: (cfg: AwsIotConfig) => SecureContext | Promise<SecureContext>;
+    connection?: (cfg: AwsIotConfig) => Duplex | undefined;
+}
 export declare class AwsIotTransport implements Transport {
     private client?;
     private onMsg?;
@@ -27,7 +34,8 @@ export declare class AwsIotTransport implements Transport {
     private _lastMqttError;
     private _mqttTraceEnabled;
     private _sessionClientId?;
-    constructor(logger?: LoggerLike);
+    private tls?;
+    constructor(logger?: LoggerLike, tls?: AwsIotTransportTls);
     getLastMqttError(): {
         event: string;
         code?: number | string;
@@ -50,6 +58,7 @@ export declare class AwsIotTransport implements Transport {
     isControlPlaneConnected(): boolean;
     waitForConnect(timeoutMs?: number): Promise<void>;
     forceReconnect(): Promise<void>;
+    private _open;
     private recreateClient;
 }
 export {};

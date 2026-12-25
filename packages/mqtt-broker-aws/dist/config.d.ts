@@ -3,7 +3,7 @@ export interface AwsIotConfig {
     region: string;
     clientId: string;
     certPath: string;
-    keyPath: string;
     caPath: string;
+    dir: string;
 }
 export declare function loadAwsIotConfig(): AwsIotConfig;

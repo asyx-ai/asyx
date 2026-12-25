@@ -1,0 +1,21 @@
+{
+  "about": "The public keys of the signed cases. Their private keys were thrown away when the cases were made: a new signed case needs a new key, added here.",
+  "keys": {
+    "key-1": {
+      "kty": "RSA",
+      "n": "5HkJf6k-Not744fIelqQ25ORqRpQ0IwwA3QphD08AXcIBg5Gp_5EddEFg-4xH08JrbiPNHoxTPKneWS2hC5gectQE2ITzpPuUjVTJ5dwtd7KFCFY1VAF0PqV8RYq89GcIkZRBKfnsDVSaBUP2teDgnT8FNjgirQBp9uvnEoLOiYvPMzZqeIeTTQUWol8Z-CVH9sTDN_5DQDVlZxmDbd0_jd5VzKZixRacxbwKUqiSlq-9BUfn3QksMUVqsb60NAmciMlwBCyIQsw1hS_FZaX8M3YjW6bNPNQ4RwMIb3r-ecMZwK7fPLXA9r5nNWxzcJq1K64NRNwDNfg1ud_2G1jJQ",
+      "e": "AQAB",
+      "kid": "key-1",
+      "use": "sig",
+      "alg": "RS256"
+    },
+    "key-2": {
+      "kty": "RSA",
+      "n": "0eF56t_QSUVAQjfuEVA2CV21UrkF9WITRD9e5vIBSJbkLgXG08Zrn7VRtFd4dVfaQTUH1byikL3CHOb64oIWoMAfNsXT-xTpSJom12KEa2OMRlGdBGpB3cp6-8K3I5P3vizl-ahH3AfEY_B8lVBKk1e68yuSkSKnsdQas6xj8y-mIJHjYPPY_V98NoGg0_HRGaSOrPsZteNY6t3akB6sSJ4yAxz2181J-JTnFzN75XHfDVJDYLvUgx4JGbqw4GUKV7_H3LxOyteytmN18AjiDABuBVayDPk6y6Q46Uo7YEv8aT1ndu5I2lHWA0ovZ7I0XA5FfncA3MjAXRFEV0HnKw",
+      "e": "AQAB",
+      "kid": "key-2",
+      "use": "sig",
+      "alg": "RS256"
+    }
+  }
+}

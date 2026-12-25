@@ -1,0 +1,1181 @@
+{
+  "about": "An agent's token is held in memory. Each case is one process: after is the number of seconds since time, and connections what is opened in that step (an empty list: nothing is).",
+  "cases": [
+    {
+      "name": "it is given again until Asyx's time to ask again, and from then a new one is asked for",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": true,
+                    "agentId": "agent_0A1B2C3D4E5F",
+                    "appId": "app_0A1B2C3D4E5F",
+                    "token": "token one",
+                    "expiresAt": "2026-12-02T00:00:00.000Z",
+                    "renewAt": "2026-12-01T18:00:00.000Z"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "agentId": "agent_0A1B2C3D4E5F",
+              "appId": "app_0A1B2C3D4E5F",
+              "token": "token one",
+              "expiresAt": "2026-12-02T00:00:00.000Z",
+              "renewAt": "2026-12-01T18:00:00.000Z"
+            }
+          }
+        },
+        {
+          "after": 21540,
+          "connections": [],
+          "expect": {
+            "result": {
+              "agentId": "agent_0A1B2C3D4E5F",
+              "appId": "app_0A1B2C3D4E5F",
+              "token": "token one",
+              "expiresAt": "2026-12-02T00:00:00.000Z",
+              "renewAt": "2026-12-01T18:00:00.000Z"
+            }
+          }
+        },
+        {
+          "after": 21600,
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": true,
+                    "agentId": "agent_0A1B2C3D4E5F",
+                    "appId": "app_0A1B2C3D4E5F",
+                    "token": "token two",
+                    "expiresAt": "2026-12-02T06:00:00.000Z",
+                    "renewAt": "2026-12-02T00:00:00.000Z"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "agentId": "agent_0A1B2C3D4E5F",
+              "appId": "app_0A1B2C3D4E5F",
+              "token": "token two",
+              "expiresAt": "2026-12-02T06:00:00.000Z",
+              "renewAt": "2026-12-02T00:00:00.000Z"
+            }
+          }
+        },
+        {
+          "after": 21660,
+          "connections": [],
+          "expect": {
+            "result": {
+              "agentId": "agent_0A1B2C3D4E5F",
+              "appId": "app_0A1B2C3D4E5F",
+              "token": "token two",
+              "expiresAt": "2026-12-02T06:00:00.000Z",
+              "renewAt": "2026-12-02T00:00:00.000Z"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "both times are Asyx's, whatever they are",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": true,
+                    "agentId": "agent_0A1B2C3D4E5F",
+                    "appId": "app_0A1B2C3D4E5F",
+                    "token": "token one",
+                    "expiresAt": "2026-12-01T15:00:00.000Z",
+                    "renewAt": "2026-12-01T13:00:00.000Z"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "agentId": "agent_0A1B2C3D4E5F",
+              "appId": "app_0A1B2C3D4E5F",
+              "token": "token one",
+              "expiresAt": "2026-12-01T15:00:00.000Z",
+              "renewAt": "2026-12-01T13:00:00.000Z"
+            }
+          }
+        },
+        {
+          "after": 3600,
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": true,
+                    "agentId": "agent_0A1B2C3D4E5F",
+                    "appId": "app_0A1B2C3D4E5F",
+                    "token": "token two",
+                    "expiresAt": "2026-12-02T01:00:00.000Z",
+                    "renewAt": "2026-12-01T19:00:00.000Z"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "agentId": "agent_0A1B2C3D4E5F",
+              "appId": "app_0A1B2C3D4E5F",
+              "token": "token two",
+              "expiresAt": "2026-12-02T01:00:00.000Z",
+              "renewAt": "2026-12-01T19:00:00.000Z"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "without a network the held one is given until it ends, and then no more",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": true,
+                    "agentId": "agent_0A1B2C3D4E5F",
+                    "appId": "app_0A1B2C3D4E5F",
+                    "token": "token one",
+                    "expiresAt": "2026-12-02T00:00:00.000Z",
+                    "renewAt": "2026-12-01T18:00:00.000Z"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "agentId": "agent_0A1B2C3D4E5F",
+              "appId": "app_0A1B2C3D4E5F",
+              "token": "token one",
+              "expiresAt": "2026-12-02T00:00:00.000Z",
+              "renewAt": "2026-12-01T18:00:00.000Z"
+            }
+          }
+        },
+        {
+          "after": 28800,
+          "connections": [
+            {
+              "at": "reach",
+              "does": "nobody listens"
+            }
+          ],
+          "expect": {
+            "result": {
+              "agentId": "agent_0A1B2C3D4E5F",
+              "appId": "app_0A1B2C3D4E5F",
+              "token": "token one",
+              "expiresAt": "2026-12-02T00:00:00.000Z",
+              "renewAt": "2026-12-01T18:00:00.000Z"
+            }
+          }
+        },
+        {
+          "after": 43200,
+          "connections": [
+            {
+              "at": "reach",
+              "does": "nobody listens"
+            }
+          ],
+          "expect": {
+            "refusal": {
+              "code": "unreachable",
+              "words": "Asyx cannot be reached. Check the network connection and try again."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "when no answer comes in time the held one is given until it ends",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": true,
+                    "agentId": "agent_0A1B2C3D4E5F",
+                    "appId": "app_0A1B2C3D4E5F",
+                    "token": "token one",
+                    "expiresAt": "2026-12-02T00:00:00.000Z",
+                    "renewAt": "2026-12-01T18:00:00.000Z"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "agentId": "agent_0A1B2C3D4E5F",
+              "appId": "app_0A1B2C3D4E5F",
+              "token": "token one",
+              "expiresAt": "2026-12-02T00:00:00.000Z",
+              "renewAt": "2026-12-01T18:00:00.000Z"
+            }
+          }
+        },
+        {
+          "after": 28800,
+          "timeoutMs": 700,
+          "connections": [
+            {
+              "at": "publish",
+              "does": "nothing"
+            }
+          ],
+          "expect": {
+            "result": {
+              "agentId": "agent_0A1B2C3D4E5F",
+              "appId": "app_0A1B2C3D4E5F",
+              "token": "token one",
+              "expiresAt": "2026-12-02T00:00:00.000Z",
+              "renewAt": "2026-12-01T18:00:00.000Z"
+            }
+          }
+        },
+        {
+          "after": 43200,
+          "timeoutMs": 700,
+          "connections": [
+            {
+              "at": "publish",
+              "does": "nothing"
+            }
+          ],
+          "expect": {
+            "refusal": {
+              "code": "unreachable",
+              "words": "Asyx did not answer in time. Try again."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "after the refusal agent_paused the held one is given no more, also without a network",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": true,
+                    "agentId": "agent_0A1B2C3D4E5F",
+                    "appId": "app_0A1B2C3D4E5F",
+                    "token": "token one",
+                    "expiresAt": "2026-12-02T00:00:00.000Z",
+                    "renewAt": "2026-12-01T18:00:00.000Z"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "agentId": "agent_0A1B2C3D4E5F",
+              "appId": "app_0A1B2C3D4E5F",
+              "token": "token one",
+              "expiresAt": "2026-12-02T00:00:00.000Z",
+              "renewAt": "2026-12-01T18:00:00.000Z"
+            }
+          }
+        },
+        {
+          "after": 25200,
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": false,
+                    "error": "agent_paused",
+                    "message": "This agent is paused. Resume it in the Asyx console."
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "refusal": {
+              "code": "refused",
+              "reason": "agent_paused",
+              "words": "This agent is paused. Resume it in the Asyx console."
+            }
+          }
+        },
+        {
+          "after": 25260,
+          "connections": [
+            {
+              "at": "reach",
+              "does": "nobody listens"
+            }
+          ],
+          "expect": {
+            "refusal": {
+              "code": "unreachable",
+              "words": "Asyx cannot be reached. Check the network connection and try again."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "after the refusal no_onty the held one is given no more, also without a network",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": true,
+                    "agentId": "agent_0A1B2C3D4E5F",
+                    "appId": "app_0A1B2C3D4E5F",
+                    "token": "token one",
+                    "expiresAt": "2026-12-02T00:00:00.000Z",
+                    "renewAt": "2026-12-01T18:00:00.000Z"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "agentId": "agent_0A1B2C3D4E5F",
+              "appId": "app_0A1B2C3D4E5F",
+              "token": "token one",
+              "expiresAt": "2026-12-02T00:00:00.000Z",
+              "renewAt": "2026-12-01T18:00:00.000Z"
+            }
+          }
+        },
+        {
+          "after": 25200,
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": false,
+                    "error": "no_onty",
+                    "message": "This agent belongs to no Onty, so there is no token for it."
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "refusal": {
+              "code": "refused",
+              "reason": "no_onty",
+              "words": "This agent belongs to no Onty, so there is no token for it."
+            }
+          }
+        },
+        {
+          "after": 25260,
+          "connections": [
+            {
+              "at": "reach",
+              "does": "nobody listens"
+            }
+          ],
+          "expect": {
+            "refusal": {
+              "code": "unreachable",
+              "words": "Asyx cannot be reached. Check the network connection and try again."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "after the refusal agents_off the held one is given no more, also without a network",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": true,
+                    "agentId": "agent_0A1B2C3D4E5F",
+                    "appId": "app_0A1B2C3D4E5F",
+                    "token": "token one",
+                    "expiresAt": "2026-12-02T00:00:00.000Z",
+                    "renewAt": "2026-12-01T18:00:00.000Z"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "agentId": "agent_0A1B2C3D4E5F",
+              "appId": "app_0A1B2C3D4E5F",
+              "token": "token one",
+              "expiresAt": "2026-12-02T00:00:00.000Z",
+              "renewAt": "2026-12-01T18:00:00.000Z"
+            }
+          }
+        },
+        {
+          "after": 25200,
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": false,
+                    "error": "agents_off",
+                    "message": "Agents are off for this computer. Turn them on in the Asyx console: https://www.asyx.ai/console/devices"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "refusal": {
+              "code": "agents_off",
+              "reason": "agents_off",
+              "words": "Agents are off for this computer. Turn them on in the Asyx console: https://www.asyx.ai/console/devices"
+            }
+          }
+        },
+        {
+          "after": 25260,
+          "connections": [
+            {
+              "at": "reach",
+              "does": "nobody listens"
+            }
+          ],
+          "expect": {
+            "refusal": {
+              "code": "unreachable",
+              "words": "Asyx cannot be reached. Check the network connection and try again."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "the refusal internal_error says nothing about the agent: it is passed on, and the held one still counts",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": true,
+                    "agentId": "agent_0A1B2C3D4E5F",
+                    "appId": "app_0A1B2C3D4E5F",
+                    "token": "token one",
+                    "expiresAt": "2026-12-02T00:00:00.000Z",
+                    "renewAt": "2026-12-01T18:00:00.000Z"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "agentId": "agent_0A1B2C3D4E5F",
+              "appId": "app_0A1B2C3D4E5F",
+              "token": "token one",
+              "expiresAt": "2026-12-02T00:00:00.000Z",
+              "renewAt": "2026-12-01T18:00:00.000Z"
+            }
+          }
+        },
+        {
+          "after": 25200,
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": false,
+                    "error": "internal_error",
+                    "message": "Something went wrong at Asyx. Ask again in a moment."
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "refusal": {
+              "code": "refused",
+              "reason": "internal_error",
+              "words": "Something went wrong at Asyx. Ask again in a moment."
+            }
+          }
+        },
+        {
+          "after": 25260,
+          "connections": [
+            {
+              "at": "reach",
+              "does": "nobody listens"
+            }
+          ],
+          "expect": {
+            "result": {
+              "agentId": "agent_0A1B2C3D4E5F",
+              "appId": "app_0A1B2C3D4E5F",
+              "token": "token one",
+              "expiresAt": "2026-12-02T00:00:00.000Z",
+              "renewAt": "2026-12-01T18:00:00.000Z"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "the refusal create_in_progress says nothing about the agent: it is passed on, and the held one still counts",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": true,
+                    "agentId": "agent_0A1B2C3D4E5F",
+                    "appId": "app_0A1B2C3D4E5F",
+                    "token": "token one",
+                    "expiresAt": "2026-12-02T00:00:00.000Z",
+                    "renewAt": "2026-12-01T18:00:00.000Z"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "agentId": "agent_0A1B2C3D4E5F",
+              "appId": "app_0A1B2C3D4E5F",
+              "token": "token one",
+              "expiresAt": "2026-12-02T00:00:00.000Z",
+              "renewAt": "2026-12-01T18:00:00.000Z"
+            }
+          }
+        },
+        {
+          "after": 25200,
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": false,
+                    "error": "create_in_progress",
+                    "message": "This agent is still being created. Ask again in a moment."
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "refusal": {
+              "code": "refused",
+              "reason": "create_in_progress",
+              "words": "This agent is still being created. Ask again in a moment."
+            }
+          }
+        },
+        {
+          "after": 25260,
+          "connections": [
+            {
+              "at": "reach",
+              "does": "nobody listens"
+            }
+          ],
+          "expect": {
+            "result": {
+              "agentId": "agent_0A1B2C3D4E5F",
+              "appId": "app_0A1B2C3D4E5F",
+              "token": "token one",
+              "expiresAt": "2026-12-02T00:00:00.000Z",
+              "renewAt": "2026-12-01T18:00:00.000Z"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "after a refused certificate the held one is given no more",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": true,
+                    "agentId": "agent_0A1B2C3D4E5F",
+                    "appId": "app_0A1B2C3D4E5F",
+                    "token": "token one",
+                    "expiresAt": "2026-12-02T00:00:00.000Z",
+                    "renewAt": "2026-12-01T18:00:00.000Z"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "agentId": "agent_0A1B2C3D4E5F",
+              "appId": "app_0A1B2C3D4E5F",
+              "token": "token one",
+              "expiresAt": "2026-12-02T00:00:00.000Z",
+              "renewAt": "2026-12-01T18:00:00.000Z"
+            }
+          }
+        },
+        {
+          "after": 25200,
+          "connections": [
+            {
+              "at": "connect",
+              "does": "close"
+            }
+          ],
+          "expect": {
+            "refusal": {
+              "code": "agent_stopped",
+              "words": "Asyx does not accept this agent's certificate now. The agent is paused or was removed, its Onty was removed, Agents are off for this computer, or the computer was removed. Open the page Agents in the Asyx console to see which."
+            }
+          }
+        },
+        {
+          "after": 25260,
+          "connections": [
+            {
+              "at": "reach",
+              "does": "nobody listens"
+            }
+          ],
+          "expect": {
+            "refusal": {
+              "code": "unreachable",
+              "words": "Asyx cannot be reached. Check the network connection and try again."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "an answer that does not fit changes nothing about the held one",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": true,
+                    "agentId": "agent_0A1B2C3D4E5F",
+                    "appId": "app_0A1B2C3D4E5F",
+                    "token": "token one",
+                    "expiresAt": "2026-12-02T00:00:00.000Z",
+                    "renewAt": "2026-12-01T18:00:00.000Z"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "agentId": "agent_0A1B2C3D4E5F",
+              "appId": "app_0A1B2C3D4E5F",
+              "token": "token one",
+              "expiresAt": "2026-12-02T00:00:00.000Z",
+              "renewAt": "2026-12-01T18:00:00.000Z"
+            }
+          }
+        },
+        {
+          "after": 25200,
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "ok": true,
+                    "token": "x"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "refusal": {
+              "code": "bad_answer",
+              "words": "Asyx gave an answer that does not fit the request. Try again."
+            }
+          }
+        },
+        {
+          "after": 25260,
+          "connections": [
+            {
+              "at": "reach",
+              "does": "nobody listens"
+            }
+          ],
+          "expect": {
+            "result": {
+              "agentId": "agent_0A1B2C3D4E5F",
+              "appId": "app_0A1B2C3D4E5F",
+              "token": "token one",
+              "expiresAt": "2026-12-02T00:00:00.000Z",
+              "renewAt": "2026-12-01T18:00:00.000Z"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "a usage goes out only with a question: while a token is held nothing is sent, and the answer has no usage",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "steps": [
+        {
+          "after": 0,
+          "call": {
+            "agent_token": {
+              "id": "agent_0A1B2C3D4E5F",
+              "usage": {
+                "format": 1,
+                "projects": [
+                  12,
+                  840,
+                  96
+                ],
+                "database": 1204
+              }
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": true,
+                    "agentId": "agent_0A1B2C3D4E5F",
+                    "appId": "app_0A1B2C3D4E5F",
+                    "token": "token one",
+                    "expiresAt": "2026-12-02T00:00:00.000Z",
+                    "renewAt": "2026-12-01T18:00:00.000Z",
+                    "usage": "taken"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "agentId": "agent_0A1B2C3D4E5F",
+              "appId": "app_0A1B2C3D4E5F",
+              "token": "token one",
+              "expiresAt": "2026-12-02T00:00:00.000Z",
+              "renewAt": "2026-12-01T18:00:00.000Z",
+              "usage": "taken"
+            },
+            "sent": [
+              {
+                "topic": "asyx/agents/clients/agent_0A1B2C3D4E5F/cmd/identity/token",
+                "message": {
+                  "type": "identity_token",
+                  "v": 1,
+                  "usage": {
+                    "format": 1,
+                    "projects": [
+                      12,
+                      840,
+                      96
+                    ],
+                    "database": 1204
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "after": 60,
+          "call": {
+            "agent_token": {
+              "id": "agent_0A1B2C3D4E5F",
+              "usage": {
+                "format": 1,
+                "projects": [
+                  12,
+                  840,
+                  96
+                ],
+                "database": 1204
+              }
+            }
+          },
+          "connections": [],
+          "expect": {
+            "result": {
+              "agentId": "agent_0A1B2C3D4E5F",
+              "appId": "app_0A1B2C3D4E5F",
+              "token": "token one",
+              "expiresAt": "2026-12-02T00:00:00.000Z",
+              "renewAt": "2026-12-01T18:00:00.000Z"
+            }
+          }
+        },
+        {
+          "after": 120,
+          "call": {
+            "agent_token": {
+              "id": "agent_0A1B2C3D4E5F",
+              "usage": {
+                "format": 2,
+                "projects": [
+                  12,
+                  840,
+                  96
+                ],
+                "database": 1204
+              }
+            }
+          },
+          "connections": [],
+          "expect": {
+            "missing": "usage.format"
+          }
+        },
+        {
+          "after": 21600,
+          "call": {
+            "agent_token": {
+              "id": "agent_0A1B2C3D4E5F",
+              "usage": {
+                "format": 1,
+                "projects": [
+                  12,
+                  840,
+                  96
+                ],
+                "database": 1204
+              }
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": true,
+                    "agentId": "agent_0A1B2C3D4E5F",
+                    "appId": "app_0A1B2C3D4E5F",
+                    "token": "token two",
+                    "expiresAt": "2026-12-02T06:00:00.000Z",
+                    "renewAt": "2026-12-02T00:00:00.000Z",
+                    "usage": "refused"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "agentId": "agent_0A1B2C3D4E5F",
+              "appId": "app_0A1B2C3D4E5F",
+              "token": "token two",
+              "expiresAt": "2026-12-02T06:00:00.000Z",
+              "renewAt": "2026-12-02T00:00:00.000Z",
+              "usage": "refused"
+            },
+            "sent": [
+              {
+                "topic": "asyx/agents/clients/agent_0A1B2C3D4E5F/cmd/identity/token",
+                "message": {
+                  "type": "identity_token",
+                  "v": 1,
+                  "usage": {
+                    "format": 1,
+                    "projects": [
+                      12,
+                      840,
+                      96
+                    ],
+                    "database": 1204
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "after": 21660,
+          "call": {
+            "agent_token": {
+              "id": "agent_0A1B2C3D4E5F"
+            }
+          },
+          "connections": [],
+          "expect": {
+            "result": {
+              "agentId": "agent_0A1B2C3D4E5F",
+              "appId": "app_0A1B2C3D4E5F",
+              "token": "token two",
+              "expiresAt": "2026-12-02T06:00:00.000Z",
+              "renewAt": "2026-12-02T00:00:00.000Z"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "without a network the held one is given, and the answer has no usage",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "steps": [
+        {
+          "after": 0,
+          "call": {
+            "agent_token": {
+              "id": "agent_0A1B2C3D4E5F"
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": true,
+                    "agentId": "agent_0A1B2C3D4E5F",
+                    "appId": "app_0A1B2C3D4E5F",
+                    "token": "token one",
+                    "expiresAt": "2026-12-02T00:00:00.000Z",
+                    "renewAt": "2026-12-01T18:00:00.000Z"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "agentId": "agent_0A1B2C3D4E5F",
+              "appId": "app_0A1B2C3D4E5F",
+              "token": "token one",
+              "expiresAt": "2026-12-02T00:00:00.000Z",
+              "renewAt": "2026-12-01T18:00:00.000Z"
+            },
+            "sent": [
+              {
+                "topic": "asyx/agents/clients/agent_0A1B2C3D4E5F/cmd/identity/token",
+                "message": {
+                  "type": "identity_token",
+                  "v": 1
+                }
+              }
+            ]
+          }
+        },
+        {
+          "after": 21600,
+          "call": {
+            "agent_token": {
+              "id": "agent_0A1B2C3D4E5F",
+              "usage": {
+                "format": 1,
+                "projects": [
+                  12,
+                  840,
+                  96
+                ],
+                "database": 1204
+              }
+            }
+          },
+          "connections": [
+            {
+              "at": "reach",
+              "does": "nobody listens"
+            }
+          ],
+          "expect": {
+            "result": {
+              "agentId": "agent_0A1B2C3D4E5F",
+              "appId": "app_0A1B2C3D4E5F",
+              "token": "token one",
+              "expiresAt": "2026-12-02T00:00:00.000Z",
+              "renewAt": "2026-12-01T18:00:00.000Z"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

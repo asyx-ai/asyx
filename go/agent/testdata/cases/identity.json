@@ -1,0 +1,1074 @@
+{
+  "about": "Which files of an identity are read and what is said when one is missing, broken, not finished or does not fit. whole: the files of an Onty and of an agent as they are when all is well; the other case files use them too.",
+  "whole": {
+    "onty": {
+      "id": "app_0A1B2C3D4E5F",
+      "folder": "apps/app_0A1B2C3D4E5F",
+      "files": {
+        "app.json": {
+          "json": {
+            "appId": "app_0A1B2C3D4E5F",
+            "status": "active",
+            "name": "Home",
+            "acceptsAgents": true,
+            "ref": "onty-1",
+            "computerId": "cli_0123456789AB",
+            "createdAt": "2026-11-01T08:00:00.000Z"
+          }
+        },
+        "private.pem.key": {
+          "key": "own"
+        },
+        "device.pem.crt": {
+          "certificate": "own"
+        },
+        "AmazonRootCA1.pem": {
+          "root": "aws"
+        },
+        "manifest.json": {
+          "json": {
+            "endpoint": "asyx.example",
+            "region": "us-east-1"
+          }
+        }
+      }
+    },
+    "agent": {
+      "id": "agent_0A1B2C3D4E5F",
+      "folder": "agents/agent_0A1B2C3D4E5F",
+      "files": {
+        "agent.json": {
+          "json": {
+            "agentId": "agent_0A1B2C3D4E5F",
+            "status": "active",
+            "name": "Writer",
+            "appId": "app_0A1B2C3D4E5F",
+            "computerId": "cli_0123456789AB",
+            "createdAt": "2026-11-01T08:00:00.000Z"
+          }
+        },
+        "private.pem.key": {
+          "key": "own"
+        },
+        "device.pem.crt": {
+          "certificate": "own"
+        },
+        "AmazonRootCA1.pem": {
+          "root": "aws"
+        },
+        "manifest.json": {
+          "json": {
+            "endpoint": "asyx.example",
+            "region": "us-east-1"
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "an Onty: whole, it asks with its own certificate",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "onty",
+      "change": {},
+      "call": {
+        "ask_as_onty": {
+          "id": "app_0A1B2C3D4E5F",
+          "command": "return_address",
+          "message": {
+            "returnAddress": "http://onty.localhost:3070/signin/return"
+          }
+        }
+      },
+      "connections": [
+        {
+          "answers": [
+            {
+              "to": "this request",
+              "data": {
+                "op": "app_return_address",
+                "ok": true,
+                "appId": "app_0A1B2C3D4E5F",
+                "returnAddress": "http://onty.localhost:3070/signin/return"
+              }
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "result": {
+          "op": "app_return_address",
+          "ok": true,
+          "appId": "app_0A1B2C3D4E5F",
+          "returnAddress": "http://onty.localhost:3070/signin/return"
+        }
+      }
+    },
+    {
+      "name": "an agent: whole, it asks with its own certificate",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "change": {},
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "connections": [
+        {
+          "answers": [
+            {
+              "to": "this request",
+              "data": {
+                "op": "agent_token",
+                "ok": true,
+                "agentId": "agent_0A1B2C3D4E5F",
+                "appId": "app_0A1B2C3D4E5F",
+                "token": "token one",
+                "expiresAt": "2026-12-02T00:00:00.000Z",
+                "renewAt": "2026-12-01T18:00:00.000Z"
+              }
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "result": {
+          "agentId": "agent_0A1B2C3D4E5F",
+          "appId": "app_0A1B2C3D4E5F",
+          "token": "token one",
+          "expiresAt": "2026-12-02T00:00:00.000Z",
+          "renewAt": "2026-12-01T18:00:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "an Onty: no folder",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "onty",
+      "change": "no folder",
+      "call": {
+        "ask_as_onty": {
+          "id": "app_0A1B2C3D4E5F",
+          "command": "return_address",
+          "message": {
+            "returnAddress": "http://onty.localhost:3070/signin/return"
+          }
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "app_not_here",
+          "words": "This Onty is not on this computer. asyx app list shows the ones that are."
+        }
+      }
+    },
+    {
+      "name": "an agent: no folder",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "change": "no folder",
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "agent_not_here",
+          "words": "This agent is not on this computer."
+        }
+      }
+    },
+    {
+      "name": "an Onty: it is not finished",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "onty",
+      "change": {
+        "app.json": {
+          "json": {
+            "status": "pending"
+          }
+        }
+      },
+      "call": {
+        "ask_as_onty": {
+          "id": "app_0A1B2C3D4E5F",
+          "command": "return_address",
+          "message": {
+            "returnAddress": "http://onty.localhost:3070/signin/return"
+          }
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "app_not_here",
+          "words": "This Onty is not on this computer. asyx app list shows the ones that are."
+        }
+      }
+    },
+    {
+      "name": "an agent: it is not finished",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "change": {
+        "agent.json": {
+          "json": {
+            "status": "pending"
+          }
+        }
+      },
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "agent_not_here",
+          "words": "This agent is not on this computer."
+        }
+      }
+    },
+    {
+      "name": "an Onty: its file says nothing of a state",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "onty",
+      "change": {
+        "app.json": {
+          "json": {}
+        }
+      },
+      "call": {
+        "ask_as_onty": {
+          "id": "app_0A1B2C3D4E5F",
+          "command": "return_address",
+          "message": {
+            "returnAddress": "http://onty.localhost:3070/signin/return"
+          }
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "app_not_here",
+          "words": "This Onty is not on this computer. asyx app list shows the ones that are."
+        }
+      }
+    },
+    {
+      "name": "an agent: its file says nothing of a state",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "change": {
+        "agent.json": {
+          "json": {}
+        }
+      },
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "agent_not_here",
+          "words": "This agent is not on this computer."
+        }
+      }
+    },
+    {
+      "name": "an Onty: its file is missing",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "onty",
+      "change": {
+        "app.json": null
+      },
+      "call": {
+        "ask_as_onty": {
+          "id": "app_0A1B2C3D4E5F",
+          "command": "return_address",
+          "message": {
+            "returnAddress": "http://onty.localhost:3070/signin/return"
+          }
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "app_not_here",
+          "words": "This Onty is not on this computer. asyx app list shows the ones that are."
+        }
+      }
+    },
+    {
+      "name": "an agent: its file is missing",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "change": {
+        "agent.json": null
+      },
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "agent_not_here",
+          "words": "This agent is not on this computer."
+        }
+      }
+    },
+    {
+      "name": "an Onty: its file cannot be read",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "onty",
+      "change": {
+        "app.json": {
+          "text": "{\"status\":"
+        }
+      },
+      "call": {
+        "ask_as_onty": {
+          "id": "app_0A1B2C3D4E5F",
+          "command": "return_address",
+          "message": {
+            "returnAddress": "http://onty.localhost:3070/signin/return"
+          }
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "app_not_here",
+          "words": "This Onty is not on this computer. asyx app list shows the ones that are."
+        }
+      }
+    },
+    {
+      "name": "an agent: its file cannot be read",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "change": {
+        "agent.json": {
+          "text": "{\"status\":"
+        }
+      },
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "agent_not_here",
+          "words": "This agent is not on this computer."
+        }
+      }
+    },
+    {
+      "name": "an Onty: the id \"app_FFFFFFFFFFFF\" is not one that is here",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "onty",
+      "change": {},
+      "call": {
+        "ask_as_onty": {
+          "id": "app_FFFFFFFFFFFF",
+          "command": "return_address",
+          "message": {
+            "returnAddress": "http://onty.localhost:3070/signin/return"
+          }
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "app_not_here",
+          "words": "This Onty is not on this computer. asyx app list shows the ones that are."
+        }
+      }
+    },
+    {
+      "name": "an Onty: the id \"app_0a1b2c3d4e5f\" is not one that is here",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "onty",
+      "change": {},
+      "call": {
+        "ask_as_onty": {
+          "id": "app_0a1b2c3d4e5f",
+          "command": "return_address",
+          "message": {
+            "returnAddress": "http://onty.localhost:3070/signin/return"
+          }
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "app_not_here",
+          "words": "This Onty is not on this computer. asyx app list shows the ones that are."
+        }
+      }
+    },
+    {
+      "name": "an Onty: the id \"../apps/app_0A1B2C3D4E5F\" is not one that is here",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "onty",
+      "change": {},
+      "call": {
+        "ask_as_onty": {
+          "id": "../apps/app_0A1B2C3D4E5F",
+          "command": "return_address",
+          "message": {
+            "returnAddress": "http://onty.localhost:3070/signin/return"
+          }
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "app_not_here",
+          "words": "This Onty is not on this computer. asyx app list shows the ones that are."
+        }
+      }
+    },
+    {
+      "name": "an Onty: the id \"\" is not one that is here",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "onty",
+      "change": {},
+      "call": {
+        "ask_as_onty": {
+          "id": "",
+          "command": "return_address",
+          "message": {
+            "returnAddress": "http://onty.localhost:3070/signin/return"
+          }
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "app_not_here",
+          "words": "This Onty is not on this computer. asyx app list shows the ones that are."
+        }
+      }
+    },
+    {
+      "name": "an Onty: the id \"agent_0A1B2C3D4E5F\" is not one that is here",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "onty",
+      "change": {},
+      "call": {
+        "ask_as_onty": {
+          "id": "agent_0A1B2C3D4E5F",
+          "command": "return_address",
+          "message": {
+            "returnAddress": "http://onty.localhost:3070/signin/return"
+          }
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "app_not_here",
+          "words": "This Onty is not on this computer. asyx app list shows the ones that are."
+        }
+      }
+    },
+    {
+      "name": "an agent: the id \"agent_FFFFFFFFFFFF\" is not one that is here",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "change": {},
+      "call": {
+        "agent_token": {
+          "id": "agent_FFFFFFFFFFFF"
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "agent_not_here",
+          "words": "This agent is not on this computer."
+        }
+      }
+    },
+    {
+      "name": "an agent: the id \"../agents/agent_0A1B2C3D4E5F\" is not one that is here",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "change": {},
+      "call": {
+        "agent_token": {
+          "id": "../agents/agent_0A1B2C3D4E5F"
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "agent_not_here",
+          "words": "This agent is not on this computer."
+        }
+      }
+    },
+    {
+      "name": "an agent: the id \"\" is not one that is here",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "change": {},
+      "call": {
+        "agent_token": {
+          "id": ""
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "agent_not_here",
+          "words": "This agent is not on this computer."
+        }
+      }
+    },
+    {
+      "name": "an agent: the id \"app_0A1B2C3D4E5F\" is not one that is here",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "change": {},
+      "call": {
+        "agent_token": {
+          "id": "app_0A1B2C3D4E5F"
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "agent_not_here",
+          "words": "This agent is not on this computer."
+        }
+      }
+    },
+    {
+      "name": "an Onty: its key is missing",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "onty",
+      "change": {
+        "private.pem.key": null
+      },
+      "call": {
+        "ask_as_onty": {
+          "id": "app_0A1B2C3D4E5F",
+          "command": "return_address",
+          "message": {
+            "returnAddress": "http://onty.localhost:3070/signin/return"
+          }
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "key_missing",
+          "words": "Onty's key is missing on this computer, so its identity cannot be used here. Remove this Onty in the Asyx console and create it again. Removing it also removes its agents."
+        }
+      }
+    },
+    {
+      "name": "an agent: its key is missing",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "change": {
+        "private.pem.key": null
+      },
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "key_missing",
+          "words": "This agent's key is missing on this computer, so its identity cannot be used here. Remove this agent in the Asyx console and create a new one."
+        }
+      }
+    },
+    {
+      "name": "an Onty: its key cannot be read",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "onty",
+      "change": {
+        "private.pem.key": {
+          "text": "not a key"
+        }
+      },
+      "call": {
+        "ask_as_onty": {
+          "id": "app_0A1B2C3D4E5F",
+          "command": "return_address",
+          "message": {
+            "returnAddress": "http://onty.localhost:3070/signin/return"
+          }
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "key_missing",
+          "words": "Onty's key is missing on this computer, so its identity cannot be used here. Remove this Onty in the Asyx console and create it again. Removing it also removes its agents."
+        }
+      }
+    },
+    {
+      "name": "an agent: its key cannot be read",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "change": {
+        "private.pem.key": {
+          "text": "not a key"
+        }
+      },
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "key_missing",
+          "words": "This agent's key is missing on this computer, so its identity cannot be used here. Remove this agent in the Asyx console and create a new one."
+        }
+      }
+    },
+    {
+      "name": "an Onty: its key and its certificate are missing: the key is named first",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "onty",
+      "change": {
+        "private.pem.key": null,
+        "device.pem.crt": null
+      },
+      "call": {
+        "ask_as_onty": {
+          "id": "app_0A1B2C3D4E5F",
+          "command": "return_address",
+          "message": {
+            "returnAddress": "http://onty.localhost:3070/signin/return"
+          }
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "key_missing",
+          "words": "Onty's key is missing on this computer, so its identity cannot be used here. Remove this Onty in the Asyx console and create it again. Removing it also removes its agents."
+        }
+      }
+    },
+    {
+      "name": "an agent: its key and its certificate are missing: the key is named first",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "change": {
+        "private.pem.key": null,
+        "device.pem.crt": null
+      },
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "key_missing",
+          "words": "This agent's key is missing on this computer, so its identity cannot be used here. Remove this agent in the Asyx console and create a new one."
+        }
+      }
+    },
+    {
+      "name": "an Onty: its certificate is missing",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "onty",
+      "change": {
+        "device.pem.crt": null
+      },
+      "call": {
+        "ask_as_onty": {
+          "id": "app_0A1B2C3D4E5F",
+          "command": "return_address",
+          "message": {
+            "returnAddress": "http://onty.localhost:3070/signin/return"
+          }
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "app_not_here",
+          "words": "Files of this Onty's identity are missing or broken on this computer. Run asyx app create again with the same ref: it gives the same identity and puts them back."
+        }
+      }
+    },
+    {
+      "name": "an agent: its certificate is missing",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "change": {
+        "device.pem.crt": null
+      },
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "agent_not_here",
+          "words": "Files of this agent's identity are missing or broken on this computer. Remove this agent in the Asyx console and create a new one."
+        }
+      }
+    },
+    {
+      "name": "an Onty: its certificate cannot be read",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "onty",
+      "change": {
+        "device.pem.crt": {
+          "text": "not a certificate"
+        }
+      },
+      "call": {
+        "ask_as_onty": {
+          "id": "app_0A1B2C3D4E5F",
+          "command": "return_address",
+          "message": {
+            "returnAddress": "http://onty.localhost:3070/signin/return"
+          }
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "app_not_here",
+          "words": "Files of this Onty's identity are missing or broken on this computer. Run asyx app create again with the same ref: it gives the same identity and puts them back."
+        }
+      }
+    },
+    {
+      "name": "an agent: its certificate cannot be read",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "change": {
+        "device.pem.crt": {
+          "text": "not a certificate"
+        }
+      },
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "agent_not_here",
+          "words": "Files of this agent's identity are missing or broken on this computer. Remove this agent in the Asyx console and create a new one."
+        }
+      }
+    },
+    {
+      "name": "an Onty: the root certificate is missing",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "onty",
+      "change": {
+        "AmazonRootCA1.pem": null
+      },
+      "call": {
+        "ask_as_onty": {
+          "id": "app_0A1B2C3D4E5F",
+          "command": "return_address",
+          "message": {
+            "returnAddress": "http://onty.localhost:3070/signin/return"
+          }
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "app_not_here",
+          "words": "Files of this Onty's identity are missing or broken on this computer. Run asyx app create again with the same ref: it gives the same identity and puts them back."
+        }
+      }
+    },
+    {
+      "name": "an agent: the root certificate is missing",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "change": {
+        "AmazonRootCA1.pem": null
+      },
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "agent_not_here",
+          "words": "Files of this agent's identity are missing or broken on this computer. Remove this agent in the Asyx console and create a new one."
+        }
+      }
+    },
+    {
+      "name": "an Onty: the root certificate is empty",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "onty",
+      "change": {
+        "AmazonRootCA1.pem": {
+          "text": ""
+        }
+      },
+      "call": {
+        "ask_as_onty": {
+          "id": "app_0A1B2C3D4E5F",
+          "command": "return_address",
+          "message": {
+            "returnAddress": "http://onty.localhost:3070/signin/return"
+          }
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "app_not_here",
+          "words": "Files of this Onty's identity are missing or broken on this computer. Run asyx app create again with the same ref: it gives the same identity and puts them back."
+        }
+      }
+    },
+    {
+      "name": "an agent: the root certificate is empty",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "change": {
+        "AmazonRootCA1.pem": {
+          "text": ""
+        }
+      },
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "agent_not_here",
+          "words": "Files of this agent's identity are missing or broken on this computer. Remove this agent in the Asyx console and create a new one."
+        }
+      }
+    },
+    {
+      "name": "an Onty: manifest.json is missing",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "onty",
+      "change": {
+        "manifest.json": null
+      },
+      "call": {
+        "ask_as_onty": {
+          "id": "app_0A1B2C3D4E5F",
+          "command": "return_address",
+          "message": {
+            "returnAddress": "http://onty.localhost:3070/signin/return"
+          }
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "app_not_here",
+          "words": "Files of this Onty's identity are missing or broken on this computer. Run asyx app create again with the same ref: it gives the same identity and puts them back."
+        }
+      }
+    },
+    {
+      "name": "an agent: manifest.json is missing",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "change": {
+        "manifest.json": null
+      },
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "agent_not_here",
+          "words": "Files of this agent's identity are missing or broken on this computer. Remove this agent in the Asyx console and create a new one."
+        }
+      }
+    },
+    {
+      "name": "an Onty: manifest.json cannot be read",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "onty",
+      "change": {
+        "manifest.json": {
+          "text": "no"
+        }
+      },
+      "call": {
+        "ask_as_onty": {
+          "id": "app_0A1B2C3D4E5F",
+          "command": "return_address",
+          "message": {
+            "returnAddress": "http://onty.localhost:3070/signin/return"
+          }
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "app_not_here",
+          "words": "Files of this Onty's identity are missing or broken on this computer. Run asyx app create again with the same ref: it gives the same identity and puts them back."
+        }
+      }
+    },
+    {
+      "name": "an agent: manifest.json cannot be read",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "change": {
+        "manifest.json": {
+          "text": "no"
+        }
+      },
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "agent_not_here",
+          "words": "Files of this agent's identity are missing or broken on this computer. Remove this agent in the Asyx console and create a new one."
+        }
+      }
+    },
+    {
+      "name": "an Onty: manifest.json names no endpoint",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "onty",
+      "change": {
+        "manifest.json": {
+          "json": {
+            "region": "us-east-1"
+          }
+        }
+      },
+      "call": {
+        "ask_as_onty": {
+          "id": "app_0A1B2C3D4E5F",
+          "command": "return_address",
+          "message": {
+            "returnAddress": "http://onty.localhost:3070/signin/return"
+          }
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "app_not_here",
+          "words": "Files of this Onty's identity are missing or broken on this computer. Run asyx app create again with the same ref: it gives the same identity and puts them back."
+        }
+      }
+    },
+    {
+      "name": "an agent: manifest.json names no endpoint",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "change": {
+        "manifest.json": {
+          "json": {
+            "region": "us-east-1"
+          }
+        }
+      },
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "agent_not_here",
+          "words": "Files of this agent's identity are missing or broken on this computer. Remove this agent in the Asyx console and create a new one."
+        }
+      }
+    },
+    {
+      "name": "an Onty: its key is another one than its certificate is for",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "onty",
+      "change": {
+        "private.pem.key": {
+          "key": "another"
+        }
+      },
+      "call": {
+        "ask_as_onty": {
+          "id": "app_0A1B2C3D4E5F",
+          "command": "return_address",
+          "message": {
+            "returnAddress": "http://onty.localhost:3070/signin/return"
+          }
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "unreachable",
+          "words": "Asyx cannot be reached. Check the network connection and try again."
+        }
+      }
+    },
+    {
+      "name": "an agent: its key is another one than its certificate is for",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "change": {
+        "private.pem.key": {
+          "key": "another"
+        }
+      },
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "unreachable",
+          "words": "Asyx cannot be reached. Check the network connection and try again."
+        }
+      }
+    }
+  ]
+}

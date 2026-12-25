@@ -1,0 +1,812 @@
+{
+  "about": "How the published keys are read and kept. Each case is one process: after is the number of seconds since time, address what the keys' address answers then, and reads how often it was asked since the start of the case.",
+  "cases": [
+    {
+      "name": "read once for tickets at the same time, kept for an hour, then read again",
+      "time": "2026-12-01T12:00:00.000Z",
+      "steps": [
+        {
+          "after": 0,
+          "callsAtOnce": 2,
+          "address": {
+            "status": 200,
+            "keys": [
+              "key-1"
+            ]
+          },
+          "call": {
+            "check_ticket": {
+              "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNDAsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjQwMCwiZXhwIjoxNzk2MTI2NTIwLCJqdGkiOiJ0aWNrZXQtMSJ9.aLL9DtiM3Zj6CGsDiU3AKS8ldnIda6TsM7cxFxffaLCBPhgXtqz0gvx_NdockrD7j9bWBeHFfeyL5wOgXDYdl7DQMsTqW7KGXHKLlAocoMN-Im9iGjjRlRF-2UEMUNlGIVXq3cyRgXjaz8w9klPfeRgfd8a2MgUzFz0XdR8Zrizv4ehQLlIfUtxvr3z6zLGWOxxb06VplnsLtAtA__K1hPhIfNg0GDsTR1mAgErKAYORIC9tBo9YCxt5YXO80Fu5G_8bgMSydx2Zq5lfc1ZWhndpfcqmFli8pHVzMNhyQ2FVs-SSXI2hy_WSX4OVEupl3PYEXej9nH6bmYtBLYvw5Q",
+              "appId": "app_0A1B2C3D4E5F",
+              "account": "account-1",
+              "requestValue": "request-value_AAAAAAAAAAAA"
+            }
+          },
+          "expect": {
+            "result": {
+              "id": "person-1",
+              "email": "owner@example.com",
+              "account": "account-1",
+              "how": "passkey",
+              "signedInAt": "2026-12-01T11:59:00.000Z"
+            }
+          },
+          "reads": 1
+        },
+        {
+          "after": 3590,
+          "address": {
+            "status": 200,
+            "keys": [
+              "key-1"
+            ]
+          },
+          "call": {
+            "check_ticket": {
+              "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjk5MzAsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyOTk5MCwiZXhwIjoxNzk2MTMwMTEwLCJqdGkiOiJ0aWNrZXQtMSJ9.IfN-U8GOWHAg93H2pq2IjckrMjB1wIUN8TIpAseE_x1zbb-P3pXnL7JTwASlD8n6XeiAfP2ZiXVQY6XZPdI-qNDSbzXPpp_eJ0vXluUVih4kwjnIM1LhNwouXEP3oWWLsQWys0jZ_fMReknx4dw0TcYaC5wluMJZbykYGc6ku_gVRJtDcuHJMOPJeXesYtS1EKMjn1ep8L0E39ZuFHX5hz9YeJCebHFSi4TgyprOICEN6f4AmWElAdropLrzLyzkAiFvSgi8w5s9EPaBhEooXWvQx7tRn4hDwrJpNutKYbX4OYd057ufVV6zHAAHu20dKmlECm_4EDj8-fm159DurQ",
+              "appId": "app_0A1B2C3D4E5F",
+              "account": "account-1",
+              "requestValue": "request-value_AAAAAAAAAAAA"
+            }
+          },
+          "expect": {
+            "result": {
+              "id": "person-1",
+              "email": "owner@example.com",
+              "account": "account-1",
+              "how": "passkey",
+              "signedInAt": "2026-12-01T12:58:50.000Z"
+            }
+          },
+          "reads": 1
+        },
+        {
+          "after": 3600,
+          "address": {
+            "status": 200,
+            "keys": [
+              "key-1"
+            ]
+          },
+          "call": {
+            "check_ticket": {
+              "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjk5NDAsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEzMDAwMCwiZXhwIjoxNzk2MTMwMTIwLCJqdGkiOiJ0aWNrZXQtMSJ9.dFwqd8u7rzv3GqTpRrTY0SbTTddECX-QwKQ-h8oHzwlnjUcJIi7gdoF3WEukcajukt6bJKL0z8QWlMXhAdoURAs69da6MTa-Z4dw506mUE9u3bbkWvdi7rI4HKM5Nf4UjA0k8v8EUeSDELga-9KV2RrCxBRcWonRCckbBGBiQp-zgFxgURtx_QyGgeK5wCtmpEiK4qS6cZOgRNPErM96oUJqfPwqDr7-M-68lI5yVQrHbaCet9sYzERQSsxn5-wIAbbzvxIph7f8G-6be0w2lbaY9co3vtLvT_PT4gEZ6-jyR0bGVwxRFS0OZBEAMyk61f9oo1hRhBmQ3TaW2INvhA",
+              "appId": "app_0A1B2C3D4E5F",
+              "account": "account-1",
+              "requestValue": "request-value_AAAAAAAAAAAA"
+            }
+          },
+          "expect": {
+            "result": {
+              "id": "person-1",
+              "email": "owner@example.com",
+              "account": "account-1",
+              "how": "passkey",
+              "signedInAt": "2026-12-01T12:59:00.000Z"
+            }
+          },
+          "reads": 2
+        }
+      ]
+    },
+    {
+      "name": "an unknown key number makes them be read again, at most once in ten seconds; until then the ticket is not called wrong",
+      "time": "2026-12-01T12:00:00.000Z",
+      "steps": [
+        {
+          "after": 0,
+          "address": {
+            "status": 200,
+            "keys": [
+              "key-1"
+            ]
+          },
+          "call": {
+            "check_ticket": {
+              "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNDAsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjQwMCwiZXhwIjoxNzk2MTI2NTIwLCJqdGkiOiJ0aWNrZXQtMSJ9.aLL9DtiM3Zj6CGsDiU3AKS8ldnIda6TsM7cxFxffaLCBPhgXtqz0gvx_NdockrD7j9bWBeHFfeyL5wOgXDYdl7DQMsTqW7KGXHKLlAocoMN-Im9iGjjRlRF-2UEMUNlGIVXq3cyRgXjaz8w9klPfeRgfd8a2MgUzFz0XdR8Zrizv4ehQLlIfUtxvr3z6zLGWOxxb06VplnsLtAtA__K1hPhIfNg0GDsTR1mAgErKAYORIC9tBo9YCxt5YXO80Fu5G_8bgMSydx2Zq5lfc1ZWhndpfcqmFli8pHVzMNhyQ2FVs-SSXI2hy_WSX4OVEupl3PYEXej9nH6bmYtBLYvw5Q",
+              "appId": "app_0A1B2C3D4E5F",
+              "account": "account-1",
+              "requestValue": "request-value_AAAAAAAAAAAA"
+            }
+          },
+          "expect": {
+            "result": {
+              "id": "person-1",
+              "email": "owner@example.com",
+              "account": "account-1",
+              "how": "passkey",
+              "signedInAt": "2026-12-01T11:59:00.000Z"
+            }
+          },
+          "reads": 1
+        },
+        {
+          "after": 9,
+          "address": {
+            "status": 200,
+            "keys": [
+              "key-1",
+              "key-2"
+            ]
+          },
+          "call": {
+            "check_ticket": {
+              "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0yIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNDksInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjQwOSwiZXhwIjoxNzk2MTI2NTI5LCJqdGkiOiJ0aWNrZXQtMSJ9.TyBJYNWR7KsO73QP9-WMfrxHNJA-d8ViMZcHSE8HIKenk6eU7NLdvCh6fYKLC6YgFN3XNNc0XKdnEDCzUhKvTmrOWu3AyIgnFk_vRdCfoZgdC99el_sCTrZeU2RPDl0p3DDgcGuBiSCwNVp8q-pa3o7oIP5_bTCsKb2Ty_9hDYwGtP5Z9mu2f4W6uCCkpvfW81r0a74gYxRBSwQe87wRvndJ-ep8o3SS80e-PsrM4nhRNPV8z79otb_H5PQJFwKEPrk14t39Jn6ctEEC23r3izJAOzuwKS0V1YlSJlKmd95o3rJV84vNnzxmjuBxlvxB_pntlM55pa3YOeLleEVMkg",
+              "appId": "app_0A1B2C3D4E5F",
+              "account": "account-1",
+              "requestValue": "request-value_AAAAAAAAAAAA"
+            }
+          },
+          "expect": {
+            "refusal": {
+              "code": "keys_unreachable",
+              "words": "Asyx's public keys cannot be read now, so the ticket was not checked. Check the network connection and try again in a moment."
+            }
+          },
+          "reads": 1
+        },
+        {
+          "after": 10,
+          "address": {
+            "status": 200,
+            "keys": [
+              "key-1",
+              "key-2"
+            ]
+          },
+          "call": {
+            "check_ticket": {
+              "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0yIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNTAsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjQxMCwiZXhwIjoxNzk2MTI2NTMwLCJqdGkiOiJ0aWNrZXQtMSJ9.yKgHLVOlLp_f6xvA4-9x4yKb3QjKWWwu5iQXg86li96_8eG9LvlUQlf1tfJU0kg37YSylPekqHO7QgrVXGDIHFh7avY2Tc6SD1GxZAJKS8rE7uVof5PUa7Xjoo81y6gRXycO9EZdSliv3bNNb-UUUTkFbzk0e-pDRtCUEkdk1Sibqy7W-bHrUNfG6wG-y5t7RueVjAf5uSI6ANIBPxYEC-K7WPyxbwI2rlINUwnn2H1F7MYQO6QHBwlx0F7Wz37jW_Ge1kdhg5g5dL3F9ofB78VI3P3k84qDLMCU_RMUKZj-UljZEghq8I87JCdglgXqsxk8UmTCydb-a15IWKUaIw",
+              "appId": "app_0A1B2C3D4E5F",
+              "account": "account-1",
+              "requestValue": "request-value_AAAAAAAAAAAA"
+            }
+          },
+          "expect": {
+            "result": {
+              "id": "person-1",
+              "email": "owner@example.com",
+              "account": "account-1",
+              "how": "passkey",
+              "signedInAt": "2026-12-01T11:59:10.000Z"
+            }
+          },
+          "reads": 2
+        },
+        {
+          "after": 12,
+          "address": {
+            "status": 200,
+            "keys": [
+              "key-1",
+              "key-2"
+            ]
+          },
+          "call": {
+            "check_ticket": {
+              "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS04In0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNTIsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjQxMiwiZXhwIjoxNzk2MTI2NTMyLCJqdGkiOiJ0aWNrZXQtMSJ9.bKUgWaAmdeg5xnwtWdD8K1mf2_umHF0Pvouz2EGs_LmFswK_7hnZnC84SetmBP_qYRkGzR2n8PZ09i85llHGXmVaxnIa4uYcJ0dKzaUuEvjCRqotfqtKJ6-7VaWSjCMP_YAHOLNR_LAHi89tMH2VJ09sdqxa2r3fB5_Bg0pKNwqb_JxUxJybNvc5Ky-9iiCJEunBcJoMqGGoBvn4O_dgEtayB8qrbRA0iXMom6z5XicOaTt5pwTwY5-YEE3KZ4XL7qpQfK15rP8syt9aHwzaeiFouQmjzHnTYVC8mS6-Bp1i3LnQVWo6Z38e9XxoHcpkG4MrqDNVGL5s5WYDkIr7-w",
+              "appId": "app_0A1B2C3D4E5F",
+              "account": "account-1",
+              "requestValue": "request-value_AAAAAAAAAAAA"
+            }
+          },
+          "expect": {
+            "refusal": {
+              "code": "keys_unreachable",
+              "words": "Asyx's public keys cannot be read now, so the ticket was not checked. Check the network connection and try again in a moment."
+            }
+          },
+          "reads": 2
+        },
+        {
+          "after": 12,
+          "address": {
+            "status": 200,
+            "keys": [
+              "key-1",
+              "key-2"
+            ]
+          },
+          "call": {
+            "check_ticket": {
+              "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNTIsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjQxMiwiZXhwIjoxNzk2MTI2NTMyLCJqdGkiOiJ0aWNrZXQtMSJ9.ngIvAw5JimooiUgeKdbAXSiUwezSnZc5mDl8Eektb5abY2vbO3bLzMQecEnl-CQbgesYyir1fGEzu1k2eipsWUsr3buvAXXLKq1pxr0ac4yS7usp9hYOJ2DL4EItrrX4dS0iNd0PwuHfBUo3qjEf8UCQYu5R7m0iJ6qjDFzS63JTYgxYfUsLWBh3oAIfub773bt_h2Uu8mGokYiB26zgO0tXaXmz58He9q5Ekog6zboXto34GlGRARoa0JZ733CaH8eyhL2DAD-7iumLH_jFxfMAi-4Fvs2DTGW7P4yG_hQe5ZGPRWCMe-YAfNabOSxqVcuIG87vrpbLH-ObQQiN0Q",
+              "appId": "app_0A1B2C3D4E5F",
+              "account": "account-1",
+              "requestValue": "request-value_AAAAAAAAAAAA"
+            }
+          },
+          "expect": {
+            "result": {
+              "id": "person-1",
+              "email": "owner@example.com",
+              "account": "account-1",
+              "how": "passkey",
+              "signedInAt": "2026-12-01T11:59:12.000Z"
+            }
+          },
+          "reads": 2
+        },
+        {
+          "after": 20,
+          "address": {
+            "status": 200,
+            "keys": [
+              "key-1",
+              "key-2"
+            ]
+          },
+          "call": {
+            "check_ticket": {
+              "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS04In0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNjAsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjQyMCwiZXhwIjoxNzk2MTI2NTQwLCJqdGkiOiJ0aWNrZXQtMSJ9.i_bk_OoIzKyMVJ6ss8DL4g36bGk5CV0r3RldeuN8G4xSL_6gPGLkEYX8P4HN_-myqKNY7e7ngWBlQuRp6t3HArQ50nM2iXTP6tIm1_6Kwhfu2vLVgqhuJWoUsBHr1fptyTbyYVRbuSD_LbxCBoPiGK-Q2aPrYDgXuFwWTuiWKnR8oTA7JZL9dYJ-pp605IHTA4Nh-b8w4KCHXuQxuFUsLKyWgSXE3rE6MxE72tMvPVYrZXUKdQjQecWuIjyu5YtyrpWah7BDofT7Gg4vsAGy50-ECqpOa1h4W8JsF0mzxAjF3q9FtpfQt9eG9KQFsY8Yor0YURjvjITmqD4WRnRd5g",
+              "appId": "app_0A1B2C3D4E5F",
+              "account": "account-1",
+              "requestValue": "request-value_AAAAAAAAAAAA"
+            }
+          },
+          "expect": {
+            "refusal": {
+              "code": "ticket_refused",
+              "kind": "key_not_published",
+              "words": "This ticket is not accepted: no published key signed it."
+            }
+          },
+          "reads": 3
+        },
+        {
+          "after": 21,
+          "address": {
+            "status": 200,
+            "keys": [
+              "key-1",
+              "key-2"
+            ]
+          },
+          "call": {
+            "check_ticket": {
+              "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS05In0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNjEsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjQyMSwiZXhwIjoxNzk2MTI2NTQxLCJqdGkiOiJ0aWNrZXQtMSJ9.P8iP4sq2oStNPG4suWzltTSWQxDcDFg-Fj-lzcnnrMcjybpmEb8pvuqTNuEoojCpwIqU2Eu13AymHWU8PGbbfnhexp64qsLkACIfaN7PHf2fCqcXJrb8PmR_sV-XUTp6lJyI9QVZ4MK1eHglEKQboHLLT4zwit8Isstx7E7JM2WxK5IDZ3MttNDwdsbiizWIFSzKMfIDkMkWXK-3LYBvvih0jI26SZgdi68ggBzFTyCYmSLImsar0ifcZuflZOpRlX0TyLAbb90EhovjLThqYvH60JEf-sI7foowXRePQ-iFXE3ELn36xa-wnvy1CGd3IdwR8gcp1SAzJD4lAPq1_w",
+              "appId": "app_0A1B2C3D4E5F",
+              "account": "account-1",
+              "requestValue": "request-value_AAAAAAAAAAAA"
+            }
+          },
+          "expect": {
+            "refusal": {
+              "code": "keys_unreachable",
+              "words": "Asyx's public keys cannot be read now, so the ticket was not checked. Check the network connection and try again in a moment."
+            }
+          },
+          "reads": 3
+        }
+      ]
+    },
+    {
+      "name": "what is no ticket, or is signed in another way, does not make them be read",
+      "time": "2026-12-01T12:00:00.000Z",
+      "steps": [
+        {
+          "after": 0,
+          "address": {
+            "status": 200,
+            "keys": [
+              "key-1"
+            ]
+          },
+          "call": {
+            "check_ticket": {
+              "ticket": "x",
+              "appId": "app_0A1B2C3D4E5F",
+              "account": "account-1",
+              "requestValue": "request-value_AAAAAAAAAAAA"
+            }
+          },
+          "expect": {
+            "refusal": {
+              "code": "ticket_refused",
+              "kind": "not_a_ticket",
+              "words": "This ticket is not accepted: not a ticket."
+            }
+          },
+          "reads": 0
+        },
+        {
+          "after": 0,
+          "address": {
+            "status": 200,
+            "keys": [
+              "key-1"
+            ]
+          },
+          "call": {
+            "check_ticket": {
+              "ticket": "eyJhbGciOiJub25lIiwidHlwIjoiSldUIiwia2lkIjoia2V5LTEifQ.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNDAsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjQwMCwiZXhwIjoxNzk2MTI2NTIwLCJqdGkiOiJ0aWNrZXQtMSJ9.",
+              "appId": "app_0A1B2C3D4E5F",
+              "account": "account-1",
+              "requestValue": "request-value_AAAAAAAAAAAA"
+            }
+          },
+          "expect": {
+            "refusal": {
+              "code": "ticket_refused",
+              "kind": "key_not_published",
+              "words": "This ticket is not accepted: no published key signed it."
+            }
+          },
+          "reads": 0
+        }
+      ]
+    },
+    {
+      "name": "after a failed read they are not read again for ten seconds",
+      "time": "2026-12-01T12:00:00.000Z",
+      "steps": [
+        {
+          "after": 0,
+          "address": {
+            "status": 503,
+            "keys": [
+              "key-1"
+            ]
+          },
+          "call": {
+            "check_ticket": {
+              "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNDAsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjQwMCwiZXhwIjoxNzk2MTI2NTIwLCJqdGkiOiJ0aWNrZXQtMSJ9.aLL9DtiM3Zj6CGsDiU3AKS8ldnIda6TsM7cxFxffaLCBPhgXtqz0gvx_NdockrD7j9bWBeHFfeyL5wOgXDYdl7DQMsTqW7KGXHKLlAocoMN-Im9iGjjRlRF-2UEMUNlGIVXq3cyRgXjaz8w9klPfeRgfd8a2MgUzFz0XdR8Zrizv4ehQLlIfUtxvr3z6zLGWOxxb06VplnsLtAtA__K1hPhIfNg0GDsTR1mAgErKAYORIC9tBo9YCxt5YXO80Fu5G_8bgMSydx2Zq5lfc1ZWhndpfcqmFli8pHVzMNhyQ2FVs-SSXI2hy_WSX4OVEupl3PYEXej9nH6bmYtBLYvw5Q",
+              "appId": "app_0A1B2C3D4E5F",
+              "account": "account-1",
+              "requestValue": "request-value_AAAAAAAAAAAA"
+            }
+          },
+          "expect": {
+            "refusal": {
+              "code": "keys_unreachable",
+              "words": "Asyx's public keys cannot be read now, so the ticket was not checked. Check the network connection and try again in a moment."
+            }
+          },
+          "reads": 1
+        },
+        {
+          "after": 9,
+          "address": {
+            "status": 200,
+            "keys": [
+              "key-1"
+            ]
+          },
+          "call": {
+            "check_ticket": {
+              "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNDksInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjQwOSwiZXhwIjoxNzk2MTI2NTI5LCJqdGkiOiJ0aWNrZXQtMSJ9.kZ55sHzWVrQmMt0bqV6PzmdcEJnePQZMy5a9NuogY08BhL7NXwTmabUmBT2itrmRBkjA-TebiS5bg4re_dWW8c_N1uZAzJRD-1dZuYG5olRwB_ckcBPQmlt5vv6LWLVSxzKJn8ZhetM8GOQ9dWVg4KMKblmjUbvw64YQWTm5da_dB1e_9QZ3UVlMaMDCnQ6-9-QrwWwOG6FEXnccVAIGdwzw7CC1Cmo17oTw0PWzgpk7IxKnRXmsqbYnvPmJvNQr28u1CedFEhUu2IvVHuXnsP_nMShj6Mqg4qXSQ0LABLh55O7G6V3j-B0yftdWZ2pWoXMJcbDPVl6kpHcLtWNYSw",
+              "appId": "app_0A1B2C3D4E5F",
+              "account": "account-1",
+              "requestValue": "request-value_AAAAAAAAAAAA"
+            }
+          },
+          "expect": {
+            "refusal": {
+              "code": "keys_unreachable",
+              "words": "Asyx's public keys cannot be read now, so the ticket was not checked. Check the network connection and try again in a moment."
+            }
+          },
+          "reads": 1
+        },
+        {
+          "after": 10,
+          "address": {
+            "status": 200,
+            "keys": [
+              "key-1"
+            ]
+          },
+          "call": {
+            "check_ticket": {
+              "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNTAsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjQxMCwiZXhwIjoxNzk2MTI2NTMwLCJqdGkiOiJ0aWNrZXQtMSJ9.HK0KDE0C_4aRLwH2LJ29oJ7jP0YpMY1M_GKiC3tKUn-CVmygl3DoaHghRKDzhYgX8unv-Dea_kDO9IXYp2-Uj0K5_1-IrUodkCy9MeLsZwfJACSSkNb7ofrmPr2zNqzZGAApJzL9NhM48pBFZmxBej8oNpaTMfxz2jwUBNn0y6ZESC_o16qZcu4qe_27MLy4qyZSOzehfCs8bzp3PIIvei4vAgsc2OQ8ZDgNZ4XB6EBAwPEJZcyLswJAm8VUXLLYuHROwE8ZNHUTzPFGMOTTAcj0wgVg9296xPI7VGDiMsSzj-MonFDFB-mXZvnMibZ8Rngl16yRpfGcHa6TZYxAtg",
+              "appId": "app_0A1B2C3D4E5F",
+              "account": "account-1",
+              "requestValue": "request-value_AAAAAAAAAAAA"
+            }
+          },
+          "expect": {
+            "result": {
+              "id": "person-1",
+              "email": "owner@example.com",
+              "account": "account-1",
+              "how": "passkey",
+              "signedInAt": "2026-12-01T11:59:10.000Z"
+            }
+          },
+          "reads": 2
+        }
+      ]
+    },
+    {
+      "name": "keys held still count when a later read fails, until their hour is over",
+      "time": "2026-12-01T12:00:00.000Z",
+      "steps": [
+        {
+          "after": 0,
+          "address": {
+            "status": 200,
+            "keys": [
+              "key-1"
+            ]
+          },
+          "call": {
+            "check_ticket": {
+              "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNDAsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjQwMCwiZXhwIjoxNzk2MTI2NTIwLCJqdGkiOiJ0aWNrZXQtMSJ9.aLL9DtiM3Zj6CGsDiU3AKS8ldnIda6TsM7cxFxffaLCBPhgXtqz0gvx_NdockrD7j9bWBeHFfeyL5wOgXDYdl7DQMsTqW7KGXHKLlAocoMN-Im9iGjjRlRF-2UEMUNlGIVXq3cyRgXjaz8w9klPfeRgfd8a2MgUzFz0XdR8Zrizv4ehQLlIfUtxvr3z6zLGWOxxb06VplnsLtAtA__K1hPhIfNg0GDsTR1mAgErKAYORIC9tBo9YCxt5YXO80Fu5G_8bgMSydx2Zq5lfc1ZWhndpfcqmFli8pHVzMNhyQ2FVs-SSXI2hy_WSX4OVEupl3PYEXej9nH6bmYtBLYvw5Q",
+              "appId": "app_0A1B2C3D4E5F",
+              "account": "account-1",
+              "requestValue": "request-value_AAAAAAAAAAAA"
+            }
+          },
+          "expect": {
+            "result": {
+              "id": "person-1",
+              "email": "owner@example.com",
+              "account": "account-1",
+              "how": "passkey",
+              "signedInAt": "2026-12-01T11:59:00.000Z"
+            }
+          },
+          "reads": 1
+        },
+        {
+          "after": 20,
+          "address": {
+            "status": 503,
+            "keys": []
+          },
+          "call": {
+            "check_ticket": {
+              "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0yIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNjAsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjQyMCwiZXhwIjoxNzk2MTI2NTQwLCJqdGkiOiJ0aWNrZXQtMSJ9.Hn3qjgUX0TaAme5TgSwh9340s7iVdIYce5O4cEzgfWFJehqmCccqYteSOjA2P37aqyRB0CE_XG2uzGCCveGQD2YjvWkSJsd9jjdM6RHfoNvh-vDIjchyLgmCKFTyFEEoRI_9rfdJlzQ0r7D_y_F5T9230YAIbTAEG6gJquLX2EvgV_jeacXwPEQpX_a_H6V5lGDypzPi8l130Ndkk6zSGNskQAd3a_khaOmS1wDeu4iUfpTXjI5-0cKqPAlFg6rKMrNStN8gd1-__-DDxX3aEBp83ulrjDVxFPKBvqXuXfKnTcgteWsCRdgsc-L80WgifPDaTCyHQ2NX3ub0PXzdjA",
+              "appId": "app_0A1B2C3D4E5F",
+              "account": "account-1",
+              "requestValue": "request-value_AAAAAAAAAAAA"
+            }
+          },
+          "expect": {
+            "refusal": {
+              "code": "keys_unreachable",
+              "words": "Asyx's public keys cannot be read now, so the ticket was not checked. Check the network connection and try again in a moment."
+            }
+          },
+          "reads": 2
+        },
+        {
+          "after": 21,
+          "address": {
+            "status": 503,
+            "keys": []
+          },
+          "call": {
+            "check_ticket": {
+              "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNjEsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjQyMSwiZXhwIjoxNzk2MTI2NTQxLCJqdGkiOiJ0aWNrZXQtMSJ9.qmvuL40anIXt8bpsE_eOCjLYT3uI1HjSxtbsNGP_PrgQiS63CnZKbhKoIMXo_Bj7Ld06zkwtwkKrgEuiTVQD-R6L3y0owXxDIDNWZHMx11t2NsAx16Sy5ggymfA6nOVT5iqj3l8ep88sakhFwvt5gATF5XXI6xuJ16ci08KyzJeWMfXWfD2xzmyw5Al7x3MutyEp8x8WGLDU6r4cyXPYpRmwTjzVxsN_fILlZQ7aPYDl3q04JTCH8Pq10DWhVy8JzBA7iqZ0g3AEimvrMyoLGD20En-BsdM8Yl1hPUj96QTldNOyIB2zwH2haMjhy755dk83SJBwyi8JvP2AZMYwTw",
+              "appId": "app_0A1B2C3D4E5F",
+              "account": "account-1",
+              "requestValue": "request-value_AAAAAAAAAAAA"
+            }
+          },
+          "expect": {
+            "result": {
+              "id": "person-1",
+              "email": "owner@example.com",
+              "account": "account-1",
+              "how": "passkey",
+              "signedInAt": "2026-12-01T11:59:21.000Z"
+            }
+          },
+          "reads": 2
+        },
+        {
+          "after": 3600,
+          "address": {
+            "status": 503,
+            "keys": []
+          },
+          "call": {
+            "check_ticket": {
+              "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjk5NDAsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEzMDAwMCwiZXhwIjoxNzk2MTMwMTIwLCJqdGkiOiJ0aWNrZXQtMSJ9.dFwqd8u7rzv3GqTpRrTY0SbTTddECX-QwKQ-h8oHzwlnjUcJIi7gdoF3WEukcajukt6bJKL0z8QWlMXhAdoURAs69da6MTa-Z4dw506mUE9u3bbkWvdi7rI4HKM5Nf4UjA0k8v8EUeSDELga-9KV2RrCxBRcWonRCckbBGBiQp-zgFxgURtx_QyGgeK5wCtmpEiK4qS6cZOgRNPErM96oUJqfPwqDr7-M-68lI5yVQrHbaCet9sYzERQSsxn5-wIAbbzvxIph7f8G-6be0w2lbaY9co3vtLvT_PT4gEZ6-jyR0bGVwxRFS0OZBEAMyk61f9oo1hRhBmQ3TaW2INvhA",
+              "appId": "app_0A1B2C3D4E5F",
+              "account": "account-1",
+              "requestValue": "request-value_AAAAAAAAAAAA"
+            }
+          },
+          "expect": {
+            "refusal": {
+              "code": "keys_unreachable",
+              "words": "Asyx's public keys cannot be read now, so the ticket was not checked. Check the network connection and try again in a moment."
+            }
+          },
+          "reads": 3
+        }
+      ]
+    },
+    {
+      "name": "keys that cannot be read: another status with the keys",
+      "time": "2026-12-01T12:00:00.000Z",
+      "steps": [
+        {
+          "after": 0,
+          "address": {
+            "status": 500,
+            "keys": [
+              "key-1"
+            ]
+          },
+          "call": {
+            "check_ticket": {
+              "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNDAsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjQwMCwiZXhwIjoxNzk2MTI2NTIwLCJqdGkiOiJ0aWNrZXQtMSJ9.aLL9DtiM3Zj6CGsDiU3AKS8ldnIda6TsM7cxFxffaLCBPhgXtqz0gvx_NdockrD7j9bWBeHFfeyL5wOgXDYdl7DQMsTqW7KGXHKLlAocoMN-Im9iGjjRlRF-2UEMUNlGIVXq3cyRgXjaz8w9klPfeRgfd8a2MgUzFz0XdR8Zrizv4ehQLlIfUtxvr3z6zLGWOxxb06VplnsLtAtA__K1hPhIfNg0GDsTR1mAgErKAYORIC9tBo9YCxt5YXO80Fu5G_8bgMSydx2Zq5lfc1ZWhndpfcqmFli8pHVzMNhyQ2FVs-SSXI2hy_WSX4OVEupl3PYEXej9nH6bmYtBLYvw5Q",
+              "appId": "app_0A1B2C3D4E5F",
+              "account": "account-1",
+              "requestValue": "request-value_AAAAAAAAAAAA"
+            }
+          },
+          "expect": {
+            "refusal": {
+              "code": "keys_unreachable",
+              "words": "Asyx's public keys cannot be read now, so the ticket was not checked. Check the network connection and try again in a moment."
+            }
+          },
+          "reads": 1
+        }
+      ]
+    },
+    {
+      "name": "keys that cannot be read: a redirect, which is not followed",
+      "time": "2026-12-01T12:00:00.000Z",
+      "steps": [
+        {
+          "after": 0,
+          "address": {
+            "status": 302,
+            "location": "/elsewhere",
+            "keys": [
+              "key-1"
+            ]
+          },
+          "call": {
+            "check_ticket": {
+              "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNDAsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjQwMCwiZXhwIjoxNzk2MTI2NTIwLCJqdGkiOiJ0aWNrZXQtMSJ9.aLL9DtiM3Zj6CGsDiU3AKS8ldnIda6TsM7cxFxffaLCBPhgXtqz0gvx_NdockrD7j9bWBeHFfeyL5wOgXDYdl7DQMsTqW7KGXHKLlAocoMN-Im9iGjjRlRF-2UEMUNlGIVXq3cyRgXjaz8w9klPfeRgfd8a2MgUzFz0XdR8Zrizv4ehQLlIfUtxvr3z6zLGWOxxb06VplnsLtAtA__K1hPhIfNg0GDsTR1mAgErKAYORIC9tBo9YCxt5YXO80Fu5G_8bgMSydx2Zq5lfc1ZWhndpfcqmFli8pHVzMNhyQ2FVs-SSXI2hy_WSX4OVEupl3PYEXej9nH6bmYtBLYvw5Q",
+              "appId": "app_0A1B2C3D4E5F",
+              "account": "account-1",
+              "requestValue": "request-value_AAAAAAAAAAAA"
+            }
+          },
+          "expect": {
+            "refusal": {
+              "code": "keys_unreachable",
+              "words": "Asyx's public keys cannot be read now, so the ticket was not checked. Check the network connection and try again in a moment."
+            }
+          },
+          "reads": 1
+        }
+      ]
+    },
+    {
+      "name": "keys that cannot be read: no JSON",
+      "time": "2026-12-01T12:00:00.000Z",
+      "steps": [
+        {
+          "after": 0,
+          "address": {
+            "status": 200,
+            "text": "no"
+          },
+          "call": {
+            "check_ticket": {
+              "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNDAsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjQwMCwiZXhwIjoxNzk2MTI2NTIwLCJqdGkiOiJ0aWNrZXQtMSJ9.aLL9DtiM3Zj6CGsDiU3AKS8ldnIda6TsM7cxFxffaLCBPhgXtqz0gvx_NdockrD7j9bWBeHFfeyL5wOgXDYdl7DQMsTqW7KGXHKLlAocoMN-Im9iGjjRlRF-2UEMUNlGIVXq3cyRgXjaz8w9klPfeRgfd8a2MgUzFz0XdR8Zrizv4ehQLlIfUtxvr3z6zLGWOxxb06VplnsLtAtA__K1hPhIfNg0GDsTR1mAgErKAYORIC9tBo9YCxt5YXO80Fu5G_8bgMSydx2Zq5lfc1ZWhndpfcqmFli8pHVzMNhyQ2FVs-SSXI2hy_WSX4OVEupl3PYEXej9nH6bmYtBLYvw5Q",
+              "appId": "app_0A1B2C3D4E5F",
+              "account": "account-1",
+              "requestValue": "request-value_AAAAAAAAAAAA"
+            }
+          },
+          "expect": {
+            "refusal": {
+              "code": "keys_unreachable",
+              "words": "Asyx's public keys cannot be read now, so the ticket was not checked. Check the network connection and try again in a moment."
+            }
+          },
+          "reads": 1
+        }
+      ]
+    },
+    {
+      "name": "keys that cannot be read: JSON without keys",
+      "time": "2026-12-01T12:00:00.000Z",
+      "steps": [
+        {
+          "after": 0,
+          "address": {
+            "status": 200,
+            "text": "{}"
+          },
+          "call": {
+            "check_ticket": {
+              "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNDAsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjQwMCwiZXhwIjoxNzk2MTI2NTIwLCJqdGkiOiJ0aWNrZXQtMSJ9.aLL9DtiM3Zj6CGsDiU3AKS8ldnIda6TsM7cxFxffaLCBPhgXtqz0gvx_NdockrD7j9bWBeHFfeyL5wOgXDYdl7DQMsTqW7KGXHKLlAocoMN-Im9iGjjRlRF-2UEMUNlGIVXq3cyRgXjaz8w9klPfeRgfd8a2MgUzFz0XdR8Zrizv4ehQLlIfUtxvr3z6zLGWOxxb06VplnsLtAtA__K1hPhIfNg0GDsTR1mAgErKAYORIC9tBo9YCxt5YXO80Fu5G_8bgMSydx2Zq5lfc1ZWhndpfcqmFli8pHVzMNhyQ2FVs-SSXI2hy_WSX4OVEupl3PYEXej9nH6bmYtBLYvw5Q",
+              "appId": "app_0A1B2C3D4E5F",
+              "account": "account-1",
+              "requestValue": "request-value_AAAAAAAAAAAA"
+            }
+          },
+          "expect": {
+            "refusal": {
+              "code": "keys_unreachable",
+              "words": "Asyx's public keys cannot be read now, so the ticket was not checked. Check the network connection and try again in a moment."
+            }
+          },
+          "reads": 1
+        }
+      ]
+    },
+    {
+      "name": "keys that cannot be read: an empty list",
+      "time": "2026-12-01T12:00:00.000Z",
+      "steps": [
+        {
+          "after": 0,
+          "address": {
+            "status": 200,
+            "keys": []
+          },
+          "call": {
+            "check_ticket": {
+              "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNDAsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjQwMCwiZXhwIjoxNzk2MTI2NTIwLCJqdGkiOiJ0aWNrZXQtMSJ9.aLL9DtiM3Zj6CGsDiU3AKS8ldnIda6TsM7cxFxffaLCBPhgXtqz0gvx_NdockrD7j9bWBeHFfeyL5wOgXDYdl7DQMsTqW7KGXHKLlAocoMN-Im9iGjjRlRF-2UEMUNlGIVXq3cyRgXjaz8w9klPfeRgfd8a2MgUzFz0XdR8Zrizv4ehQLlIfUtxvr3z6zLGWOxxb06VplnsLtAtA__K1hPhIfNg0GDsTR1mAgErKAYORIC9tBo9YCxt5YXO80Fu5G_8bgMSydx2Zq5lfc1ZWhndpfcqmFli8pHVzMNhyQ2FVs-SSXI2hy_WSX4OVEupl3PYEXej9nH6bmYtBLYvw5Q",
+              "appId": "app_0A1B2C3D4E5F",
+              "account": "account-1",
+              "requestValue": "request-value_AAAAAAAAAAAA"
+            }
+          },
+          "expect": {
+            "refusal": {
+              "code": "keys_unreachable",
+              "words": "Asyx's public keys cannot be read now, so the ticket was not checked. Check the network connection and try again in a moment."
+            }
+          },
+          "reads": 1
+        }
+      ]
+    },
+    {
+      "name": "keys that cannot be read: only a key without a number",
+      "time": "2026-12-01T12:00:00.000Z",
+      "steps": [
+        {
+          "after": 0,
+          "address": {
+            "status": 200,
+            "text": "{\"keys\":[{\"kty\":\"RSA\",\"n\":\"AQAB\",\"e\":\"AQAB\"}]}"
+          },
+          "call": {
+            "check_ticket": {
+              "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNDAsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjQwMCwiZXhwIjoxNzk2MTI2NTIwLCJqdGkiOiJ0aWNrZXQtMSJ9.aLL9DtiM3Zj6CGsDiU3AKS8ldnIda6TsM7cxFxffaLCBPhgXtqz0gvx_NdockrD7j9bWBeHFfeyL5wOgXDYdl7DQMsTqW7KGXHKLlAocoMN-Im9iGjjRlRF-2UEMUNlGIVXq3cyRgXjaz8w9klPfeRgfd8a2MgUzFz0XdR8Zrizv4ehQLlIfUtxvr3z6zLGWOxxb06VplnsLtAtA__K1hPhIfNg0GDsTR1mAgErKAYORIC9tBo9YCxt5YXO80Fu5G_8bgMSydx2Zq5lfc1ZWhndpfcqmFli8pHVzMNhyQ2FVs-SSXI2hy_WSX4OVEupl3PYEXej9nH6bmYtBLYvw5Q",
+              "appId": "app_0A1B2C3D4E5F",
+              "account": "account-1",
+              "requestValue": "request-value_AAAAAAAAAAAA"
+            }
+          },
+          "expect": {
+            "refusal": {
+              "code": "keys_unreachable",
+              "words": "Asyx's public keys cannot be read now, so the ticket was not checked. Check the network connection and try again in a moment."
+            }
+          },
+          "reads": 1
+        }
+      ]
+    },
+    {
+      "name": "keys that cannot be read: only a key of another kind",
+      "time": "2026-12-01T12:00:00.000Z",
+      "steps": [
+        {
+          "after": 0,
+          "address": {
+            "status": 200,
+            "text": "{\"keys\":[{\"kty\":\"EC\",\"kid\":\"key-1\",\"crv\":\"P-256\"}]}"
+          },
+          "call": {
+            "check_ticket": {
+              "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNDAsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjQwMCwiZXhwIjoxNzk2MTI2NTIwLCJqdGkiOiJ0aWNrZXQtMSJ9.aLL9DtiM3Zj6CGsDiU3AKS8ldnIda6TsM7cxFxffaLCBPhgXtqz0gvx_NdockrD7j9bWBeHFfeyL5wOgXDYdl7DQMsTqW7KGXHKLlAocoMN-Im9iGjjRlRF-2UEMUNlGIVXq3cyRgXjaz8w9klPfeRgfd8a2MgUzFz0XdR8Zrizv4ehQLlIfUtxvr3z6zLGWOxxb06VplnsLtAtA__K1hPhIfNg0GDsTR1mAgErKAYORIC9tBo9YCxt5YXO80Fu5G_8bgMSydx2Zq5lfc1ZWhndpfcqmFli8pHVzMNhyQ2FVs-SSXI2hy_WSX4OVEupl3PYEXej9nH6bmYtBLYvw5Q",
+              "appId": "app_0A1B2C3D4E5F",
+              "account": "account-1",
+              "requestValue": "request-value_AAAAAAAAAAAA"
+            }
+          },
+          "expect": {
+            "refusal": {
+              "code": "keys_unreachable",
+              "words": "Asyx's public keys cannot be read now, so the ticket was not checked. Check the network connection and try again in a moment."
+            }
+          },
+          "reads": 1
+        }
+      ]
+    },
+    {
+      "name": "keys that cannot be read: an answer longer than 200,000 characters",
+      "time": "2026-12-01T12:00:00.000Z",
+      "steps": [
+        {
+          "after": 0,
+          "address": {
+            "status": 200,
+            "keys": [
+              "key-1"
+            ],
+            "paddedTo": 300000
+          },
+          "call": {
+            "check_ticket": {
+              "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNDAsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjQwMCwiZXhwIjoxNzk2MTI2NTIwLCJqdGkiOiJ0aWNrZXQtMSJ9.aLL9DtiM3Zj6CGsDiU3AKS8ldnIda6TsM7cxFxffaLCBPhgXtqz0gvx_NdockrD7j9bWBeHFfeyL5wOgXDYdl7DQMsTqW7KGXHKLlAocoMN-Im9iGjjRlRF-2UEMUNlGIVXq3cyRgXjaz8w9klPfeRgfd8a2MgUzFz0XdR8Zrizv4ehQLlIfUtxvr3z6zLGWOxxb06VplnsLtAtA__K1hPhIfNg0GDsTR1mAgErKAYORIC9tBo9YCxt5YXO80Fu5G_8bgMSydx2Zq5lfc1ZWhndpfcqmFli8pHVzMNhyQ2FVs-SSXI2hy_WSX4OVEupl3PYEXej9nH6bmYtBLYvw5Q",
+              "appId": "app_0A1B2C3D4E5F",
+              "account": "account-1",
+              "requestValue": "request-value_AAAAAAAAAAAA"
+            }
+          },
+          "expect": {
+            "refusal": {
+              "code": "keys_unreachable",
+              "words": "Asyx's public keys cannot be read now, so the ticket was not checked. Check the network connection and try again in a moment."
+            }
+          },
+          "reads": 1
+        }
+      ]
+    },
+    {
+      "name": "keys that cannot be read: an answer that breaks off",
+      "time": "2026-12-01T12:00:00.000Z",
+      "steps": [
+        {
+          "after": 0,
+          "address": {
+            "status": 200,
+            "keys": [
+              "key-1"
+            ],
+            "breaksOff": true
+          },
+          "call": {
+            "check_ticket": {
+              "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNDAsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjQwMCwiZXhwIjoxNzk2MTI2NTIwLCJqdGkiOiJ0aWNrZXQtMSJ9.aLL9DtiM3Zj6CGsDiU3AKS8ldnIda6TsM7cxFxffaLCBPhgXtqz0gvx_NdockrD7j9bWBeHFfeyL5wOgXDYdl7DQMsTqW7KGXHKLlAocoMN-Im9iGjjRlRF-2UEMUNlGIVXq3cyRgXjaz8w9klPfeRgfd8a2MgUzFz0XdR8Zrizv4ehQLlIfUtxvr3z6zLGWOxxb06VplnsLtAtA__K1hPhIfNg0GDsTR1mAgErKAYORIC9tBo9YCxt5YXO80Fu5G_8bgMSydx2Zq5lfc1ZWhndpfcqmFli8pHVzMNhyQ2FVs-SSXI2hy_WSX4OVEupl3PYEXej9nH6bmYtBLYvw5Q",
+              "appId": "app_0A1B2C3D4E5F",
+              "account": "account-1",
+              "requestValue": "request-value_AAAAAAAAAAAA"
+            }
+          },
+          "expect": {
+            "refusal": {
+              "code": "keys_unreachable",
+              "words": "Asyx's public keys cannot be read now, so the ticket was not checked. Check the network connection and try again in a moment."
+            }
+          },
+          "reads": 1
+        }
+      ]
+    },
+    {
+      "name": "keys that cannot be read: no answer at all",
+      "time": "2026-12-01T12:00:00.000Z",
+      "steps": [
+        {
+          "after": 0,
+          "address": {
+            "closes": true
+          },
+          "call": {
+            "check_ticket": {
+              "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNDAsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjQwMCwiZXhwIjoxNzk2MTI2NTIwLCJqdGkiOiJ0aWNrZXQtMSJ9.aLL9DtiM3Zj6CGsDiU3AKS8ldnIda6TsM7cxFxffaLCBPhgXtqz0gvx_NdockrD7j9bWBeHFfeyL5wOgXDYdl7DQMsTqW7KGXHKLlAocoMN-Im9iGjjRlRF-2UEMUNlGIVXq3cyRgXjaz8w9klPfeRgfd8a2MgUzFz0XdR8Zrizv4ehQLlIfUtxvr3z6zLGWOxxb06VplnsLtAtA__K1hPhIfNg0GDsTR1mAgErKAYORIC9tBo9YCxt5YXO80Fu5G_8bgMSydx2Zq5lfc1ZWhndpfcqmFli8pHVzMNhyQ2FVs-SSXI2hy_WSX4OVEupl3PYEXej9nH6bmYtBLYvw5Q",
+              "appId": "app_0A1B2C3D4E5F",
+              "account": "account-1",
+              "requestValue": "request-value_AAAAAAAAAAAA"
+            }
+          },
+          "expect": {
+            "refusal": {
+              "code": "keys_unreachable",
+              "words": "Asyx's public keys cannot be read now, so the ticket was not checked. Check the network connection and try again in a moment."
+            }
+          },
+          "reads": 1
+        }
+      ]
+    }
+  ]
+}

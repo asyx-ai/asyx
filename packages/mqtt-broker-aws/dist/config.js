@@ -25,10 +25,9 @@ export function loadAwsIotConfig() {
         throw new Error(`invalid clientId format: ${clientId}`);
     const caPath = join(base, "AmazonRootCA1.pem");
     const certPath = join(base, "device.pem.crt");
-    const keyPath = join(base, "private.pem.key");
-    for (const p of [caPath, certPath, keyPath]) {
+    for (const p of [caPath, certPath]) {
         if (!existsSync(p))
             throw new Error(`missing file: ${p}`);
     }
-    return { endpoint, region, clientId, certPath, keyPath, caPath };
+    return { endpoint, region, clientId, certPath, caPath, dir: base };
 }

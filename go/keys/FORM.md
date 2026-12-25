@@ -1,0 +1,80 @@
+# The asyx key helper's message form, version 1
+
+`asyx-keys` is started by a library as a child program. The library writes messages to its standard input and reads answers from its
+standard output. Each message and each answer is one line of JSON ending in a newline. Each line is at most 64 KiB. What the helper
+writes on its standard error is for people, and a library need not read it.
+
+This is message form 1. A change to this form after it is published is a new number, form 2, and never an edit of form 1. A helper
+answers every form it lists in `forms` in its answer to `hello`.
+
+## Messages
+
+Every message has `"form":1`, an `op`, and may have an `id`. The answer repeats the `id`, so a library can match answers to messages.
+The helper answers messages in the order they come.
+
+| op | fields | the answer when it works |
+| --- | --- | --- |
+| `hello` | none | `forms` (the forms it speaks, `[1]`), `version`, `keys`: `"enclave"`, or `"file"` when it will make no key in the chip (the files setting is on, or the Mac has no Secure Enclave) |
+| `make` | `identity` | `public_key` (PEM), `key_storage`: `"enclave"` |
+| `csr` | `identity`, `name` | `csr`: a PEM certificate request for the identity's key, with `name` as its common name |
+| `connect` | `identity`, `host`, `port` (443, the default, or 8883) | `connected` (the host), `tls` (the TLS version) |
+
+Example:
+
+```
+→ {"form":1,"id":1,"op":"make","identity":"certs/my-thing"}
+← {"form":1,"id":1,"ok":true,"key_storage":"enclave","public_key":"-----BEGIN PUBLIC KEY-----\n…"}
+```
+
+- `identity` is the identity's folder, a clean relative path inside the asyx folder: `ASYX_CONFIG_DIR` when it is set, otherwise
+  `~/.asyx`. The helper refuses a path that leads out of the asyx folder, including through a link.
+- `make` makes a P-256 key in the Mac's Secure Enclave. It writes the key's locked reference to `enclave-key.ref` in the identity's
+  folder, beside the certificate, with mode 0600. The reference works only on the chip that made it. The helper never writes
+  `private.pem.key`, which is where a key kept in a file lives. `make` refuses when the identity has a reference already: removing the
+  reference file destroys the key.
+- `connect` opens TLS to an AWS IoT endpoint, a host of the form `<name>.iot.<region>.amazonaws.com`, and to no other host. It uses the
+  identity's `device.pem.crt`, its key in the chip, and `AmazonRootCA1.pem` as the only root it trusts. On port 443 it asks for the ALPN
+  protocol `x-amzn-mqtt-ca`. After the answer line `{"form":1,"ok":true,...}`, the rest of the standard input goes to AWS IoT as it is,
+  and what AWS IoT sends comes out on the standard output. Each helper process opens one connection. To end it, close the helper's
+  standard input or stop the helper.
+- No message gives the bytes of a private key, and no answer holds one.
+
+## Refusals
+
+A refusal is `{"form":1,"id":…,"ok":false,"code":"…","say":"…"}`. `say` is one sentence for the person at the computer. `code` is for
+the library. The first three codes are the answers to a key that does not work:
+
+| code | say |
+| --- | --- |
+| `try_again` | The Mac's chip does not answer now: try again. |
+| `run_setup` | This key does not work on this Mac: run asyx setup. |
+| `install_again` | This asyx key helper is too old for message form <form>: install asyx again. |
+| `no_chip` | This Mac has no Secure Enclave, so its keys are kept in files. |
+| `keys_in_files` | Keys are kept in files on this computer, so no key is made in the chip. |
+| `not_aws_iot` | The asyx key helper connects only to AWS IoT. |
+| `not_in_asyx` | The asyx key helper works only for an identity in the asyx folder. |
+| `key_there` | This identity has a key in the chip already. |
+| `no_certificate` | This identity has no certificate to connect with. |
+| `unreachable` | AWS IoT cannot be reached now: try again. |
+| `bad_message` | The asyx key helper did not understand the message. |
+
+The helper answers a message in a form newer than it speaks with `install_again` (it is too old). It answers a message with no form, or
+a form below 1, with `bad_message`.
+
+## What the library does
+
+- When the helper is missing, or does not start, or ends before it answers `hello`, the library answers with the code `install_again`
+  and the sentence: The asyx key helper is missing or does not start: install asyx again.
+- When the helper's `hello` does not list the form the library speaks, the library answers with `install_again` and the helper's
+  sentence for that form.
+- The library shows `say` as it is, and acts on `code`.
+
+## Keys kept in files
+
+The helper makes no key in the chip while either of these is set. Then `make` is refused with `keys_in_files`, and `hello` answers
+`"keys":"file"`.
+
+- the environment variable `ASYX_KEYS_IN_FILES` set to anything but empty or `0`
+- `"keys": "files"` in `~/.asyx-runtime/settings.json`, the settings file of asyx (a file that cannot be read as JSON counts as not set)
+
+Tests, rehearsal and trial copies, and the trial of an asyx archive before it is signed set `ASYX_KEYS_IN_FILES=1`.

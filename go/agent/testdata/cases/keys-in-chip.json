@@ -1,0 +1,315 @@
+{
+  "about": "Keys in the Mac's chip (README, section 1, and clients/asyx-keys/FORM.md, message form 1). An agent whose key is in the chip has enclave-key.ref in place of private.pem.key; both libraries start the asyx key helper as a child and talk to it over its input and output. helper says what the helper does: connect, its refusal of connect; is, missing or ends before hello; forms, what its hello lists; started false, it must not be started. setting is the environment. The identity is that of identity.json, with the change.",
+  "messageForm": 1,
+  "cases": [
+    {
+      "name": "an agent's key in the chip: its token, through the helper",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "change": {
+        "private.pem.key": null,
+        "enclave-key.ref": {
+          "key": "own"
+        }
+      },
+      "helper": {},
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "connections": [
+        {
+          "answers": [
+            {
+              "to": "this request",
+              "data": {
+                "op": "agent_token",
+                "ok": true,
+                "agentId": "agent_0A1B2C3D4E5F",
+                "appId": "app_0A1B2C3D4E5F",
+                "token": "token one",
+                "expiresAt": "2026-12-02T00:00:00.000Z",
+                "renewAt": "2026-12-01T18:00:00.000Z"
+              }
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "result": {
+          "agentId": "agent_0A1B2C3D4E5F",
+          "appId": "app_0A1B2C3D4E5F",
+          "token": "token one",
+          "expiresAt": "2026-12-02T00:00:00.000Z",
+          "renewAt": "2026-12-01T18:00:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "the chip does not answer now: try_again",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "change": {
+        "private.pem.key": null,
+        "enclave-key.ref": {
+          "key": "own"
+        }
+      },
+      "helper": {
+        "connect": "try_again"
+      },
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "key_try_again",
+          "words": "The Mac's chip does not answer now: try again."
+        }
+      }
+    },
+    {
+      "name": "AWS IoT cannot be reached from the helper: unreachable",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "change": {
+        "private.pem.key": null,
+        "enclave-key.ref": {
+          "key": "own"
+        }
+      },
+      "helper": {
+        "connect": "unreachable"
+      },
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "key_try_again",
+          "words": "The Mac's chip does not answer now: try again."
+        }
+      }
+    },
+    {
+      "name": "the key does not work on this Mac: run_setup",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "change": {
+        "private.pem.key": null,
+        "enclave-key.ref": {
+          "key": "own"
+        }
+      },
+      "helper": {
+        "connect": "run_setup"
+      },
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "key_run_setup",
+          "words": "This key does not work on this Mac: run asyx setup."
+        }
+      }
+    },
+    {
+      "name": "the helper finds no certificate: no_certificate",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "change": {
+        "private.pem.key": null,
+        "enclave-key.ref": {
+          "key": "own"
+        }
+      },
+      "helper": {
+        "connect": "no_certificate"
+      },
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "key_run_setup",
+          "words": "This key does not work on this Mac: run asyx setup."
+        }
+      }
+    },
+    {
+      "name": "a Mac that was restored or moved: app_not_here",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "change": {
+        "private.pem.key": null,
+        "enclave-key.ref": {
+          "key": "own"
+        }
+      },
+      "helper": {
+        "connect": "app_not_here"
+      },
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "key_run_setup",
+          "words": "This key does not work on this Mac: run asyx setup."
+        }
+      }
+    },
+    {
+      "name": "the helper is too old for the message: install_again",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "change": {
+        "private.pem.key": null,
+        "enclave-key.ref": {
+          "key": "own"
+        }
+      },
+      "helper": {
+        "connect": "install_again"
+      },
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "key_reinstall_asyx",
+          "words": "The asyx key helper is missing, does not start or is too old: install asyx again."
+        }
+      }
+    },
+    {
+      "name": "the helper is missing",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "change": {
+        "private.pem.key": null,
+        "enclave-key.ref": {
+          "key": "own"
+        }
+      },
+      "helper": {
+        "is": "missing"
+      },
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "key_reinstall_asyx",
+          "words": "The asyx key helper is missing, does not start or is too old: install asyx again."
+        }
+      }
+    },
+    {
+      "name": "the helper ends before it answers hello",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "change": {
+        "private.pem.key": null,
+        "enclave-key.ref": {
+          "key": "own"
+        }
+      },
+      "helper": {
+        "is": "ends before hello"
+      },
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "key_reinstall_asyx",
+          "words": "The asyx key helper is missing, does not start or is too old: install asyx again."
+        }
+      }
+    },
+    {
+      "name": "the helper's hello lists no form 1",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "change": {
+        "private.pem.key": null,
+        "enclave-key.ref": {
+          "key": "own"
+        }
+      },
+      "helper": {
+        "forms": [
+          0
+        ]
+      },
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "key_reinstall_asyx",
+          "words": "The asyx key helper is missing, does not start or is too old: install asyx again."
+        }
+      }
+    },
+    {
+      "name": "with ASYX_KEYS=file the helper is never started, and a key in the chip is not taken for a file",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "change": {
+        "private.pem.key": null,
+        "enclave-key.ref": {
+          "key": "own"
+        }
+      },
+      "helper": {
+        "started": false
+      },
+      "setting": {
+        "ASYX_KEYS": "file"
+      },
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "key_missing",
+          "words": "This agent's key is missing on this computer, so its identity cannot be used here. Remove this agent in the Asyx console and create a new one."
+        }
+      }
+    }
+  ]
+}

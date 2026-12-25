@@ -1,0 +1,428 @@
+{
+  "about": "The check of an agent's token, as an Onty makes it by itself. keys: the numbers of the keys that are published, from keys.json.",
+  "cases": [
+    {
+      "name": "a good token says which agent it is, of which account and computer",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6ImFnZW50XzBBMUIyQzNENEU1RiIsInVzZSI6ImFnZW50IiwiYWNjb3VudCI6ImFjY291bnQtMSIsImNvbXB1dGVyIjoiY2xpXzAxMjM0NTY3ODlBQiIsImlhdCI6MTc5NjEyMjgwMCwiZXhwIjoxNzk2MTY2MDAwLCJqdGkiOiJ0b2tlbi0xIn0.uH_5ZumbCKMlNElfBDCjdCdhmT_PpkUTtbzCn8qwGP6LAjZAeWoh_QZ-0kYg2qQhlTNGmHVHVfPpadeVsmD0WJ6UEhMtI0V3VELVrIcpqxyRqwWHZvLcWpiLRd6RcOss6p3x6XWMJro3WbrwZII9_UaOM3_-2-s68vVgDS_vAUUTJ5QQ-EGcNXr8ggG5XW_gRPkyScQ_GT2BiKEsRCsGWRjDMCnpQvC-DYkxBVu82U23feC5KmGqe-OAjDzeeLm2zWKLYsMC6yrzwN9UTqBhSR9XEztN4mXbZod-Wez1yFDIzPgU5G0TpDq9wUTGADio_DMh6Of38VBhY6rOrbkLoQ",
+          "appId": "app_0A1B2C3D4E5F"
+        }
+      },
+      "expect": {
+        "result": {
+          "agentId": "agent_0A1B2C3D4E5F",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "computerId": "cli_0123456789AB"
+        }
+      }
+    },
+    {
+      "name": "a good token of another key that is published",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0yIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6ImFnZW50XzBBMUIyQzNENEU1RiIsInVzZSI6ImFnZW50IiwiYWNjb3VudCI6ImFjY291bnQtMSIsImNvbXB1dGVyIjoiY2xpXzAxMjM0NTY3ODlBQiIsImlhdCI6MTc5NjEyMjgwMCwiZXhwIjoxNzk2MTY2MDAwLCJqdGkiOiJ0b2tlbi0xIn0.ZmPa74cMB5yCQlXiF8TWbU1snCxI2199SpenboIXBC1Fp1skG-WdJkczTX1FxrIGD7yGuV-sqB1482-vEqyIblQqgHZ9pH3XpOiiFsBl1g1A32Ch34RITzsLKtFZLM5PD8iz_JfFdQxCeqBfvgGaExsIsRKKASU9-3sJF3YfELSRrIuNuAA4cd_MXI4LKPqv2LAH65kzU-qthC9sidFqH-sgHb8XVHpLN0zXLoyykGL2rGXgcoZM_V_YGbhblA863NdYyX5mRhJDfzsm3xyKa5szsoT0nAr7rmIOlQtcGaf-KB9PclN6TR9uJbCzY45_bPbVWR7Fy5_Jt6pxf980AQ",
+          "appId": "app_0A1B2C3D4E5F"
+        }
+      },
+      "expect": {
+        "result": {
+          "agentId": "agent_0A1B2C3D4E5F",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "computerId": "cli_0123456789AB"
+        }
+      }
+    },
+    {
+      "name": "another issuer",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2F1dGguYXN5eC5haSIsImF1ZCI6ImFwcF8wQTFCMkMzRDRFNUYiLCJzdWIiOiJhZ2VudF8wQTFCMkMzRDRFNUYiLCJ1c2UiOiJhZ2VudCIsImFjY291bnQiOiJhY2NvdW50LTEiLCJjb21wdXRlciI6ImNsaV8wMTIzNDU2Nzg5QUIiLCJpYXQiOjE3OTYxMjI4MDAsImV4cCI6MTc5NjE2NjAwMCwianRpIjoidG9rZW4tMSJ9.SyOQO-WoN9Yl5n-rq9xLQe4A1FpEfGYCUQYR2kbpytcdopdepxfWaDCQk8Qmp6GZgnqYk3Qk8ja8WqeXS-oozF5iZurjWqMA1MA4sS11fav0poeZahRjm2zsOq-gXTa61KgfB7-Y_I4gK43I2-09n2UFWzTYbFNADqAAbWrXCamZe3ExU89e__6njLkSaAP-6G8yD3YhPHwwRAHx08aOIHZROd17Q7W-SYMZlW9pKZ2KJv7ErNuGRdeH0DR-g_ulRGdoXUbmQaug1WfAhfcsGxP-e5KUmkVyqsKhDgAZCJeL3_znIkM4Lr-SvXJEgyLElKEVKl3DXKORCbNNh8j-Mw",
+          "appId": "app_0A1B2C3D4E5F"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "token_refused",
+          "kind": "issuer_wrong",
+          "words": "This token is not accepted: another issuer."
+        }
+      }
+    },
+    {
+      "name": "a person's ticket where an agent's token is due",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNDAsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjQwMCwiZXhwIjoxNzk2MTI2NTIwLCJqdGkiOiJ0aWNrZXQtMSJ9.aLL9DtiM3Zj6CGsDiU3AKS8ldnIda6TsM7cxFxffaLCBPhgXtqz0gvx_NdockrD7j9bWBeHFfeyL5wOgXDYdl7DQMsTqW7KGXHKLlAocoMN-Im9iGjjRlRF-2UEMUNlGIVXq3cyRgXjaz8w9klPfeRgfd8a2MgUzFz0XdR8Zrizv4ehQLlIfUtxvr3z6zLGWOxxb06VplnsLtAtA__K1hPhIfNg0GDsTR1mAgErKAYORIC9tBo9YCxt5YXO80Fu5G_8bgMSydx2Zq5lfc1ZWhndpfcqmFli8pHVzMNhyQ2FVs-SSXI2hy_WSX4OVEupl3PYEXej9nH6bmYtBLYvw5Q",
+          "appId": "app_0A1B2C3D4E5F"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "token_refused",
+          "kind": "not_for_an_agent",
+          "words": "This token is not accepted: not for an agent."
+        }
+      }
+    },
+    {
+      "name": "no use",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6ImFnZW50XzBBMUIyQzNENEU1RiIsImFjY291bnQiOiJhY2NvdW50LTEiLCJjb21wdXRlciI6ImNsaV8wMTIzNDU2Nzg5QUIiLCJpYXQiOjE3OTYxMjI4MDAsImV4cCI6MTc5NjE2NjAwMCwianRpIjoidG9rZW4tMSJ9.ZXdDv6-J2N4rfFd6RuvyPZhPfryZZBIdd-ENReXi32Rmz3qtVAX_2NBQ2b0a1uCvUSH7BTWuQuBN_-oUvPno_j2yAw2ObveIIUAZUH-qlv-roZawltPS7vR8ZmQsfG9rnj6Pu0TAChH9d9UfUFYlf0_KUhN-YmxKpaNePX31-SlCxTBXM9kJmT_hUzkWVvT7wDq_dC5WVRsPzvVv16q_lUHE1-O_07ZFsevQ1cb-Fu-5RIztDEliDU0t8W6KCSKCsMVaJSosFMDHwxhhO2xuCFc-OPD80GaNYiV8kzqRFZ6lrFqygidHcTHu2yUaTWhLx2h-o3RLovq0BC3QzF2-TA",
+          "appId": "app_0A1B2C3D4E5F"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "token_refused",
+          "kind": "not_for_an_agent",
+          "words": "This token is not accepted: not for an agent."
+        }
+      }
+    },
+    {
+      "name": "another Onty",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwX0ZGRkZGRkZGRkZGRiIsInN1YiI6ImFnZW50XzBBMUIyQzNENEU1RiIsInVzZSI6ImFnZW50IiwiYWNjb3VudCI6ImFjY291bnQtMSIsImNvbXB1dGVyIjoiY2xpXzAxMjM0NTY3ODlBQiIsImlhdCI6MTc5NjEyMjgwMCwiZXhwIjoxNzk2MTY2MDAwLCJqdGkiOiJ0b2tlbi0xIn0.L2Xv2v6Cctn5FPHIZu5HKrgqat-A_1P8P55CaVBy1AEmHaeLx4Jm8WpeNvTciJDstPuClLTV_Y762VFiAEpYwQRAm7qCYssRrNA6LySws9bqb5XlHgl5JdWeJ6HUd4GSvBQv7EtkyRiKOpl60fY1kV-8Q-Uz6_NzNwVr2Wug-EbvCQR6zdW0F0O9ysaAinamR4m1VnmiI6EQuli_b-VTHMT2Vpb_OZncrI2ArQm9pLoLljBjZGQZYsIRSKDtraicQQRLV6SMPQFLGN2frw4sUz4L6ziq-4giP0VZmJqkK7H7X22O25HcjG_nIeWTdHo69_Y1yKCQJjAmvLTSPLkIWw",
+          "appId": "app_0A1B2C3D4E5F"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "token_refused",
+          "kind": "other_onty",
+          "words": "This token is not accepted: for another Onty."
+        }
+      }
+    },
+    {
+      "name": "a list of Ontys that has this one",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjpbImFwcF8wQTFCMkMzRDRFNUYiXSwic3ViIjoiYWdlbnRfMEExQjJDM0Q0RTVGIiwidXNlIjoiYWdlbnQiLCJhY2NvdW50IjoiYWNjb3VudC0xIiwiY29tcHV0ZXIiOiJjbGlfMDEyMzQ1Njc4OUFCIiwiaWF0IjoxNzk2MTIyODAwLCJleHAiOjE3OTYxNjYwMDAsImp0aSI6InRva2VuLTEifQ.IAD-ekgMp2BITJ59UUXxPGY4IAezbl0bpUsGrO0_EEbz1YW8zR_4TOtPyZRqQUwyx4eBq7DJKMW9FyP6DlzvYtZ8DL6QkgCaL-YueVKY2emqe6f4zHfWL1MGvA11SRcElzshUGiMhDQpPspyY5sRMbqa0E_ORQmmcwBx2gWon-L_RBp1zeyw3h3hRUxxVofnexL_DvdphIcotE9BQDMkpP7oUL3c34kwF_Ny-fhB8CKx5i-1Fe0gHCyYzMpBHl-imurLX-8dDv1kGMB6JV_9s0CThUWKsvgYFJy_vb83j7YR5nWPgSFVQheq5gSl71kZp2JXuwUpxAx0LGE0u2Qreg",
+          "appId": "app_0A1B2C3D4E5F"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "token_refused",
+          "kind": "other_onty",
+          "words": "This token is not accepted: for another Onty."
+        }
+      }
+    },
+    {
+      "name": "a claim's name counts letter by letter: AUD is not aud",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwic3ViIjoiYWdlbnRfMEExQjJDM0Q0RTVGIiwidXNlIjoiYWdlbnQiLCJhY2NvdW50IjoiYWNjb3VudC0xIiwiY29tcHV0ZXIiOiJjbGlfMDEyMzQ1Njc4OUFCIiwiaWF0IjoxNzk2MTIyODAwLCJleHAiOjE3OTYxNjYwMDAsImp0aSI6InRva2VuLTEiLCJBVUQiOiJhcHBfMEExQjJDM0Q0RTVGIn0.ivXJ91vqUcVUVKljCyBcJcPANf5ripsXSL68pOcD6_6k9un5_9WXdUxMmf8yENb_0fA0Cu7dsLILJh_eD30unjR2Odl-78J5U3oAx2p7ZK_J-AHvsCa9jX01iLMqk25NQsxxv7wP4doPUIsH13YVWHRILYfdG_yaWkiUsuQktRGLy2sz2sT9FTngINXWqewC4u34ZJgyZwuYEI1QZ0-zK-J-5t8l7Ti5syJkBvhcxAgo4yu-PO2ThULPZke-3h9C9N9uStIQhtR5xQdnQnU46dwJ4XzNj4R-ArGHecbu0cZ5eT6lw7GFbwdHyKgjPlZFK9cxJAcPo_pxLfB4lbvH6Q",
+          "appId": "app_0A1B2C3D4E5F"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "token_refused",
+          "kind": "other_onty",
+          "words": "This token is not accepted: for another Onty."
+        }
+      }
+    },
+    {
+      "name": "it ends one second from now",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6ImFnZW50XzBBMUIyQzNENEU1RiIsInVzZSI6ImFnZW50IiwiYWNjb3VudCI6ImFjY291bnQtMSIsImNvbXB1dGVyIjoiY2xpXzAxMjM0NTY3ODlBQiIsImlhdCI6MTc5NjEyMjgwMCwiZXhwIjoxNzk2MTI2NDAxLCJqdGkiOiJ0b2tlbi0xIn0.aii8Shtqtg_fB192V4Pr3x2qy-wfh0s71nSXc7-8_WvdAwlvh4PSE-NBMbHxsCVuEFSpOrJzKpu-Nr-Fqac1jQ0mS14JR2iKYUugjDBv7bYflZJhjCzXq8aLrqnllQTWK9ccxrYTP_NfMdUQiX0p0rZDZrbg9TEuhrf9UwnZfpD5AsaYmVlCEw3ZF2AGy6fsDHyVNPQOelpG_uCCa6oMNvsX5KGV4QwloU1afdsYD_oRdp2ucrFXTgh_6NMQH99hwOcHtqAwM4OrwtuUuhiGasPLwRJNZ74LkGKMZua6WVZ8xp17oz8vNgYO8kjNA5Hqd9JKktssDppwl3oqJ17ckA",
+          "appId": "app_0A1B2C3D4E5F"
+        }
+      },
+      "expect": {
+        "result": {
+          "agentId": "agent_0A1B2C3D4E5F",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "computerId": "cli_0123456789AB"
+        }
+      }
+    },
+    {
+      "name": "it ends now: no time is added for a clock that is off",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6ImFnZW50XzBBMUIyQzNENEU1RiIsInVzZSI6ImFnZW50IiwiYWNjb3VudCI6ImFjY291bnQtMSIsImNvbXB1dGVyIjoiY2xpXzAxMjM0NTY3ODlBQiIsImlhdCI6MTc5NjEyMjgwMCwiZXhwIjoxNzk2MTI2NDAwLCJqdGkiOiJ0b2tlbi0xIn0.OkSwzJHao00UUbYCT1FuWWn0RvrwF-OK1HvQzLoG00ZJcd0e22Vy-1-X9--wn8yxQfvYwd8ru3xdYxmzjT_p1A-nWUpXApY9ZHVqz18vcjsGWWUDAPIJ4QVXP4C0Slk-Mj01cN6Pd8qnU45HTr5k7nQXPNgfLnTLqpR8-YH9TbSzrHhzfPaW1uKLFMAqr_mw6U6RGgrQa7B8q5nfFvTPZykG1UtGcS7CzGc2ckGbx-I38iFVDlOdfW7CJqMwzkpmPLnPZFSV2KSA6gMp-OykhVLp2Qy6-8GFerH8FlGxLh9Ao5zEBOA_ctl39s5VwNVc5xg7k1zT-GBvBYc9qnDdNw",
+          "appId": "app_0A1B2C3D4E5F"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "token_refused",
+          "kind": "ended",
+          "words": "This token is not accepted: it has ended."
+        }
+      }
+    },
+    {
+      "name": "no end",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6ImFnZW50XzBBMUIyQzNENEU1RiIsInVzZSI6ImFnZW50IiwiYWNjb3VudCI6ImFjY291bnQtMSIsImNvbXB1dGVyIjoiY2xpXzAxMjM0NTY3ODlBQiIsImlhdCI6MTc5NjEyMjgwMCwianRpIjoidG9rZW4tMSJ9.QopjAVuHRGhEnzSkrRj3qTuAy4zPIoIFa8_iKh_3ICpqKna5uv7OKWQEnN9_md3Zmxc3jysrDoj7lwYQNmtfPMD6_cy3ER0rtX5YNhxTJBTjTc-C6bdwcfzJ4mingPxgMkGW5GHKkxLzaexwlmkatQ9IbidvcVKSH_OYZTu6fF_Mi9vAxKE6DwjfwplCJ3NWjEdcu1LjXUVqQUz5SV_8HUeqOkC9gmnVVzhkA0fh8ho9ZB1jIC9TgI5WGfHeTmywtRD75k0Sd9jUDOb08qpF3wVhlNrsJx5MNe1Cv_99SqgDkWUZUDKzCiQtYfzfS8FYvuO8pddd9VpB60L8PSSwhw",
+          "appId": "app_0A1B2C3D4E5F"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "token_refused",
+          "kind": "ended",
+          "words": "This token is not accepted: it has ended."
+        }
+      }
+    },
+    {
+      "name": "signed with a key that is not published, under the number of one that is",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6ImFnZW50XzBBMUIyQzNENEU1RiIsInVzZSI6ImFnZW50IiwiYWNjb3VudCI6ImFjY291bnQtMSIsImNvbXB1dGVyIjoiY2xpXzAxMjM0NTY3ODlBQiIsImlhdCI6MTc5NjEyMjgwMCwiZXhwIjoxNzk2MTY2MDAwLCJqdGkiOiJ0b2tlbi0xIn0.wECkqw229Gnjizpfvqb68jciw-5PRLmQbsRsJwYLsf49Sn-OBzgLJczI3ufrldYaY1tsXP6TdJaZK_rEMOoTXsy9Vq3NVNXOOOAHKKxP7yU1YOqD_gG2GA2ZVTww0e6c4aN9DTUXHx-84VrX1n4RDP9aQtgfv8sjrUtJhLd6Ul_xxjfkkGNMWdXAUwQyiOBlHrw-llqxHD-SOf9cJq1YxYauUQK5nDVPiCmOvhNuVr3YF3j_8ftPqZtpxdW5xisAbd6JUjeNTlwqOWmvzFuDHeEvr8fCv1pPQVPZ8SFvcqfHgRl1yGYKAQNQ6AIP3i3s5RJoaT7srcpwZ144VKEp4Q",
+          "appId": "app_0A1B2C3D4E5F"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "token_refused",
+          "kind": "signature_wrong",
+          "words": "This token is not accepted: the signature is wrong."
+        }
+      }
+    },
+    {
+      "name": "a claim changed after it was signed",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6ImFnZW50X0ZGRkZGRkZGRkZGRiIsInVzZSI6ImFnZW50IiwiYWNjb3VudCI6ImFjY291bnQtMSIsImNvbXB1dGVyIjoiY2xpXzAxMjM0NTY3ODlBQiIsImlhdCI6MTc5NjEyMjgwMCwiZXhwIjoxNzk2MTY2MDAwLCJqdGkiOiJ0b2tlbi0xIn0.GEhTTn_KWnbDBSy-W1Qs-dIKI1tiSu5zkbo36fTAEx9SyB6vxjkJ3X-vCtImHWAZ4owJ4URdBb-z3exszNaQAHUOikLvQBz7Rr1iqW4rYH5V5CqucmqvNy8QvAxqOHkHom1vrk9FJA5U5M5RA5pPNmUBPVvzkcpxzs4DqOq7hlwPvcPQV7H6Fd0jYcDUaI_eD3sX5uFT-ELe_C2Fhb9R7y-BWqfQbuUEvrUqUSyCcSYF1bmOBvzMJwNn17fhN1su0KeWwwnpzZAgNUD8rWslHt5NgldFSASw9Snv_zUc3TvjXUK2x45bMhlgL9RrlpzS2Mlw3PaOR10Z71Os4HdchQ",
+          "appId": "app_0A1B2C3D4E5F"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "token_refused",
+          "kind": "signature_wrong",
+          "words": "This token is not accepted: the signature is wrong."
+        }
+      }
+    },
+    {
+      "name": "no signature",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6ImFnZW50XzBBMUIyQzNENEU1RiIsInVzZSI6ImFnZW50IiwiYWNjb3VudCI6ImFjY291bnQtMSIsImNvbXB1dGVyIjoiY2xpXzAxMjM0NTY3ODlBQiIsImlhdCI6MTc5NjEyMjgwMCwiZXhwIjoxNzk2MTY2MDAwLCJqdGkiOiJ0b2tlbi0xIn0.",
+          "appId": "app_0A1B2C3D4E5F"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "token_refused",
+          "kind": "signature_wrong",
+          "words": "This token is not accepted: the signature is wrong."
+        }
+      }
+    },
+    {
+      "name": "two parts",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoic2VydmljZV8wQTFCMkMzRDRFNUYiLCJzdWIiOiJhZ2VudF8wQTFCMkMzRDRFNUYiLCJ1c2UiOiJhZ2VudCIsImFjY291bnQiOiJhY2NvdW50LTEiLCJjb21wdXRlciI6ImNsaV8wMTIzNDU2Nzg5QUIiLCJpYXQiOjE3OTYxMjI4MDAsImV4cCI6MTc5NjE2NjAwMCwianRpIjoidG9rZW4tMSJ9",
+          "appId": "app_0A1B2C3D4E5F"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "token_refused",
+          "kind": "signature_wrong",
+          "words": "This token is not accepted: the signature is wrong."
+        }
+      }
+    },
+    {
+      "name": "an unknown key number",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS05In0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6ImFnZW50XzBBMUIyQzNENEU1RiIsInVzZSI6ImFnZW50IiwiYWNjb3VudCI6ImFjY291bnQtMSIsImNvbXB1dGVyIjoiY2xpXzAxMjM0NTY3ODlBQiIsImlhdCI6MTc5NjEyMjgwMCwiZXhwIjoxNzk2MTY2MDAwLCJqdGkiOiJ0b2tlbi0xIn0.JUq4tQmtnqhux8hVWgnVxX-gph1Orj_VsBBymFPiI4gTGsTOqqazNXQdImwnItpAYaFlksDnPnHh_5hCyg0ExlqfCIsEMyRTxPAmM1fVXo8kMZx5qtHnHxtjZqfXlWB5FNEfQA8pThOnsGV_D7HNiSo_9S9rmIrSz5ag1bIyD8H6wvT6gXeKo7wKlnB-vx1GmY55uF550pWjyT08d_MFU7lb9c-t68yb8iEHaNvP8Holg2tjW86bYG91YYu-QVObknbVSYogxuoRloM5vB5-apFswIxJmBs7MAxiHh3dtMxvtgtLa72bNj-E6xCcXWI9QB-1hKkD3rMRShPtnVdUFA",
+          "appId": "app_0A1B2C3D4E5F"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "token_refused",
+          "kind": "key_not_published",
+          "words": "This token is not accepted: no published key signed it."
+        }
+      }
+    },
+    {
+      "name": "the algorithm none",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "eyJhbGciOiJub25lIiwidHlwIjoiSldUIiwia2lkIjoia2V5LTEifQ.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6ImFnZW50XzBBMUIyQzNENEU1RiIsInVzZSI6ImFnZW50IiwiYWNjb3VudCI6ImFjY291bnQtMSIsImNvbXB1dGVyIjoiY2xpXzAxMjM0NTY3ODlBQiIsImlhdCI6MTc5NjEyMjgwMCwiZXhwIjoxNzk2MTY2MDAwLCJqdGkiOiJ0b2tlbi0xIn0.",
+          "appId": "app_0A1B2C3D4E5F"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "token_refused",
+          "kind": "key_not_published",
+          "words": "This token is not accepted: no published key signed it."
+        }
+      }
+    },
+    {
+      "name": "four parts",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6ImFnZW50XzBBMUIyQzNENEU1RiIsInVzZSI6ImFnZW50IiwiYWNjb3VudCI6ImFjY291bnQtMSIsImNvbXB1dGVyIjoiY2xpXzAxMjM0NTY3ODlBQiIsImlhdCI6MTc5NjEyMjgwMCwiZXhwIjoxNzk2MTY2MDAwLCJqdGkiOiJ0b2tlbi0xIn0.uH_5ZumbCKMlNElfBDCjdCdhmT_PpkUTtbzCn8qwGP6LAjZAeWoh_QZ-0kYg2qQhlTNGmHVHVfPpadeVsmD0WJ6UEhMtI0V3VELVrIcpqxyRqwWHZvLcWpiLRd6RcOss6p3x6XWMJro3WbrwZII9_UaOM3_-2-s68vVgDS_vAUUTJ5QQ-EGcNXr8ggG5XW_gRPkyScQ_GT2BiKEsRCsGWRjDMCnpQvC-DYkxBVu82U23feC5KmGqe-OAjDzeeLm2zWKLYsMC6yrzwN9UTqBhSR9XEztN4mXbZod-Wez1yFDIzPgU5G0TpDq9wUTGADio_DMh6Of38VBhY6rOrbkLoQ.x",
+          "appId": "app_0A1B2C3D4E5F"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "token_refused",
+          "kind": "key_not_published",
+          "words": "This token is not accepted: no published key signed it."
+        }
+      }
+    },
+    {
+      "name": "no token at all",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "x",
+          "appId": "app_0A1B2C3D4E5F"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "token_refused",
+          "kind": "not_a_token",
+          "words": "This token is not accepted: not a token."
+        }
+      }
+    },
+    {
+      "name": "parts that are no JSON",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "a.b.c",
+          "appId": "app_0A1B2C3D4E5F"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "token_refused",
+          "kind": "not_a_token",
+          "words": "This token is not accepted: not a token."
+        }
+      }
+    }
+  ]
+}

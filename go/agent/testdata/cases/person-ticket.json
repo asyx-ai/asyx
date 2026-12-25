@@ -1,0 +1,1115 @@
+{
+  "about": "The check of a person's ticket. keys: the numbers of the keys that are published, from keys.json. expect.missing: the call is refused as a wrong call, before anything is checked.",
+  "cases": [
+    {
+      "name": "a good ticket says who signed in, the account, how and when",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_ticket": {
+          "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNDAsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjQwMCwiZXhwIjoxNzk2MTI2NTIwLCJqdGkiOiJ0aWNrZXQtMSJ9.aLL9DtiM3Zj6CGsDiU3AKS8ldnIda6TsM7cxFxffaLCBPhgXtqz0gvx_NdockrD7j9bWBeHFfeyL5wOgXDYdl7DQMsTqW7KGXHKLlAocoMN-Im9iGjjRlRF-2UEMUNlGIVXq3cyRgXjaz8w9klPfeRgfd8a2MgUzFz0XdR8Zrizv4ehQLlIfUtxvr3z6zLGWOxxb06VplnsLtAtA__K1hPhIfNg0GDsTR1mAgErKAYORIC9tBo9YCxt5YXO80Fu5G_8bgMSydx2Zq5lfc1ZWhndpfcqmFli8pHVzMNhyQ2FVs-SSXI2hy_WSX4OVEupl3PYEXej9nH6bmYtBLYvw5Q",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "requestValue": "request-value_AAAAAAAAAAAA"
+        }
+      },
+      "expect": {
+        "result": {
+          "id": "person-1",
+          "email": "owner@example.com",
+          "account": "account-1",
+          "how": "passkey",
+          "signedInAt": "2026-12-01T11:59:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "a good ticket of another key that is published",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_ticket": {
+          "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0yIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNDAsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjQwMCwiZXhwIjoxNzk2MTI2NTIwLCJqdGkiOiJ0aWNrZXQtMSJ9.WPGJWgnKuyBCaFP9rwkEY2gCsJw2iGujYhPzk2G-HyCiStXdtQ_LP6OJrEHh9KSK4INBphdQ0nuMw6Q9rlx_ire38ueaUTwwKMeKfVf5wBrtYzzmbbpw0bb2axJ-P3dyVzwvWa0G2lOdY6j9Z4RQ5WNpt5ivskxi2I6Q2XylowfezSkNp3GaaDJpX6THqCgyBXdgMIOHg7R84ztrLwkzIXV5MaACS4rzna6ReDn41bibaKWjp8hNcX2DTcT6kMGUrrEomHAktVipJ-a_G6NcRjlIQJcdQnRe3QHxWcppmfkNCBxuoT9A9cKHanEQtlBNpNavMuM7Wj8envhIFAK-VQ",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "requestValue": "request-value_AAAAAAAAAAAA"
+        }
+      },
+      "expect": {
+        "result": {
+          "id": "person-1",
+          "email": "owner@example.com",
+          "account": "account-1",
+          "how": "passkey",
+          "signedInAt": "2026-12-01T11:59:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "a person who signed in with an email",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_ticket": {
+          "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsiZW1haWwiXSwiYXV0aF90aW1lIjoxNzk2MTI2MzQwLCJyZXF1ZXN0IjoicmVxdWVzdC12YWx1ZV9BQUFBQUFBQUFBQUEiLCJpYXQiOjE3OTYxMjY0MDAsImV4cCI6MTc5NjEyNjUyMCwianRpIjoidGlja2V0LTEifQ.cO88fNgVxpMi1r7SBLK9hbKPym9n_hncvS9-gVKxm7a-lLJLYLkUiaJ6FXaRmn2TjEg1MOvXSJB3jccNT8khi-WrPEFUFOP1W1khRHSx4ql6D6yOVvNgwNJQYSRwyjZZhAiOUi4SrCkwUvFG5o6Sa2LHQUedSX8h0KqqoINLybLbG6hFV_fpVcwTPFt9piFYQm1IMSo00jh2B2suMgKtuQ76qG7hV-SOA8k5nPxbpK9abv6NG_eAUhCaKlpX4FEVNrYj_2fQRRJwmPQb5bboBlaZ_Hv7EDpp6TVFDDvp5CkW_AEmEg6WWO2sROvuUIKVMLS-ao6aKK28hqDhjTCfng",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "requestValue": "request-value_AAAAAAAAAAAA"
+        }
+      },
+      "expect": {
+        "result": {
+          "id": "person-1",
+          "email": "owner@example.com",
+          "account": "account-1",
+          "how": "email",
+          "signedInAt": "2026-12-01T11:59:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "another issuer",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_ticket": {
+          "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2F1dGguYXN5eC5haSIsImF1ZCI6ImFwcF8wQTFCMkMzRDRFNUYiLCJzdWIiOiJwZXJzb24tMSIsInVzZSI6InBlcnNvbiIsImVtYWlsIjoib3duZXJAZXhhbXBsZS5jb20iLCJhY2NvdW50IjoiYWNjb3VudC0xIiwiYW1yIjpbInBhc3NrZXkiXSwiYXV0aF90aW1lIjoxNzk2MTI2MzQwLCJyZXF1ZXN0IjoicmVxdWVzdC12YWx1ZV9BQUFBQUFBQUFBQUEiLCJpYXQiOjE3OTYxMjY0MDAsImV4cCI6MTc5NjEyNjUyMCwianRpIjoidGlja2V0LTEifQ.rjNzgsRB4Tt3Q4n8zga2lOL7GVHoHiDQ0h1qJGGpXvHl74dMqScjV3YeIuwqRz5ilNLgzrN-bzBQ2LQkTorcQkjcYMhsgyEp1dEIzG1UxMnvQAXg_HY2xxG3E7bnlUIt0KpNV3Y-enbkZmq-JUJ2QsKY4UrwlR07cpQKFDBz7xcqR-Ono3Dx6Pfzj3rPugoElk6Jq4yBT9RJfXKvtGHECgs8iSBP4LJqzu7737kMwrbGG81hIaCPK0DoQIAT2MYSvvwmcZhgo98nnaSDwEUrxe-ongMSJl0GouKezKQ9rfsaAg6_H8JGtF8Bu9JCOSo_osShZKvmEBaY-hkf9KlQrQ",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "requestValue": "request-value_AAAAAAAAAAAA"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "ticket_refused",
+          "kind": "issuer_wrong",
+          "words": "This ticket is not accepted: another issuer."
+        }
+      }
+    },
+    {
+      "name": "a use that is neither",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_ticket": {
+          "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoiY29tcHV0ZXIiLCJlbWFpbCI6Im93bmVyQGV4YW1wbGUuY29tIiwiYWNjb3VudCI6ImFjY291bnQtMSIsImFtciI6WyJwYXNza2V5Il0sImF1dGhfdGltZSI6MTc5NjEyNjM0MCwicmVxdWVzdCI6InJlcXVlc3QtdmFsdWVfQUFBQUFBQUFBQUFBIiwiaWF0IjoxNzk2MTI2NDAwLCJleHAiOjE3OTYxMjY1MjAsImp0aSI6InRpY2tldC0xIn0.u707_ZFkBes5QKZRHi2D4Ggwttcy9wbU83ASPqQ8VvmJaCFMgPWy5Dloh9vcHdI3VnlroC3UWCg2Kb9tqpaTD_TMjt1N2KNSPJ3Afg6YM8QTw48Jk4VaE2a-C6quaIx4RITyNqGEUgP_6xBGWiH_SYSYgfX01njzy2FKV58UIVXTLkR4_y74NbxtVWaUJILqHbtTKiRZF6RWnMwZxAOoDRRtFgxGw73esPUd9ZwelhTlq3jiIsMdlQqZZCFXROSEV_ZGJ9uxYSsNdcFWN8fKBknd6NYSsngn_j3Nzr77VSLbOAWrGh276w8BKGYWS2m5UajS4Egk8-uePiSFeiohjA",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "requestValue": "request-value_AAAAAAAAAAAA"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "ticket_refused",
+          "kind": "not_for_a_person",
+          "words": "This ticket is not accepted: not for a person."
+        }
+      }
+    },
+    {
+      "name": "no use",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_ticket": {
+          "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNDAsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjQwMCwiZXhwIjoxNzk2MTI2NTIwLCJqdGkiOiJ0aWNrZXQtMSJ9.iPPu7mMp5TyZ0GJYBmGXIl5NH817PpFawMC2z7YrhM0GpMg36EZXxxusO9701kPoY5PWaBRNeQnZhjJEmcgev6SCxjlATyMHpCxzivpktLbiN3vEW9SUi-qLxc01gd0mbL-lvGkNnWlXnWCXxIEkzNtTWvT4-L0OXWi9579qnfNl2QoSDNAZmUtLn0fp2wzbcETM6hzlZn-wG2jYEDjn7MeKVGzwrcyI4YpyFAYvvBeGiVMQ1aCtgcJMlDwKXLslQDhoNdF65qD4y8pRRtbGKf5S4CsDxyku6cnP3I2XdTvjyWVGUtqOG-snXjQANK_gb6hFXmQTrxP1AOKxAxHjpA",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "requestValue": "request-value_AAAAAAAAAAAA"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "ticket_refused",
+          "kind": "not_for_a_person",
+          "words": "This ticket is not accepted: not for a person."
+        }
+      }
+    },
+    {
+      "name": "an agent's token where a person's ticket is due",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_ticket": {
+          "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6ImFnZW50XzBBMUIyQzNENEU1RiIsInVzZSI6ImFnZW50IiwiYWNjb3VudCI6ImFjY291bnQtMSIsImNvbXB1dGVyIjoiY2xpXzAxMjM0NTY3ODlBQiIsImlhdCI6MTc5NjEyMjgwMCwiZXhwIjoxNzk2MTY2MDAwLCJqdGkiOiJ0b2tlbi0xIn0.uH_5ZumbCKMlNElfBDCjdCdhmT_PpkUTtbzCn8qwGP6LAjZAeWoh_QZ-0kYg2qQhlTNGmHVHVfPpadeVsmD0WJ6UEhMtI0V3VELVrIcpqxyRqwWHZvLcWpiLRd6RcOss6p3x6XWMJro3WbrwZII9_UaOM3_-2-s68vVgDS_vAUUTJ5QQ-EGcNXr8ggG5XW_gRPkyScQ_GT2BiKEsRCsGWRjDMCnpQvC-DYkxBVu82U23feC5KmGqe-OAjDzeeLm2zWKLYsMC6yrzwN9UTqBhSR9XEztN4mXbZod-Wez1yFDIzPgU5G0TpDq9wUTGADio_DMh6Of38VBhY6rOrbkLoQ",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "requestValue": "request-value_AAAAAAAAAAAA"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "ticket_refused",
+          "kind": "not_for_a_person",
+          "words": "This ticket is not accepted: not for a person."
+        }
+      }
+    },
+    {
+      "name": "another Onty",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_ticket": {
+          "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwX0ZGRkZGRkZGRkZGRiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNDAsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjQwMCwiZXhwIjoxNzk2MTI2NTIwLCJqdGkiOiJ0aWNrZXQtMSJ9.fCSUpQxXS-q8LAKZQgtxsnBIheT63bkWAmPS48lekCsYUl6GYGPS2MgY7G6QiZfix0Z7vBkJyyPrM9hN-WIG6cja6jPccZcWW2Gms4eoeWcgDkA0eWsxhHakJeHVWxh3aPaP9B-0Y29cvAuXsiPCGg35Nobnw7WbE6R_PAIObLQ5JZa58Oj8KfOgTCdRP_qYdH9cRYRFhusMCt3EdorR3wJcvdJupgDrajkxU1pYs5bBMqDEhu0G-qXKveeUjiPS_S5tu4GNLMP8-YwoWxq6Jjhe8-zEF0vPA0_TCZ9TxRtaYtM3ABEfyBUJ2gecpBq-Hhq-ZB4AKD6HPg9mJUvfDA",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "requestValue": "request-value_AAAAAAAAAAAA"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "ticket_refused",
+          "kind": "other_onty",
+          "words": "This ticket is not accepted: for another Onty."
+        }
+      }
+    },
+    {
+      "name": "a list of Ontys that has this one",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_ticket": {
+          "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjpbImFwcF8wQTFCMkMzRDRFNUYiXSwic3ViIjoicGVyc29uLTEiLCJ1c2UiOiJwZXJzb24iLCJlbWFpbCI6Im93bmVyQGV4YW1wbGUuY29tIiwiYWNjb3VudCI6ImFjY291bnQtMSIsImFtciI6WyJwYXNza2V5Il0sImF1dGhfdGltZSI6MTc5NjEyNjM0MCwicmVxdWVzdCI6InJlcXVlc3QtdmFsdWVfQUFBQUFBQUFBQUFBIiwiaWF0IjoxNzk2MTI2NDAwLCJleHAiOjE3OTYxMjY1MjAsImp0aSI6InRpY2tldC0xIn0.H0YQcBd_IXdPZetosqN6pGpj3p3wHpKzvr7zT4VNjPE6N51xkAB7Ure8Nd7tDCNMv-XXNqHuMYJUqU3Mz27ZZLBgTnmIa6WQCwOnxrXmGIQ2qifLg_JB-gb2ihZ5ulNJOt41TMhz5axFrqXNcvZi8O6EqycCJ-LOO2N7XnCJyOguFV0QRcWRK5vablv_H2QxFgADvosPiCc83X5nlpKGsJrVEL7hs_HnkiYrDSg9t65RvBNJScdAHS0b-V_eX8wQ54o_vG2iWo7w5ZIodVA2ngkM39yy6SBwVlfb9rV5deT3QUoW6QkMdBIiek-DF7XwZKPmQ_gqV-VpKjSmfHMeAA",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "requestValue": "request-value_AAAAAAAAAAAA"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "ticket_refused",
+          "kind": "other_onty",
+          "words": "This ticket is not accepted: for another Onty."
+        }
+      }
+    },
+    {
+      "name": "a claim's name counts letter by letter: AUD is not aud",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_ticket": {
+          "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwic3ViIjoicGVyc29uLTEiLCJ1c2UiOiJwZXJzb24iLCJlbWFpbCI6Im93bmVyQGV4YW1wbGUuY29tIiwiYWNjb3VudCI6ImFjY291bnQtMSIsImFtciI6WyJwYXNza2V5Il0sImF1dGhfdGltZSI6MTc5NjEyNjM0MCwicmVxdWVzdCI6InJlcXVlc3QtdmFsdWVfQUFBQUFBQUFBQUFBIiwiaWF0IjoxNzk2MTI2NDAwLCJleHAiOjE3OTYxMjY1MjAsImp0aSI6InRpY2tldC0xIiwiQVVEIjoiYXBwXzBBMUIyQzNENEU1RiJ9.wLLhPhl58mwgWCQt7h3EqoiznNkRHpQN5cZv2Gc7GOH2sueNlQeeYPbxVrGUIRS2EmJBVsY1ALeQaWxOoypY7Q5Uxg2YfOHPauxe-wQFt9y634USkv6kdbC2gnpJoghvlSU115UtK3OBTYARYekPVJbb1LzZBGmfxL1_kp864YDBo13TxWqJqQsG2_fv_8qqy497kYjOcuAneAMdOvMqGGjtvR0VFWYvu0WJvOKi-oSEZshe_Q0q63-5FWgirlubdMxL6cohupqVr9uQL2S_w4ZkCy3DTlmo2GcfgFsV51dpcdgBbRmbOcFuWq8k_u9Var7di4bGaEx_N4ydaMZsYA",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "requestValue": "request-value_AAAAAAAAAAAA"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "ticket_refused",
+          "kind": "other_onty",
+          "words": "This ticket is not accepted: for another Onty."
+        }
+      }
+    },
+    {
+      "name": "another account",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_ticket": {
+          "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTIiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNDAsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjQwMCwiZXhwIjoxNzk2MTI2NTIwLCJqdGkiOiJ0aWNrZXQtMSJ9.ZdvjMXHdqIIaEgLQwcDLf_0QGAxjOdv51OPUeX9bAWmDKCNxFJ9lXFrr2vNGujHqEKO-8kBS5rtzJeYGkNruHZOsAs0hyHLlXspELFZxT6ZqRXvAbNuNfw4GRzWroh073z_ZaxnEdb2XVrFrsX3OLnTod76lk47IcVI3nMZyGqQsPL9pSWb0L6cnxjtYmMbbK59q3R-1gEkL7WzXxXlphZoOqLucOo_pOVwj-Lgs-WRZQtfDsOjpYWKjdetq0eusW-HqzlpxQ1TgkiSWy2841y3tjcww7VUoliy8yMqpQdTTh1XLMosjkj0fKsuRa_1OHe6MpWnIlF0dHxkKW4-H9w",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "requestValue": "request-value_AAAAAAAAAAAA"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "ticket_refused",
+          "kind": "other_account",
+          "words": "This ticket is not accepted: for another account."
+        }
+      }
+    },
+    {
+      "name": "no account",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_ticket": {
+          "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFtciI6WyJwYXNza2V5Il0sImF1dGhfdGltZSI6MTc5NjEyNjM0MCwicmVxdWVzdCI6InJlcXVlc3QtdmFsdWVfQUFBQUFBQUFBQUFBIiwiaWF0IjoxNzk2MTI2NDAwLCJleHAiOjE3OTYxMjY1MjAsImp0aSI6InRpY2tldC0xIn0.hSi5tx2gZQF2-rOcOHNnsSKhisYTfQnfFLZvYaUPI_RS9u689GZZjUZvkGXjGKmV6ReoofP4iFnrjhyeTo8kCc3LD8Hu26C5lJR6M97IW14IdQR4HyrUgSrkrO7uofx4ivffWBLPC1RUd-9lYhW_qyq-B7oCvdz5LVSvRBKbFlJ6tiDhotS7ZnoKuC7GHlI8ABm8JnGlmVyV_anGlBiSHXeALeqgTK9OT1hCejRzjAAJyfrZpzQggXDt05DsEbMSNj8dC4gyEuhPZcf_j3sZHmDeWhWSy4hoEYLfvnevhszV5SuXGy6dlrcN8qGmesaBs0FouhteKEyFEXlCTxueNg",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "requestValue": "request-value_AAAAAAAAAAAA"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "ticket_refused",
+          "kind": "other_account",
+          "words": "This ticket is not accepted: for another account."
+        }
+      }
+    },
+    {
+      "name": "another request value",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_ticket": {
+          "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNDAsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0JCQkJCQkJCQkJCQiIsImlhdCI6MTc5NjEyNjQwMCwiZXhwIjoxNzk2MTI2NTIwLCJqdGkiOiJ0aWNrZXQtMSJ9.HpNpfeIgmsWu_1UZI1SPP91QcE4orZjOjZUw8zjm1-IOJoDdkYtmPjFn9Q3nBhMIEirkcWqAIcAAUP4Uj8HbtJXJNnH7kRm_fGqGxQUKMrPRPrZYDdWZcESp3277O5OEyC7eAPYcXc7qjlsvTc5LQ0Os-riATFDxxSUe2H8t2egtGTcAlzgO7Win8LrFr-OCjSjto9_O1lBmSeBPhog7MGGVzXli_qWEVK0ksnxpc9Ge_OPu6Bj5YH6No_XlkqD0QqExtDxFxK8SXYxZsCx8iVWrzXuhEisNhLnzekLpiNlQMNW4VNwGh35GB2hZMwoGH4crABOX2biAYKHWXDoxvw",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "requestValue": "request-value_AAAAAAAAAAAA"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "ticket_refused",
+          "kind": "other_sign_in",
+          "words": "This ticket is not accepted: for another sign-in."
+        }
+      }
+    },
+    {
+      "name": "no request value",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_ticket": {
+          "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNDAsImlhdCI6MTc5NjEyNjQwMCwiZXhwIjoxNzk2MTI2NTIwLCJqdGkiOiJ0aWNrZXQtMSJ9.LzBuaCsisHWBZwiuk_X2oohXUS8kRjU2-zW0kpetCKlvzu21U2iFaNYZ0G8NtbPShRjFtOYfH0tEQMlqmqcjoMMtgZidfdvIhoFPUhwMtJjtzEr_qgHtNZqKsJ4oOTCjACSNqzzq24EbaQmSFHkc18OCdChfae8I31Ks6oD7Do_ZOsr4Tk-sky1UlYYnmpcyvLylm3rRb3Qsy6czX98a0qElfXy5eBFwvjcK3ETtqU-1SDYwfHOzpGKZdpxjSeGTYUA_4QioXBCHVlPBKduW_f0xxC-6PyMHMsl_T2fOl_VmK0Tt8LmggRVftlYk0pduydaDbMlk1erOhniUTZli_Q",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "requestValue": "request-value_AAAAAAAAAAAA"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "ticket_refused",
+          "kind": "other_sign_in",
+          "words": "This ticket is not accepted: for another sign-in."
+        }
+      }
+    },
+    {
+      "name": "a life of an hour",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_ticket": {
+          "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNDAsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjQwMCwiZXhwIjoxNzk2MTMwMDAwLCJqdGkiOiJ0aWNrZXQtMSJ9.YVtu-R4UhMnux2q4uGWq1BBh_VsvLU19nPN1GqZBHhkLvuTn5V7eqXiOSuOx7EHj_DPECYLCap8nKvaO4BSZUUwiFsnuwcCgFi4sotpAConedrjkJUM-FdyCkEgxihmstHlnrapIWCiolBKzcEDvueM_2FsCEwArfYMaR-e-5Wn_Je-MVUKGh7kcqAIWF4KcV4kc44aaGE4kt-QU0aGp1gHLq090Pw9bLxQ5iW5grmSCDkae7fW40z5ZdJipkp0nm82GA8c1kScP4I1FeHbJ72zIsHua284C8xcLColJpTzwv_yBWoDOBd__ph6nfdnrGXxkpOMyDRjtsilVyIyxRw",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "requestValue": "request-value_AAAAAAAAAAAA"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "ticket_refused",
+          "kind": "life_wrong",
+          "words": "This ticket is not accepted: its life is not two minutes."
+        }
+      }
+    },
+    {
+      "name": "no end",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_ticket": {
+          "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNDAsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjQwMCwianRpIjoidGlja2V0LTEifQ.sFsc7Hh-k37TiQ9EymprLxGFN8-DbG_mO30Z-epTuaIM9eToWLGB8qPmzg-kcr4KqDR_cCCpF5DSI_d7xDJPTyAzzw09NIV6rNmurpUKxJmW9gUsf7QfdWAdSjnD-VovPChjd3n_8umWm6Yhw9rOFbjQ2XjhrXqVpC9RTbRtdK1taWChfZPVLoBz1gF9p_1-3RbPLHhm1n65JZTOmN_zMn3dQJE2QXFXHdlNfbR0Y8c9OZPWypDVS9LA-cfCWWSz5rCMVjOm1qGBXO6Dphtypwv5rK2JII4NA-GmWKC5yx3d7h9k-Mt8YbQZ85GWy-z4a_9Mv_8nLdrJE8yAxFPq4g",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "requestValue": "request-value_AAAAAAAAAAAA"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "ticket_refused",
+          "kind": "life_wrong",
+          "words": "This ticket is not accepted: its life is not two minutes."
+        }
+      }
+    },
+    {
+      "name": "an end that is a text",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_ticket": {
+          "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNDAsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjQwMCwiZXhwIjoiMTc5NjEyNjUyMCIsImp0aSI6InRpY2tldC0xIn0.AMn9coz6O4TnUh4exsj5FZQvRBNM6zviWEgjRtynO2PYv8oZdfzkrvtzZZ2E7E8_WUBJ1I33-lGMKmSAYJSnhCp_L4UaxlVd8t2FB7hxN7aX7o4kjOZ2T0Ct4JvGRfn8itjOsh8pwRbXfwnEloFzjK8dAHZMlKcEc94gMAHv80SGxUZmXrc9V--e0z66iTGtdaGtGvtPuCK-7Z3mIEmIVue25PnYdXXL_9j-w7k8dcL9mHCV112NivCTBJySqxWLXyFGMd1Ftv0Z__lmCymxl8wTXQa5SGSF3NpN2VjWXxwQXMxGAB1ZfvjsfaBD-fSWr0ggH7zo5TU8bQSst2a6Zw",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "requestValue": "request-value_AAAAAAAAAAAA"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "ticket_refused",
+          "kind": "life_wrong",
+          "words": "This ticket is not accepted: its life is not two minutes."
+        }
+      }
+    },
+    {
+      "name": "times that are no whole numbers",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_ticket": {
+          "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNDAsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjM5OS41LCJleHAiOjE3OTYxMjY1MTkuNSwianRpIjoidGlja2V0LTEifQ.mrouwpOQ17xL9nMGq6A98gvlz0VUGKpBFu2qiTf6J_hI-G-l_FcT1W3VH19euJLp81xvKFAbw7Gezt-nSv2vsbc1J2rT22zUNkAN4MmHVby7ftfNhaw8-UX3Q7SN49psG-bAeWdk3yKi32Fhg2EiwGvCod3KAzFEX_SVuRyp0P_85fm7y0W8IXhmeETZkNN-L6-O-YZrTgoOKXzgYSxt3TWQiLPhdX7Xr4eLIWUAVe4kDZa7nWxpMojW7GXSboP64on2WuPvWvf6ASDFiQ-rkBS3B8XmRB-5Z2HC6sIEOxhsMLyy45Je2_2Ca-3KRRSZ98eGanbTR15he6lyspd2bg",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "requestValue": "request-value_AAAAAAAAAAAA"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "ticket_refused",
+          "kind": "life_wrong",
+          "words": "This ticket is not accepted: its life is not two minutes."
+        }
+      }
+    },
+    {
+      "name": "this computer's clock is 30 seconds slow: accepted",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_ticket": {
+          "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNDAsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjQzMCwiZXhwIjoxNzk2MTI2NTUwLCJqdGkiOiJ0aWNrZXQtMSJ9.YZllBMaiICsI3M_EwEOtnqRFKWMNhzpwZzBN4rn9RCU6p1SxknBn7WiO767dLjCaQWXNd0wLSSIcWQumeYjS6C4q6W-hmh2MeDSI8xk-a49X5G9HeGvMMAv8A1WmyscmiJaRe9YNe46cy5CpAb2UXLeOMfu_BsC5NdCaLZPVRENUXp5hicbJxcywO5uNx15JmMTGl4qswV2tmhskF9fVjYBSKZ2TmOOmyvTJjOy1ejpBtf4HWnA-OT8Tdwzvlbi2k_i5yDk7vUUG8XGZdk6WUpdIgs9jnC1mT3bGeW21bYQhG02XOWjOvVOIBJT0Uyife06X8oeduJK9t148J87LnA",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "requestValue": "request-value_AAAAAAAAAAAA"
+        }
+      },
+      "expect": {
+        "result": {
+          "id": "person-1",
+          "email": "owner@example.com",
+          "account": "account-1",
+          "how": "passkey",
+          "signedInAt": "2026-12-01T11:59:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "from 31 seconds in the future",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_ticket": {
+          "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNDAsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjQzMSwiZXhwIjoxNzk2MTI2NTUxLCJqdGkiOiJ0aWNrZXQtMSJ9.xKA3pWT2iwlFy4pk31B_SusjIpKDgMDtkI89_DBIPWRXbfY89u6dz_0rNBp2Jar3CUi_CqTcV0p7guwq4sCfoTH9BzCdw0lbcvVRnYN4swXqzAj7oHL2_FEv_NOV9t4jAIFKAMzFF6xGn1mWby-xgmo8qf7edLZIFLcH98w6eUouyQ6It4pXM7FzmDdo5qo0X0a0oY2e0uu76oyAfOKen53q9S_ytXH80L3KdIGWhtdp26UVBFkBPv4RmvumOyzfGbseubrl8eH6nXMXCI3x2SH8gw_ZV8BJyZKrR754lC5gLc-0oPA96rznwvdds8jAjvo5ONcZLrix9sLNtzNuxA",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "requestValue": "request-value_AAAAAAAAAAAA"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "ticket_refused",
+          "kind": "from_the_future",
+          "words": "This ticket is not accepted: it is from the future."
+        }
+      }
+    },
+    {
+      "name": "ended 29 seconds ago, the clock may be off: accepted",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_ticket": {
+          "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYxMDAsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjI1MSwiZXhwIjoxNzk2MTI2MzcxLCJqdGkiOiJ0aWNrZXQtMSJ9.zkMWNZ_wL65PPfh1e-WfTRk8Ci4RP-eiu2h6pasqR085EuucdCSLHUerOaEoR1IOBUYjGD4EvTK4mAUIyjPOn-s7_3TazWjoOzgJEOzTCRyvcb3QR6GPJgh9sbLPtKqaBeU2sbeZHTrUl3lluplniR8ohm_vsc4dfAZMDCg0Kx3JCucZBwzog857YJ8cegSYqUZd9_pwNqiygW6RoRml0DuBCRZYa7DobBX72y3AEq7VfqWGtyc195n1yaRGkvFAcgHWCpG6XpQdyV1jt50gHCyk7Ka1718oZFNF5ANxhT53Q1ePtGwe99jRajEnGtN-8cXoeQYqqZxh34I3XRIHnw",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "requestValue": "request-value_AAAAAAAAAAAA"
+        }
+      },
+      "expect": {
+        "result": {
+          "id": "person-1",
+          "email": "owner@example.com",
+          "account": "account-1",
+          "how": "passkey",
+          "signedInAt": "2026-12-01T11:55:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "ended 30 seconds ago",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_ticket": {
+          "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYxMDAsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjI1MCwiZXhwIjoxNzk2MTI2MzcwLCJqdGkiOiJ0aWNrZXQtMSJ9.5GLteyuH67yFX8K8hCIv-cYguxDdcV-tcJ_r69iRxqfhyOpdEzknHi4PP0vvyD0rqEFR9Y8ak14mctGu36oNgwUinVk6nm7GzI6Sh-kI3xjtXgv9hFlB00UmyuiYFGQ29bmAYogzheKtFwmPKyQKT-oTynomoNwTuRc8YPf_yjvFLhXY_e0ojOY9xeSsj8Q0d3J9Il7cClBB8kylpXCRB8JaYSnvqkQZJiVbly0Dr3kjHnRna4DF9Ca4W9dSOJl1ae8iL2pDHmpUeL9nyayZDm6cF47V8zkV8aG2ZbPW4s4NttGG6IplRJmPgWFeJnVa3mw2TzMFdFuObLeTGqPdtg",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "requestValue": "request-value_AAAAAAAAAAAA"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "ticket_refused",
+          "kind": "ended",
+          "words": "This ticket is not accepted: it has ended."
+        }
+      }
+    },
+    {
+      "name": "no person",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_ticket": {
+          "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInVzZSI6InBlcnNvbiIsImVtYWlsIjoib3duZXJAZXhhbXBsZS5jb20iLCJhY2NvdW50IjoiYWNjb3VudC0xIiwiYW1yIjpbInBhc3NrZXkiXSwiYXV0aF90aW1lIjoxNzk2MTI2MzQwLCJyZXF1ZXN0IjoicmVxdWVzdC12YWx1ZV9BQUFBQUFBQUFBQUEiLCJpYXQiOjE3OTYxMjY0MDAsImV4cCI6MTc5NjEyNjUyMCwianRpIjoidGlja2V0LTEifQ.FC8cY4gDaRrEMB0XISwHnvZwT6W4KKvtsEpyDRmPZNO3Ao1P9yDzYiZzrkl2dCbJHYyd-wmpv2qd_3FrwkuTK66jscAhz0jIu64YkWAOSBmkEGD95A_xJc33AnIa2LZc_MOd9HLrjgevlx8qVGt9zbEnfrhoF2TR74cFgvOLX3weveJfW5t6Ow-7ct-N2-MUm1PXC92stb7_EYh0uvKKOIgbzH1ddZuEDUUNpjfLCtGOSrkg-HMIQwRvlptz0b1P-6TKTQ93ldxfGWcbpJlnnmtseHvsCvFVw7_RYS8VSYYAmA-GtmHqlC4uk_RqeNZgIJm_vnJKQU9Hoj56rqmTLw",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "requestValue": "request-value_AAAAAAAAAAAA"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "ticket_refused",
+          "kind": "person_incomplete",
+          "words": "This ticket is not accepted: it does not say who signed in, how and when."
+        }
+      }
+    },
+    {
+      "name": "an empty email",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_ticket": {
+          "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiIiLCJhY2NvdW50IjoiYWNjb3VudC0xIiwiYW1yIjpbInBhc3NrZXkiXSwiYXV0aF90aW1lIjoxNzk2MTI2MzQwLCJyZXF1ZXN0IjoicmVxdWVzdC12YWx1ZV9BQUFBQUFBQUFBQUEiLCJpYXQiOjE3OTYxMjY0MDAsImV4cCI6MTc5NjEyNjUyMCwianRpIjoidGlja2V0LTEifQ.C1uSCn5YU5sbjpRFV9RhxmsEm7AKKi8UZ9wBqgCx4tOftegVr-qv0Xpcn9dCUzQbLfPbTMojbW7jPO8J60s8ZZJ6Xqa13dGOEC84vP3Fykd0vA1FqGs5MFlCgEo4X7Zp2ZuI02tA0fS-KC4BxlgPYEjmeTeNB64XMWSlc9nY_51BBYdSBIgxCMDjEgE-lSZ11I3LoV1GM7DtS7vbGIfmaLG5f05nKXKII4dg2oxaMFRvD1-kMlcXWXzc6T14d07rlSGp9siv6mOYSi-qcw-WEYFG9TMZPro_R2KLoaDVeD_QdwMxrxzjAFLC_RIiNoyS92DBQbwdjtQ59KO9fzDlmQ",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "requestValue": "request-value_AAAAAAAAAAAA"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "ticket_refused",
+          "kind": "person_incomplete",
+          "words": "This ticket is not accepted: it does not say who signed in, how and when."
+        }
+      }
+    },
+    {
+      "name": "no number of its own",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_ticket": {
+          "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNDAsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjQwMCwiZXhwIjoxNzk2MTI2NTIwfQ.KfID2kefgUlUl11XTUVOXM0H3sAe_EDJIF-3PR-f6lusaeiSU_534vv9PeTHVXmctOaLnEBQaWO_ELtt1Jg3jNknyvByT5MjjRe1EepYK0wncPjYz5_k9EVu8hmhiwydaYeA5OhPg3UkFO1NruOMXjqPLOkkni0Yv1PORbrGADgGQ1G3gyviUoYEinmqSMGrvZ9bnDLc-f2DSwgTfl0FoieYA0R0rQK0jw0f4Ei5o0BuP0zRliCj5FW7MW3VUh3BHithGwzHeV6JWDMSB4jkDXRddkyQdDwuk16vRwG4LxQur5KnJpbZ1F3Rmptt1p4jUiflPnyAC92LOt9yy3EZ0Q",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "requestValue": "request-value_AAAAAAAAAAAA"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "ticket_refused",
+          "kind": "person_incomplete",
+          "words": "This ticket is not accepted: it does not say who signed in, how and when."
+        }
+      }
+    },
+    {
+      "name": "a way to sign in that is not known",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_ticket": {
+          "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc3dvcmQiXSwiYXV0aF90aW1lIjoxNzk2MTI2MzQwLCJyZXF1ZXN0IjoicmVxdWVzdC12YWx1ZV9BQUFBQUFBQUFBQUEiLCJpYXQiOjE3OTYxMjY0MDAsImV4cCI6MTc5NjEyNjUyMCwianRpIjoidGlja2V0LTEifQ.VyNuH13CijSyR2Zjybf6zO9ztQYh_WwGELVhEz8azo5uZFaayu5qEgmPS4RQP3UxhpLwiuYoB3uBQQ1PwU5rP-vGIH5CWTViO8rx6k0hwmgDFOptOj4SObtooT1NJjW1tL-Q-Do0EOJ9zeK7eqP_f24E-N_IqGBRUDQXCmvgqpiqCeVqgxQlW-mxYVll4upYpoXTIHw5NoNJtczGPiSI_DcDOgflT5iX4jNF2khBeYc_ysAOfn4uZ_qvxr9KfofP7zpTlBgXArOlqIx0SZcppCRKIiR4LB3Rej6vhrRW-eeUKOHiZ-ZMxC2GT-XCHlSBb3oVlyRlevyK5LCY_-XjiQ",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "requestValue": "request-value_AAAAAAAAAAAA"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "ticket_refused",
+          "kind": "person_incomplete",
+          "words": "This ticket is not accepted: it does not say who signed in, how and when."
+        }
+      }
+    },
+    {
+      "name": "two ways to sign in",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_ticket": {
+          "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSIsImVtYWlsIl0sImF1dGhfdGltZSI6MTc5NjEyNjM0MCwicmVxdWVzdCI6InJlcXVlc3QtdmFsdWVfQUFBQUFBQUFBQUFBIiwiaWF0IjoxNzk2MTI2NDAwLCJleHAiOjE3OTYxMjY1MjAsImp0aSI6InRpY2tldC0xIn0.z_FAluFNg7otADnyR_YCziklr_Bf8Xaw3EqX-dCzCT82X3ZG3kvSC4lDKrBq7BW3DA9v2-_241YXJUNaZjGi-HEIoFgFGHl13y6YJg5CZXoMbG0l6rV9yFJtcKRmE9y5UXpGO3hBNwkkTK61tB7qN1IW_wLjUd5ZDygqDVPue0jXdxpOndud9jK835DtV29r-6tFmrFH-YtQK5EbDv7-nV6AfM2VbuidLbx8WCfia-uWAJgTQ_ohILjArWgZHOs7VNAXCY0xVaHT1_v-u5F6AmDio4QhGx64wsXpbwMwlqaCe75oVnApVacmoJ3tfGJh4EehFY8L1FK3BiwSn9-6cg",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "requestValue": "request-value_AAAAAAAAAAAA"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "ticket_refused",
+          "kind": "person_incomplete",
+          "words": "This ticket is not accepted: it does not say who signed in, how and when."
+        }
+      }
+    },
+    {
+      "name": "a way to sign in that is no list",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_ticket": {
+          "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOiJwYXNza2V5IiwiYXV0aF90aW1lIjoxNzk2MTI2MzQwLCJyZXF1ZXN0IjoicmVxdWVzdC12YWx1ZV9BQUFBQUFBQUFBQUEiLCJpYXQiOjE3OTYxMjY0MDAsImV4cCI6MTc5NjEyNjUyMCwianRpIjoidGlja2V0LTEifQ.QB6r1CS87lgHO01G9Nw2b2DZ8G2AtodSkkZKtnyKomf2ftq6_2055qaGQGAE8mpn7AwGcYFrsEUc-1S4mmg_o_MRxvLveOLRCxE4fRiQF5KeuHAFWVi530YmsitW9m5k6a1X_4eyi1iGlzz-SAvmOtQYsBhspMswKW8q_OldvQTO9JxYs8Jax2CpwL7R8CHT3u0xEYUa-UL4zwzYPyeL8ZMtvMaQAq9jeKR95G6jmP5Rwe-pn-gDM1h43RP21oQPSGccYVT1wUsVO3KYNtd-_wqi6bnIfFUu_zlG11ej6k8-IhfBxipur_OUv5r37lmyVG1to6gfTFRqMIKV9XW47A",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "requestValue": "request-value_AAAAAAAAAAAA"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "ticket_refused",
+          "kind": "person_incomplete",
+          "words": "This ticket is not accepted: it does not say who signed in, how and when."
+        }
+      }
+    },
+    {
+      "name": "no time of the sign-in",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_ticket": {
+          "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJyZXF1ZXN0IjoicmVxdWVzdC12YWx1ZV9BQUFBQUFBQUFBQUEiLCJpYXQiOjE3OTYxMjY0MDAsImV4cCI6MTc5NjEyNjUyMCwianRpIjoidGlja2V0LTEifQ.cyTuyBGL81aL_y_Gm2JY-znVTCX-tW8uTDntBXywZvQfM43IdYyq7LW7EeYkju7MbalaX1DnbGyKYa1-eY_z7R00uFTFpjQ8S1eqQIcujkIWGQd5K4MXdCoNHIU-JN7UDA8YmqJQoO7xBQltqhafUWB3aCnhjG0oCymU-yCqMtOagH85QInrxDORx8UM_QRnAiF7oEJCCOaYWo6HUp4CUlJukLAUWsKFPSs7qdJn621BhkITnAe-pl7ff1asrfqus-QsLoMq0bBaOruj65m0KmpkhQE91K7A4qWb37SK0dLOFhTwbd7E0CqRtwfZ7YO4tgFZ9F-J2R0YchpgUbwy4A",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "requestValue": "request-value_AAAAAAAAAAAA"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "ticket_refused",
+          "kind": "person_incomplete",
+          "words": "This ticket is not accepted: it does not say who signed in, how and when."
+        }
+      }
+    },
+    {
+      "name": "a sign-in later than the ticket",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_ticket": {
+          "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjY0MDEsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjQwMCwiZXhwIjoxNzk2MTI2NTIwLCJqdGkiOiJ0aWNrZXQtMSJ9.JARxADj2J2u5b86IXHAxbLXQ-hSbmBtyQ641YMcZOpBmlGZbs5A7EqiAZOVy_8ECkPfeij7K3epBUsg287xiieNoy09BRRjiJ3VWE7ktPsv-0wPWnVZnmcGqlaPd52VT9M-FV9kMt6LAsA7OM3DRPGfclFDyNw7heB_ENK6Pt-yyaHb8-8-u96Op58NHnRtsb7_0_YZmG-TG0SI-FuBy7VHPQ5SnIoNRpS62ThDErFrgtEyyTYfhk8wj0HI4PtIE0P4IHGy-J_rZFzGbg3tQNHz8MJvU8vaZQD_jwf1ziNXiKQPZT2PYLfmh0cpauQ3_zDVpkV9WbeCAELsPN4poNA",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "requestValue": "request-value_AAAAAAAAAAAA"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "ticket_refused",
+          "kind": "person_incomplete",
+          "words": "This ticket is not accepted: it does not say who signed in, how and when."
+        }
+      }
+    },
+    {
+      "name": "signed with a key that is not published, under the number of one that is",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_ticket": {
+          "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNDAsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjQwMCwiZXhwIjoxNzk2MTI2NTIwLCJqdGkiOiJ0aWNrZXQtMSJ9.ZGB-kdYv_MsLOE5kE2SI9Blz06CpPTuKuRLGcMKfImgAtehbwWdiY6MuQq71Bi-2IeF0-WMu3Z4N4msWny4Z1Uh8vLKmUC1eTFlklI9dSLZvyux7rmDBbJ8loMZZKJhh3kK5HTeIi5ZHpMzZo-Ep8ct-I_dgmjotc8JnBBMvfjFrmznbmnOFt8fz8ShfB8MnShTZ8k8BM8jdaorTunvibe3N-BXE_1_QNUYUMsgowo-6LDYV_Tvmhh6eQcU9KU-wDYuZUsGp4j6loQ4-yZNxzdG3nSwNqAS7LEXc5lWjFIU7WAxZ_nM5yywODeBK2JUfnhNrMpXOoyScm9ZQEW1lcA",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "requestValue": "request-value_AAAAAAAAAAAA"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "ticket_refused",
+          "kind": "signature_wrong",
+          "words": "This ticket is not accepted: the signature is wrong."
+        }
+      }
+    },
+    {
+      "name": "a claim changed after it was signed",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_ticket": {
+          "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJhbm90aGVyQGV4YW1wbGUuY29tIiwiYWNjb3VudCI6ImFjY291bnQtMSIsImFtciI6WyJwYXNza2V5Il0sImF1dGhfdGltZSI6MTc5NjEyNjM0MCwicmVxdWVzdCI6InJlcXVlc3QtdmFsdWVfQUFBQUFBQUFBQUFBIiwiaWF0IjoxNzk2MTI2NDAwLCJleHAiOjE3OTYxMjY1MjAsImp0aSI6InRpY2tldC0xIn0.mnVg1t1UcLZAteHmUlua3Xu_e4nzkPpXmS1GJdu9a6zBvM6XTSF0x0ro1U3Yv9jmnMTej5qy9BPs0EhPCtsNzNVz8U1Cr7pEXZATAeK-XhtmtxJUb-jUFVB9-4Kqph43bNylrqebrYObqKWtnERRe2B08xhJM7Qdx-buXtm_BSLobHlQSDUdL-UIWmTCLCSpw3dtDpDVvZiT8AwY9E59sE4jgYtbj7ouZRt9mAVAI295085OSjQAJi8QpDnTryshPRIdMhVpu6LG6gEuRwhpmQZsu_Xpn5UxXHjNVKQYW5g80TmSjOYefw5msA9UFTLSHXJTiD9NrxQsTAEpkqiGug",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "requestValue": "request-value_AAAAAAAAAAAA"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "ticket_refused",
+          "kind": "signature_wrong",
+          "words": "This ticket is not accepted: the signature is wrong."
+        }
+      }
+    },
+    {
+      "name": "no signature",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_ticket": {
+          "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNDAsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjQwMCwiZXhwIjoxNzk2MTI2NTIwLCJqdGkiOiJ0aWNrZXQtMSJ9.",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "requestValue": "request-value_AAAAAAAAAAAA"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "ticket_refused",
+          "kind": "signature_wrong",
+          "words": "This ticket is not accepted: the signature is wrong."
+        }
+      }
+    },
+    {
+      "name": "an unknown key number",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_ticket": {
+          "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS05In0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNDAsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjQwMCwiZXhwIjoxNzk2MTI2NTIwLCJqdGkiOiJ0aWNrZXQtMSJ9.EjGZ83-Qpjg6XHkfkbWHZEI7TgOUXBN6meUlH6KL0kZHvQ7HOS7j80uGqW3NTvnPmjzd9cYQ1KOhpITMvOwRgHHXkib4NYr_GkZn0Eh8KWVSKKHC_suERSreBSksgIYZWOXlPt2IfXT7rOI9lNi1nWUQCQFlUDBIe7I8POKm9TdpSjbfSF-jlxr-DngXcCKSLZyRiezEvP5ei65TNWEJ5Tzcp6cD4sV2QFrA_5Dwh04VfQ1gBoUk1xVdQMsVYfPUql7C8LJLtAYMSBrm2kQsguTSPPj68V2CNHZSdq8SBceB_d8OzLlWl_rordNu6HgY5IAzkP0uu7otB42HFCKJoQ",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "requestValue": "request-value_AAAAAAAAAAAA"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "ticket_refused",
+          "kind": "key_not_published",
+          "words": "This ticket is not accepted: no published key signed it."
+        }
+      }
+    },
+    {
+      "name": "no key number",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_ticket": {
+          "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNDAsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjQwMCwiZXhwIjoxNzk2MTI2NTIwLCJqdGkiOiJ0aWNrZXQtMSJ9.tkMBF4ORrBrDrJr42xj3GXWvO6Zb9_mRbnpdREMsEvI_bisGAbrJWBjmDQNLC5fX8MWL_p8UWTlvmPekR5ITh-W94QgEs9v5_rdmuMkPEq2p6V4dIYnwV920szjqjptzdpl0mjWJmGfqLoZvp6Wh08xcVq_FdN_IX3D1rrExph4Z_-rJzE5qvLBgImpTAJWK6IZbs1iRwlC4Y4X_pM8l81rA1le3BtFXOHptSl1nL5VrqnsTCuEc9lKHGLkikuJJG0hJJ0Uc2sPUWW_a9w0adc2kgbMuc7sAxxq4t7lRo9_r00BieO8cEXCptFeVrnFsulrKQ80xk_Mi98SpEmhrLg",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "requestValue": "request-value_AAAAAAAAAAAA"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "ticket_refused",
+          "kind": "key_not_published",
+          "words": "This ticket is not accepted: no published key signed it."
+        }
+      }
+    },
+    {
+      "name": "the algorithm none",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_ticket": {
+          "ticket": "eyJhbGciOiJub25lIiwidHlwIjoiSldUIiwia2lkIjoia2V5LTEifQ.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNDAsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjQwMCwiZXhwIjoxNzk2MTI2NTIwLCJqdGkiOiJ0aWNrZXQtMSJ9.",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "requestValue": "request-value_AAAAAAAAAAAA"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "ticket_refused",
+          "kind": "key_not_published",
+          "words": "This ticket is not accepted: no published key signed it."
+        }
+      }
+    },
+    {
+      "name": "the algorithm HS256, signed with the public key as if it were a shared secret",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_ticket": {
+          "ticket": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNDAsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjQwMCwiZXhwIjoxNzk2MTI2NTIwLCJqdGkiOiJ0aWNrZXQtMSJ9.iVp1rGbM5JmIgQUqXTOfNzhkcQZjZhznAjh2NCinYKM",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "requestValue": "request-value_AAAAAAAAAAAA"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "ticket_refused",
+          "kind": "key_not_published",
+          "words": "This ticket is not accepted: no published key signed it."
+        }
+      }
+    },
+    {
+      "name": "no ticket at all: an empty text",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_ticket": {
+          "ticket": "",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "requestValue": "request-value_AAAAAAAAAAAA"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "ticket_refused",
+          "kind": "not_a_ticket",
+          "words": "This ticket is not accepted: not a ticket."
+        }
+      }
+    },
+    {
+      "name": "no ticket at all: one word",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_ticket": {
+          "ticket": "x",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "requestValue": "request-value_AAAAAAAAAAAA"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "ticket_refused",
+          "kind": "not_a_ticket",
+          "words": "This ticket is not accepted: not a ticket."
+        }
+      }
+    },
+    {
+      "name": "no ticket at all: two parts",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_ticket": {
+          "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoic2VydmljZV8wQTFCMkMzRDRFNUYiLCJzdWIiOiJwZXJzb24tMSIsInVzZSI6InBlcnNvbiIsImVtYWlsIjoib3duZXJAZXhhbXBsZS5jb20iLCJhY2NvdW50IjoiYWNjb3VudC0xIiwiYW1yIjpbInBhc3NrZXkiXSwiYXV0aF90aW1lIjoxNzk2MTI2MzQwLCJyZXF1ZXN0IjoicmVxdWVzdC12YWx1ZV9BQUFBQUFBQUFBQUEiLCJpYXQiOjE3OTYxMjY0MDAsImV4cCI6MTc5NjEyNjUyMCwianRpIjoidGlja2V0LTEifQ",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "requestValue": "request-value_AAAAAAAAAAAA"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "ticket_refused",
+          "kind": "not_a_ticket",
+          "words": "This ticket is not accepted: not a ticket."
+        }
+      }
+    },
+    {
+      "name": "no ticket at all: four parts",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_ticket": {
+          "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNDAsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjQwMCwiZXhwIjoxNzk2MTI2NTIwLCJqdGkiOiJ0aWNrZXQtMSJ9.aLL9DtiM3Zj6CGsDiU3AKS8ldnIda6TsM7cxFxffaLCBPhgXtqz0gvx_NdockrD7j9bWBeHFfeyL5wOgXDYdl7DQMsTqW7KGXHKLlAocoMN-Im9iGjjRlRF-2UEMUNlGIVXq3cyRgXjaz8w9klPfeRgfd8a2MgUzFz0XdR8Zrizv4ehQLlIfUtxvr3z6zLGWOxxb06VplnsLtAtA__K1hPhIfNg0GDsTR1mAgErKAYORIC9tBo9YCxt5YXO80Fu5G_8bgMSydx2Zq5lfc1ZWhndpfcqmFli8pHVzMNhyQ2FVs-SSXI2hy_WSX4OVEupl3PYEXej9nH6bmYtBLYvw5Q.x",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "requestValue": "request-value_AAAAAAAAAAAA"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "ticket_refused",
+          "kind": "not_a_ticket",
+          "words": "This ticket is not accepted: not a ticket."
+        }
+      }
+    },
+    {
+      "name": "no ticket at all: parts that are no JSON",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_ticket": {
+          "ticket": "a.b.c",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "requestValue": "request-value_AAAAAAAAAAAA"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "ticket_refused",
+          "kind": "not_a_ticket",
+          "words": "This ticket is not accepted: not a ticket."
+        }
+      }
+    },
+    {
+      "name": "no ticket at all: claims that are a list",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_ticket": {
+          "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.W10.e9XVt-FDwQ5qph7KIn5iOM3o89J5QIVqGWnut33EQQr5RVgKHzB2PslynqJLHMi4hxhV-f9LwxBl5TcH4r8HWXSH1jrTwOOPjCXmBKoDl0nxFEIynHYYy8Jv2OEWoPMapcjh1pCbIAeZYDtpxsLMKSjFLHmBePmpiuGmSy7WHjOQwjvkzv4AehgQc_-F1ND59IazbQAuK4nLyWAA0wUNxDRWVTTq2dWq2lrmPLXM7Zx08ZY2SjzsWLkq_R10afrQ41nKcK4TTOt9jjvnn2_7iEU4F-bzB2IgSxLbi19xZ9nEqOAQEoZy49Y2Wc-BBfRTIIJudkdknIWPDqS8AJHymg",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "requestValue": "request-value_AAAAAAAAAAAA"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "ticket_refused",
+          "kind": "not_a_ticket",
+          "words": "This ticket is not accepted: not a ticket."
+        }
+      }
+    },
+    {
+      "name": "nothing is checked without appId",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_ticket": {
+          "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNDAsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjQwMCwiZXhwIjoxNzk2MTI2NTIwLCJqdGkiOiJ0aWNrZXQtMSJ9.aLL9DtiM3Zj6CGsDiU3AKS8ldnIda6TsM7cxFxffaLCBPhgXtqz0gvx_NdockrD7j9bWBeHFfeyL5wOgXDYdl7DQMsTqW7KGXHKLlAocoMN-Im9iGjjRlRF-2UEMUNlGIVXq3cyRgXjaz8w9klPfeRgfd8a2MgUzFz0XdR8Zrizv4ehQLlIfUtxvr3z6zLGWOxxb06VplnsLtAtA__K1hPhIfNg0GDsTR1mAgErKAYORIC9tBo9YCxt5YXO80Fu5G_8bgMSydx2Zq5lfc1ZWhndpfcqmFli8pHVzMNhyQ2FVs-SSXI2hy_WSX4OVEupl3PYEXej9nH6bmYtBLYvw5Q",
+          "account": "account-1",
+          "requestValue": "request-value_AAAAAAAAAAAA"
+        }
+      },
+      "expect": {
+        "missing": "appId"
+      }
+    },
+    {
+      "name": "nothing is checked with an empty appId",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_ticket": {
+          "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNDAsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjQwMCwiZXhwIjoxNzk2MTI2NTIwLCJqdGkiOiJ0aWNrZXQtMSJ9.aLL9DtiM3Zj6CGsDiU3AKS8ldnIda6TsM7cxFxffaLCBPhgXtqz0gvx_NdockrD7j9bWBeHFfeyL5wOgXDYdl7DQMsTqW7KGXHKLlAocoMN-Im9iGjjRlRF-2UEMUNlGIVXq3cyRgXjaz8w9klPfeRgfd8a2MgUzFz0XdR8Zrizv4ehQLlIfUtxvr3z6zLGWOxxb06VplnsLtAtA__K1hPhIfNg0GDsTR1mAgErKAYORIC9tBo9YCxt5YXO80Fu5G_8bgMSydx2Zq5lfc1ZWhndpfcqmFli8pHVzMNhyQ2FVs-SSXI2hy_WSX4OVEupl3PYEXej9nH6bmYtBLYvw5Q",
+          "appId": "",
+          "account": "account-1",
+          "requestValue": "request-value_AAAAAAAAAAAA"
+        }
+      },
+      "expect": {
+        "missing": "appId"
+      }
+    },
+    {
+      "name": "nothing is checked without account",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_ticket": {
+          "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNDAsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjQwMCwiZXhwIjoxNzk2MTI2NTIwLCJqdGkiOiJ0aWNrZXQtMSJ9.aLL9DtiM3Zj6CGsDiU3AKS8ldnIda6TsM7cxFxffaLCBPhgXtqz0gvx_NdockrD7j9bWBeHFfeyL5wOgXDYdl7DQMsTqW7KGXHKLlAocoMN-Im9iGjjRlRF-2UEMUNlGIVXq3cyRgXjaz8w9klPfeRgfd8a2MgUzFz0XdR8Zrizv4ehQLlIfUtxvr3z6zLGWOxxb06VplnsLtAtA__K1hPhIfNg0GDsTR1mAgErKAYORIC9tBo9YCxt5YXO80Fu5G_8bgMSydx2Zq5lfc1ZWhndpfcqmFli8pHVzMNhyQ2FVs-SSXI2hy_WSX4OVEupl3PYEXej9nH6bmYtBLYvw5Q",
+          "appId": "app_0A1B2C3D4E5F",
+          "requestValue": "request-value_AAAAAAAAAAAA"
+        }
+      },
+      "expect": {
+        "missing": "account"
+      }
+    },
+    {
+      "name": "nothing is checked with an empty account",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_ticket": {
+          "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNDAsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjQwMCwiZXhwIjoxNzk2MTI2NTIwLCJqdGkiOiJ0aWNrZXQtMSJ9.aLL9DtiM3Zj6CGsDiU3AKS8ldnIda6TsM7cxFxffaLCBPhgXtqz0gvx_NdockrD7j9bWBeHFfeyL5wOgXDYdl7DQMsTqW7KGXHKLlAocoMN-Im9iGjjRlRF-2UEMUNlGIVXq3cyRgXjaz8w9klPfeRgfd8a2MgUzFz0XdR8Zrizv4ehQLlIfUtxvr3z6zLGWOxxb06VplnsLtAtA__K1hPhIfNg0GDsTR1mAgErKAYORIC9tBo9YCxt5YXO80Fu5G_8bgMSydx2Zq5lfc1ZWhndpfcqmFli8pHVzMNhyQ2FVs-SSXI2hy_WSX4OVEupl3PYEXej9nH6bmYtBLYvw5Q",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "",
+          "requestValue": "request-value_AAAAAAAAAAAA"
+        }
+      },
+      "expect": {
+        "missing": "account"
+      }
+    },
+    {
+      "name": "nothing is checked without requestValue",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_ticket": {
+          "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNDAsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjQwMCwiZXhwIjoxNzk2MTI2NTIwLCJqdGkiOiJ0aWNrZXQtMSJ9.aLL9DtiM3Zj6CGsDiU3AKS8ldnIda6TsM7cxFxffaLCBPhgXtqz0gvx_NdockrD7j9bWBeHFfeyL5wOgXDYdl7DQMsTqW7KGXHKLlAocoMN-Im9iGjjRlRF-2UEMUNlGIVXq3cyRgXjaz8w9klPfeRgfd8a2MgUzFz0XdR8Zrizv4ehQLlIfUtxvr3z6zLGWOxxb06VplnsLtAtA__K1hPhIfNg0GDsTR1mAgErKAYORIC9tBo9YCxt5YXO80Fu5G_8bgMSydx2Zq5lfc1ZWhndpfcqmFli8pHVzMNhyQ2FVs-SSXI2hy_WSX4OVEupl3PYEXej9nH6bmYtBLYvw5Q",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1"
+        }
+      },
+      "expect": {
+        "missing": "requestValue"
+      }
+    },
+    {
+      "name": "nothing is checked with an empty requestValue",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2"
+      ],
+      "call": {
+        "check_ticket": {
+          "ticket": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0xIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6InBlcnNvbi0xIiwidXNlIjoicGVyc29uIiwiZW1haWwiOiJvd25lckBleGFtcGxlLmNvbSIsImFjY291bnQiOiJhY2NvdW50LTEiLCJhbXIiOlsicGFzc2tleSJdLCJhdXRoX3RpbWUiOjE3OTYxMjYzNDAsInJlcXVlc3QiOiJyZXF1ZXN0LXZhbHVlX0FBQUFBQUFBQUFBQSIsImlhdCI6MTc5NjEyNjQwMCwiZXhwIjoxNzk2MTI2NTIwLCJqdGkiOiJ0aWNrZXQtMSJ9.aLL9DtiM3Zj6CGsDiU3AKS8ldnIda6TsM7cxFxffaLCBPhgXtqz0gvx_NdockrD7j9bWBeHFfeyL5wOgXDYdl7DQMsTqW7KGXHKLlAocoMN-Im9iGjjRlRF-2UEMUNlGIVXq3cyRgXjaz8w9klPfeRgfd8a2MgUzFz0XdR8Zrizv4ehQLlIfUtxvr3z6zLGWOxxb06VplnsLtAtA__K1hPhIfNg0GDsTR1mAgErKAYORIC9tBo9YCxt5YXO80Fu5G_8bgMSydx2Zq5lfc1ZWhndpfcqmFli8pHVzMNhyQ2FVs-SSXI2hy_WSX4OVEupl3PYEXej9nH6bmYtBLYvw5Q",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "requestValue": ""
+        }
+      },
+      "expect": {
+        "missing": "requestValue"
+      }
+    }
+  ]
+}

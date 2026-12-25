@@ -1,6 +1,5 @@
 import { loadAwsIotConfig } from "./config.js";
 import mqtt from "mqtt";
-import { readFileSync } from "node:fs";
 import { computeBackoff } from "./backoff.js";
 export class WaitForConnectError extends Error {
     reason;
@@ -28,8 +27,10 @@ export class AwsIotTransport {
     _lastMqttError = null;
     _mqttTraceEnabled;
     _sessionClientId;
-    constructor(logger) {
+    tls;
+    constructor(logger, tls) {
         this.logger = logger;
+        this.tls = tls;
         this._mqttTraceEnabled = process.env.ASYX_MQTT_TRACE === '1';
     }
     getLastMqttError() {
@@ -40,7 +41,14 @@ export class AwsIotTransport {
     }
     async connect(opts) {
         const cfg = loadAwsIotConfig();
-        const protocol = opts?.protocol ?? "wss";
+        const maker = this.tls?.connection;
+        let first = typeof maker === "function" ? maker(cfg) : undefined;
+        const stream = first !== undefined && first !== null ? () => { const s = first ?? maker(cfg); first = undefined; return s; } : undefined;
+        if (!stream && typeof this.tls?.secureContext !== "function") {
+            throw new Error("AwsIotTransport: no secureContext given; pass new AwsIotTransport(logger, { secureContext }) (0.2.0)");
+        }
+        const secureContextPromise = stream ? Promise.resolve(undefined) : Promise.resolve(this.tls.secureContext(cfg));
+        const protocol = stream ? "tls" : (opts?.protocol ?? "wss");
         const port = opts?.port ?? 443;
         const keepalive = opts?.keepalive ?? 60;
         const clean = opts?.clean ?? false;
@@ -51,9 +59,7 @@ export class AwsIotTransport {
         const url = protocol === "tls"
             ? `mqtts://${cfg.endpoint}:${port}`
             : `wss://${cfg.endpoint}/mqtt`;
-        const ca = readFileSync(cfg.caPath);
-        const cert = readFileSync(cfg.certPath);
-        const key = readFileSync(cfg.keyPath);
+        const secureContext = await secureContextPromise;
         const clientId = this._sessionClientId || cfg.clientId;
         const mqttClientIdMode = process.env.ASYX_MQTT_CLIENTID_MODE || 'unique';
         const useCleanSession = mqttClientIdMode === 'legacy' ? clean : true;
@@ -64,9 +70,12 @@ export class AwsIotTransport {
             clean: useCleanSession,
             keepalive,
             reconnectPeriod,
-            cert, key, ca,
             rejectUnauthorized: true,
         };
+        if (secureContext !== undefined)
+            connectOptions.secureContext = secureContext;
+        if (protocol === "wss")
+            connectOptions.wsOptions = { secureContext };
         if (port === 443) {
             connectOptions.ALPNProtocols = ['x-amzn-mqtt-ca'];
         }
@@ -78,9 +87,9 @@ export class AwsIotTransport {
                 console.warn("[mqtt] Using legacy port 8883; consider upgrading to port 443 with ALPN");
             }
         }
-        this._connectOptions = { url, connectOptions };
+        this._connectOptions = { url, connectOptions, stream };
         await new Promise((resolve, reject) => {
-            const c = mqtt.connect(url, connectOptions);
+            const c = this._open(this._connectOptions);
             c.once("connect", () => {
                 this.connected = true;
                 this.retryCount = 0;
@@ -425,6 +434,11 @@ export class AwsIotTransport {
             this.logger.info('mqtt.transport.force_reconnect.complete');
         }
     }
+    _open(o) {
+        if (o.stream)
+            return new mqtt.MqttClient(o.stream, o.connectOptions);
+        return mqtt.connect(o.url, o.connectOptions);
+    }
     recreateClient() {
         if (!this._connectOptions) {
             if (this.logger) {
@@ -442,8 +456,8 @@ export class AwsIotTransport {
             this.wired = false;
             this.connected = false;
         }
-        const { url, connectOptions } = this._connectOptions;
-        const newClient = mqtt.connect(url, connectOptions);
+        const { connectOptions } = this._connectOptions;
+        const newClient = this._open(this._connectOptions);
         this.client = newClient;
         this._wireEvents();
         if (this.logger) {

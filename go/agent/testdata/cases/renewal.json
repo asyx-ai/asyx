@@ -1,0 +1,707 @@
+{
+  "about": "The files of an identity at each moment of a renewal, and what a program that only reads does then: it uses the pair under the fixed names, reads them a second time when the two do not belong together, and changes no file. The renewal itself is the computer's half and is not here. The agent's token is one that is asked for anew each time.",
+  "cases": [
+    {
+      "name": "an Onty: it asks with the pair under the fixed names at each moment of a renewal, and in the middle of the move with the one of the second reading",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "onty",
+      "call": {
+        "ask_as_onty": {
+          "id": "app_0A1B2C3D4E5F",
+          "command": "return_address",
+          "message": {
+            "returnAddress": "http://onty.localhost:3070/signin/return"
+          }
+        }
+      },
+      "steps": [
+        {
+          "moment": "before",
+          "after": 0,
+          "change": {},
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "app_return_address",
+                    "ok": true,
+                    "appId": "app_0A1B2C3D4E5F",
+                    "returnAddress": "http://onty.localhost:3070/signin/return"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "op": "app_return_address",
+              "ok": true,
+              "appId": "app_0A1B2C3D4E5F",
+              "returnAddress": "http://onty.localhost:3070/signin/return"
+            },
+            "certificate": "own"
+          }
+        },
+        {
+          "moment": "Asyx is asked",
+          "after": 1,
+          "change": {
+            "renewal.json": {
+              "json": {
+                "step": "aside",
+                "asking": {
+                  "until": 4102444800000,
+                  "pid": 1,
+                  "host": "another-computer",
+                  "by": "0123456789abcdef"
+                }
+              }
+            },
+            "new-private.pem.key": {
+              "key": "another"
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "app_return_address",
+                    "ok": true,
+                    "appId": "app_0A1B2C3D4E5F",
+                    "returnAddress": "http://onty.localhost:3070/signin/return"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "op": "app_return_address",
+              "ok": true,
+              "appId": "app_0A1B2C3D4E5F",
+              "returnAddress": "http://onty.localhost:3070/signin/return"
+            },
+            "certificate": "own"
+          }
+        },
+        {
+          "moment": "Asyx has answered",
+          "after": 2,
+          "change": {
+            "new-device.pem.crt": {
+              "certificate": "another"
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "app_return_address",
+                    "ok": true,
+                    "appId": "app_0A1B2C3D4E5F",
+                    "returnAddress": "http://onty.localhost:3070/signin/return"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "op": "app_return_address",
+              "ok": true,
+              "appId": "app_0A1B2C3D4E5F",
+              "returnAddress": "http://onty.localhost:3070/signin/return"
+            },
+            "certificate": "own"
+          }
+        },
+        {
+          "moment": "the key is replaced and the certificate is not yet",
+          "after": 3,
+          "change": {
+            "renewal.json": {
+              "json": {
+                "step": "moved",
+                "asking": {
+                  "until": 4102444800000,
+                  "pid": 1,
+                  "host": "another-computer",
+                  "by": "0123456789abcdef"
+                }
+              }
+            },
+            "old-private.pem.key": {
+              "key": "own"
+            },
+            "old-device.pem.crt": {
+              "certificate": "own"
+            },
+            "private.pem.key": {
+              "key": "another"
+            }
+          },
+          "secondReading": {
+            "device.pem.crt": {
+              "certificate": "another"
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "app_return_address",
+                    "ok": true,
+                    "appId": "app_0A1B2C3D4E5F",
+                    "returnAddress": "http://onty.localhost:3070/signin/return"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "op": "app_return_address",
+              "ok": true,
+              "appId": "app_0A1B2C3D4E5F",
+              "returnAddress": "http://onty.localhost:3070/signin/return"
+            },
+            "certificate": "another"
+          }
+        },
+        {
+          "moment": "both are replaced",
+          "after": 4,
+          "change": {},
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "app_return_address",
+                    "ok": true,
+                    "appId": "app_0A1B2C3D4E5F",
+                    "returnAddress": "http://onty.localhost:3070/signin/return"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "op": "app_return_address",
+              "ok": true,
+              "appId": "app_0A1B2C3D4E5F",
+              "returnAddress": "http://onty.localhost:3070/signin/return"
+            },
+            "certificate": "another"
+          }
+        },
+        {
+          "moment": "after",
+          "after": 5,
+          "change": {
+            "renewal.json": null,
+            "new-private.pem.key": null,
+            "new-device.pem.crt": null,
+            "old-private.pem.key": null,
+            "old-device.pem.crt": null
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "app_return_address",
+                    "ok": true,
+                    "appId": "app_0A1B2C3D4E5F",
+                    "returnAddress": "http://onty.localhost:3070/signin/return"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "op": "app_return_address",
+              "ok": true,
+              "appId": "app_0A1B2C3D4E5F",
+              "returnAddress": "http://onty.localhost:3070/signin/return"
+            },
+            "certificate": "another"
+          }
+        },
+        {
+          "moment": "another renewal, whose new certificate was not used: the pair before it is put back, the certificate not yet",
+          "after": 6,
+          "change": {
+            "renewal.json": {
+              "json": {
+                "step": "moved",
+                "asking": {
+                  "until": 4102444800000,
+                  "pid": 1,
+                  "host": "another-computer",
+                  "by": "0123456789abcdef"
+                }
+              }
+            },
+            "old-private.pem.key": {
+              "key": "own"
+            },
+            "old-device.pem.crt": {
+              "certificate": "own"
+            },
+            "new-private.pem.key": {
+              "key": "another"
+            },
+            "new-device.pem.crt": {
+              "certificate": "another"
+            },
+            "private.pem.key": {
+              "key": "own"
+            }
+          },
+          "secondReading": {
+            "device.pem.crt": {
+              "certificate": "own"
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "app_return_address",
+                    "ok": true,
+                    "appId": "app_0A1B2C3D4E5F",
+                    "returnAddress": "http://onty.localhost:3070/signin/return"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "op": "app_return_address",
+              "ok": true,
+              "appId": "app_0A1B2C3D4E5F",
+              "returnAddress": "http://onty.localhost:3070/signin/return"
+            },
+            "certificate": "own"
+          }
+        },
+        {
+          "moment": "that one is over",
+          "after": 7,
+          "change": {
+            "renewal.json": null,
+            "new-private.pem.key": null,
+            "new-device.pem.crt": null,
+            "old-private.pem.key": null,
+            "old-device.pem.crt": null
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "app_return_address",
+                    "ok": true,
+                    "appId": "app_0A1B2C3D4E5F",
+                    "returnAddress": "http://onty.localhost:3070/signin/return"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "op": "app_return_address",
+              "ok": true,
+              "appId": "app_0A1B2C3D4E5F",
+              "returnAddress": "http://onty.localhost:3070/signin/return"
+            },
+            "certificate": "own"
+          }
+        }
+      ]
+    },
+    {
+      "name": "an agent: it asks with the pair under the fixed names at each moment of a renewal, and in the middle of the move with the one of the second reading",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "steps": [
+        {
+          "moment": "before",
+          "after": 0,
+          "change": {},
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": true,
+                    "agentId": "agent_0A1B2C3D4E5F",
+                    "appId": "app_0A1B2C3D4E5F",
+                    "token": "a.b.c",
+                    "expiresAt": "2026-12-02T00:00:00.000Z",
+                    "renewAt": "2026-12-01T12:00:00.000Z"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "agentId": "agent_0A1B2C3D4E5F",
+              "appId": "app_0A1B2C3D4E5F",
+              "token": "a.b.c",
+              "expiresAt": "2026-12-02T00:00:00.000Z",
+              "renewAt": "2026-12-01T12:00:00.000Z"
+            },
+            "certificate": "own"
+          }
+        },
+        {
+          "moment": "Asyx is asked",
+          "after": 1,
+          "change": {
+            "renewal.json": {
+              "json": {
+                "step": "aside",
+                "asking": {
+                  "until": 4102444800000,
+                  "pid": 1,
+                  "host": "another-computer",
+                  "by": "0123456789abcdef"
+                }
+              }
+            },
+            "new-private.pem.key": {
+              "key": "another"
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": true,
+                    "agentId": "agent_0A1B2C3D4E5F",
+                    "appId": "app_0A1B2C3D4E5F",
+                    "token": "a.b.c",
+                    "expiresAt": "2026-12-02T00:00:00.000Z",
+                    "renewAt": "2026-12-01T12:00:00.000Z"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "agentId": "agent_0A1B2C3D4E5F",
+              "appId": "app_0A1B2C3D4E5F",
+              "token": "a.b.c",
+              "expiresAt": "2026-12-02T00:00:00.000Z",
+              "renewAt": "2026-12-01T12:00:00.000Z"
+            },
+            "certificate": "own"
+          }
+        },
+        {
+          "moment": "Asyx has answered",
+          "after": 2,
+          "change": {
+            "new-device.pem.crt": {
+              "certificate": "another"
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": true,
+                    "agentId": "agent_0A1B2C3D4E5F",
+                    "appId": "app_0A1B2C3D4E5F",
+                    "token": "a.b.c",
+                    "expiresAt": "2026-12-02T00:00:00.000Z",
+                    "renewAt": "2026-12-01T12:00:00.000Z"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "agentId": "agent_0A1B2C3D4E5F",
+              "appId": "app_0A1B2C3D4E5F",
+              "token": "a.b.c",
+              "expiresAt": "2026-12-02T00:00:00.000Z",
+              "renewAt": "2026-12-01T12:00:00.000Z"
+            },
+            "certificate": "own"
+          }
+        },
+        {
+          "moment": "the key is replaced and the certificate is not yet",
+          "after": 3,
+          "change": {
+            "renewal.json": {
+              "json": {
+                "step": "moved",
+                "asking": {
+                  "until": 4102444800000,
+                  "pid": 1,
+                  "host": "another-computer",
+                  "by": "0123456789abcdef"
+                }
+              }
+            },
+            "old-private.pem.key": {
+              "key": "own"
+            },
+            "old-device.pem.crt": {
+              "certificate": "own"
+            },
+            "private.pem.key": {
+              "key": "another"
+            }
+          },
+          "secondReading": {
+            "device.pem.crt": {
+              "certificate": "another"
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": true,
+                    "agentId": "agent_0A1B2C3D4E5F",
+                    "appId": "app_0A1B2C3D4E5F",
+                    "token": "a.b.c",
+                    "expiresAt": "2026-12-02T00:00:00.000Z",
+                    "renewAt": "2026-12-01T12:00:00.000Z"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "agentId": "agent_0A1B2C3D4E5F",
+              "appId": "app_0A1B2C3D4E5F",
+              "token": "a.b.c",
+              "expiresAt": "2026-12-02T00:00:00.000Z",
+              "renewAt": "2026-12-01T12:00:00.000Z"
+            },
+            "certificate": "another"
+          }
+        },
+        {
+          "moment": "both are replaced",
+          "after": 4,
+          "change": {},
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": true,
+                    "agentId": "agent_0A1B2C3D4E5F",
+                    "appId": "app_0A1B2C3D4E5F",
+                    "token": "a.b.c",
+                    "expiresAt": "2026-12-02T00:00:00.000Z",
+                    "renewAt": "2026-12-01T12:00:00.000Z"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "agentId": "agent_0A1B2C3D4E5F",
+              "appId": "app_0A1B2C3D4E5F",
+              "token": "a.b.c",
+              "expiresAt": "2026-12-02T00:00:00.000Z",
+              "renewAt": "2026-12-01T12:00:00.000Z"
+            },
+            "certificate": "another"
+          }
+        },
+        {
+          "moment": "after",
+          "after": 5,
+          "change": {
+            "renewal.json": null,
+            "new-private.pem.key": null,
+            "new-device.pem.crt": null,
+            "old-private.pem.key": null,
+            "old-device.pem.crt": null
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": true,
+                    "agentId": "agent_0A1B2C3D4E5F",
+                    "appId": "app_0A1B2C3D4E5F",
+                    "token": "a.b.c",
+                    "expiresAt": "2026-12-02T00:00:00.000Z",
+                    "renewAt": "2026-12-01T12:00:00.000Z"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "agentId": "agent_0A1B2C3D4E5F",
+              "appId": "app_0A1B2C3D4E5F",
+              "token": "a.b.c",
+              "expiresAt": "2026-12-02T00:00:00.000Z",
+              "renewAt": "2026-12-01T12:00:00.000Z"
+            },
+            "certificate": "another"
+          }
+        },
+        {
+          "moment": "another renewal, whose new certificate was not used: the pair before it is put back, the certificate not yet",
+          "after": 6,
+          "change": {
+            "renewal.json": {
+              "json": {
+                "step": "moved",
+                "asking": {
+                  "until": 4102444800000,
+                  "pid": 1,
+                  "host": "another-computer",
+                  "by": "0123456789abcdef"
+                }
+              }
+            },
+            "old-private.pem.key": {
+              "key": "own"
+            },
+            "old-device.pem.crt": {
+              "certificate": "own"
+            },
+            "new-private.pem.key": {
+              "key": "another"
+            },
+            "new-device.pem.crt": {
+              "certificate": "another"
+            },
+            "private.pem.key": {
+              "key": "own"
+            }
+          },
+          "secondReading": {
+            "device.pem.crt": {
+              "certificate": "own"
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": true,
+                    "agentId": "agent_0A1B2C3D4E5F",
+                    "appId": "app_0A1B2C3D4E5F",
+                    "token": "a.b.c",
+                    "expiresAt": "2026-12-02T00:00:00.000Z",
+                    "renewAt": "2026-12-01T12:00:00.000Z"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "agentId": "agent_0A1B2C3D4E5F",
+              "appId": "app_0A1B2C3D4E5F",
+              "token": "a.b.c",
+              "expiresAt": "2026-12-02T00:00:00.000Z",
+              "renewAt": "2026-12-01T12:00:00.000Z"
+            },
+            "certificate": "own"
+          }
+        },
+        {
+          "moment": "that one is over",
+          "after": 7,
+          "change": {
+            "renewal.json": null,
+            "new-private.pem.key": null,
+            "new-device.pem.crt": null,
+            "old-private.pem.key": null,
+            "old-device.pem.crt": null
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": true,
+                    "agentId": "agent_0A1B2C3D4E5F",
+                    "appId": "app_0A1B2C3D4E5F",
+                    "token": "a.b.c",
+                    "expiresAt": "2026-12-02T00:00:00.000Z",
+                    "renewAt": "2026-12-01T12:00:00.000Z"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "agentId": "agent_0A1B2C3D4E5F",
+              "appId": "app_0A1B2C3D4E5F",
+              "token": "a.b.c",
+              "expiresAt": "2026-12-02T00:00:00.000Z",
+              "renewAt": "2026-12-01T12:00:00.000Z"
+            },
+            "certificate": "own"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 {
   "name": "@asyx/mqtt-broker-aws",
-  "version": "0.1.3",
+  "version": "0.3.0",
   "description": "AWS IoT Core transport adapter for Asyx MQTT clients.",
   "type": "module",
   "license": "Apache-2.0",
