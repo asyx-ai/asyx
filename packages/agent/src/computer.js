@@ -2,6 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { asyxFolder } = require('./folder.js');
+const { identityFiles, keyFileFilled, keyStorageOf } = require('./keys.js');
 const COMPUTER_ID = /^cli_[A-F0-9]{12}$/;
 const readJson = (file) => { try {
     return JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -21,12 +22,10 @@ function readComputer(home) {
     if (typeof id !== 'string' || !COMPUTER_ID.test(id))
         return { setUp: false, id: null };
     const dir = path.join(asyxFolder(home), 'certs', id);
-    const certPath = path.join(dir, 'device.pem.crt');
-    const keyPath = path.join(dir, 'private.pem.key');
-    if (!filled(certPath) || !filled(keyPath))
+    const files = identityFiles(dir);
+    if (!filled(files.certPath) || !keyFileFilled(dir))
         return { setUp: false, id };
     const { endpoint, region } = readJson(path.join(dir, 'manifest.json')) || {};
-    const caPath = path.join(dir, 'AmazonRootCA1.pem');
-    return { setUp: true, id, complete: Boolean(endpoint && region) && filled(caPath), home, caPath, certPath, keyPath, endpoint, region };
+    return { setUp: true, id, complete: Boolean(endpoint && region) && filled(files.caPath), home, ...files, endpoint, region, keyStorage: keyStorageOf(dir) };
 }
 module.exports = { readComputer };

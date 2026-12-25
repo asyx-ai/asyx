@@ -19,7 +19,7 @@ const NOT_APPROVED = ['identity_refused', 'devices_only', 'device_inactive'];
 async function computerStatus({ home = os.homedir(), timeoutMs = TIMEOUT_MS, waitForAgentsMs = WAIT_FOR_AGENTS_MS, onWait, transport } = {}) {
     const deadline = Date.now() + timeoutMs;
     const computer = readComputer(home);
-    const answer = (found, error = null) => ({ setUp: computer.setUp, computerId: computer.id, ...found, error: error && { code: error.code, message: error.message } });
+    const answer = (found, error = null) => ({ setUp: computer.setUp, computerId: computer.id, ...(computer.setUp ? { key_storage: computer.keyStorage } : {}), ...found, error: error && { code: error.code, message: error.message } });
     if (!computer.setUp)
         return answer({ approved: 'no', agents: 'no', ontyPlan: 'unknown' });
     const unknown = { approved: 'unknown', agents: 'unknown', ontyPlan: 'unknown' };
@@ -29,10 +29,13 @@ async function computerStatus({ home = os.homedir(), timeoutMs = TIMEOUT_MS, wai
         await settle(kind, { home, transport, deadline });
     const withPlan = (found, message) => ({ ...found, ...(found.ontyPlan === 'no' && typeof message === 'string' && message ? { ontyPlanMessage: message } : {}) });
     const q = await askAgentsStatus(computer, { transport, deadline });
+    if (['key_try_again', 'key_run_setup', 'key_reinstall_asyx'].includes(q.failed))
+        return answer(unknown, problem(q.failed));
     if (q.failed === 'not_approved')
         return answer({ approved: 'no', agents: 'no', ontyPlan: 'unknown' }, problem('not_approved'));
     if (q.data?.ok === true && (q.data.agents === 'on' || q.data.agents === 'off') && (q.data.ontyPlan === 'yes' || q.data.ontyPlan === 'no')) {
-        return answer(withPlan({ approved: 'yes', agents: q.data.agents === 'on' ? 'yes' : 'no', ontyPlan: q.data.ontyPlan }, q.data.message));
+        const hint = typeof q.data.ontyHint === 'string' && q.data.ontyHint ? { ontyHint: q.data.ontyHint } : {};
+        return answer({ ...withPlan({ approved: 'yes', agents: q.data.agents === 'on' ? 'yes' : 'no', ontyPlan: q.data.ontyPlan }, q.data.message), ...hint });
     }
     if (q.data && NOT_APPROVED.includes(q.data.error))
         return answer({ approved: 'no', agents: 'no', ontyPlan: 'unknown' }, problem('not_approved', { reason: q.data.error }));

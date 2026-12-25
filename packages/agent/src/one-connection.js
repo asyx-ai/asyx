@@ -1,7 +1,5 @@
 'use strict';
-const tls = require('node:tls');
-const fs = require('node:fs');
-const { readPair } = require('./pair.js');
+const { connectTlsWithPair } = require('./keys.js');
 const CERTIFICATE_REFUSED = /alert (bad |unsupported |revoked |expired |unknown )?certificate|certificate (revoked|expired|unknown)/i;
 const KEEPALIVE_S = 1200;
 const text = (s) => { const b = Buffer.from(s); return Buffer.concat([Buffer.from([b.length >> 8, b.length & 255]), b]); };
@@ -42,20 +40,21 @@ class OneConnection {
     onConnect() { }
     onDisconnect(f) { this.#gone = f; }
     async connect({ clientId }) {
-        const { endpoint, caPath } = this.#identity;
-        const pair = await readPair(this.#identity);
+        const open = await connectTlsWithPair(this.#identity);
         return new Promise((resolve, reject) => {
             let up = false;
             let accepted = false;
             let lost;
             const no = (refused, why) => reject(Object.assign(new Error(why), { refused }));
-            const socket = tls.connect({ host: endpoint, servername: endpoint, port: 443, ALPNProtocols: ['x-amzn-mqtt-ca'], ca: fs.readFileSync(caPath), cert: pair.cert, key: pair.key });
+            const socket = open();
             this.#socket = socket;
             socket.once('secureConnect', () => { up = true; socket.write(packet(0x10, text('MQTT'), Buffer.from([4, 2]), number(KEEPALIVE_S), text(clientId))); });
             socket.on('error', (e) => { lost = e; });
             socket.once('close', () => {
                 if (accepted)
                     this.#gone(lost);
+                else if (lost?.name === 'KeyError')
+                    reject(Object.assign(new Error(lost.message), { refused: false, keyCode: lost.code }));
                 else
                     no(lost ? CERTIFICATE_REFUSED.test(lost.message) : up, lost?.message || 'closed');
             });

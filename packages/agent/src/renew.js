@@ -5,9 +5,8 @@ const path = require('node:path');
 const { X509Certificate, randomUUID } = require('node:crypto');
 const { withFolderLock, writeSafely, asyxFolder } = require('./folder.js');
 const { readComputer } = require('./computer.js');
-const { makeKeyAndRequest, requestFor } = require('./keys.js');
+const { makeKeyAndRequest, requestFor, fits, pairIn, putPair, putCertThenKey, putCert, removeAside, keyIn, writeKey, sameKey, filledKey, identityWith, keyStorageOfKey, chipKeyWorks, setChipKeyAside } = require('./keys.js');
 const { openLink, askOnce, sleep } = require('./connection.js');
-const { fits } = require('./pair.js');
 const { inTurn } = require('./turns.js');
 const { AGENT, connectsAs, keptHere, usable, hasKey, taken, askedBy } = require('./create.js');
 const { problem, refusalFrom } = require('./errors.js');
@@ -19,16 +18,8 @@ const SETTLE_MS = 30_000;
 const BOTH_MS = 600_000;
 const OFF_MS = 360_000;
 const PASSING = ['internal_error', 'create_in_progress'];
-const KEY = 'private.pem.key';
 const CERT = 'device.pem.crt';
 const STATE = 'renewal.json';
-const ASIDE = [`new-${KEY}`, `new-${CERT}`, `old-${KEY}`, `old-${CERT}`];
-const read = (file) => { try {
-    return fs.readFileSync(file, 'utf8');
-}
-catch {
-    return null;
-} };
 const stateIn = (dir) => { try {
     const s = JSON.parse(fs.readFileSync(path.join(dir, STATE), 'utf8'));
     return s && typeof s === 'object' ? s : null;
@@ -37,17 +28,10 @@ catch {
     return null;
 } };
 const keep = (dir, state) => writeSafely(path.join(dir, STATE), `${JSON.stringify(state, null, 2)}\n`);
-const pairIn = (dir, which = '') => ({ key: read(path.join(dir, `${which}${KEY}`)), cert: read(path.join(dir, `${which}${CERT}`)) });
-function putPair(dir, { key, cert }, which = '') {
-    for (const [name, text] of [[KEY, key], [CERT, cert]])
-        if (read(path.join(dir, `${which}${name}`)) !== text)
-            writeSafely(path.join(dir, `${which}${name}`), text);
-}
 function clean(dir) {
     if (fs.existsSync(path.join(dir, STATE)))
         keep(dir, { step: 'aside', asking: null });
-    for (const name of ASIDE)
-        fs.rmSync(path.join(dir, name), { force: true });
+    removeAside(dir);
     fs.rmSync(path.join(dir, STATE), { force: true });
 }
 const datesIn = (cert) => { const c = new X509Certificate(cert); return { notBefore: new Date(c.validFrom).toISOString(), notAfter: new Date(c.validTo).toISOString() }; };
@@ -64,7 +48,7 @@ function holdOn(dir, home, asking) {
     return (change) => withFolderLock(() => { if (stateIn(dir)?.asking?.by !== asking.by)
         return false; change(); return true; }, { dir: asyxFolder(home) });
 }
-const askAs = (own, which, op, message, o) => askOnce({ ...own, keyPath: path.join(own.dir, `${which}${KEY}`), certPath: path.join(own.dir, `${which}${CERT}`) }, op, { requestId: `renew-${randomUUID()}`, ...message }, o);
+const askAs = (own, which, op, message, o) => askOnce(identityWith(own, which), op, { requestId: `renew-${randomUUID()}`, ...message }, o);
 async function isCurrent(own, which, { transport, deadline, waitMs, stopped }) {
     let sent = false;
     for (;;) {
@@ -129,7 +113,7 @@ async function settleOne(kind, { id, dir, kept }, { home, transport, deadline })
             const state = stateIn(dir) ?? { step: fits(fresh) && fits(old) ? 'moved' : fits(now) ? 'aside' : null };
             if (taken(state))
                 return false;
-            if (state.step === 'aside' || (state.step === 'new_key' && now.key === fresh.key && fits(now))) {
+            if (state.step === 'aside' || (state.step === 'new_key' && sameKey(now.key, fresh.key) && fits(now))) {
                 clean(dir);
                 return false;
             }
@@ -169,19 +153,21 @@ function certificateIn(kind, id, key, data) {
         throw problem('bad_answer');
     return cert;
 }
-async function renew(kind, id, { home = os.homedir(), timeoutMs = TIMEOUT_MS, waitForAgentsMs = WAIT_MS, onWait, transport } = {}) {
+async function renew(kind, id, { home = os.homedir(), timeoutMs = TIMEOUT_MS, waitForAgentsMs = WAIT_MS, onWait, transport, intoChipOnly = false } = {}) {
     const deadline = Date.now() + timeoutMs;
     return inTurn(home, id, { deadline, noAnswer: 'no_answer_asked' }, async () => {
         await settle(kind, { home, transport, deadline }, id);
-        const { endpoint, caPath, keyPath } = connectsAs(kind, id, home);
-        const dir = path.dirname(keyPath);
+        const { endpoint, caPath, certPath } = connectsAs(kind, id, home);
+        const dir = path.dirname(certPath);
         const own = { id, dir, endpoint, caPath };
         if (stateIn(dir)?.step === 'new_key') {
             const here = await isCurrent(own, '', { transport, deadline, waitMs: 0, stopped: kind.stopped });
             if (!here.current)
                 throw here.error;
         }
-        const made = await makeKeyAndRequest(id);
+        const made = await makeKeyAndRequest(id, dir);
+        if (intoChipOnly && keyStorageOfKey(made.key) !== 'enclave')
+            return null;
         const asking = askedBy(deadline + ANSWER_MS);
         const change = holdOn(dir, home, asking);
         const again = withFolderLock(() => {
@@ -194,26 +180,26 @@ async function renew(kind, id, { home = os.homedir(), timeoutMs = TIMEOUT_MS, wa
             }
             clean(dir);
             keep(dir, { step: 'aside', asking });
-            writeSafely(path.join(dir, `new-${KEY}`), made.keyPem);
+            writeKey(dir, made.key, 'new-');
             return null;
         }, { dir: asyxFolder(home) });
-        const keyPem = again ?? made.keyPem;
+        const key = again ?? made.key;
         let cert;
         try {
-            const csrPem = again ? await requestFor(id, again) : made.csrPem;
-            const data = await askAs(own, '', 'renew', { csrPem }, { transport, deadline: Math.min(deadline, Date.now() + waitForAgentsMs + ANSWER_MS), waitMs: waitForAgentsMs, onWait, stopped: kind.stopped });
+            const csrPem = filledKey(again) ? await requestFor(id, again, dir) : made.csrPem;
+            const data = await askAs(own, '', 'renew', { csrPem, key_storage: keyStorageOfKey(key) }, { transport, deadline: Math.min(deadline, Date.now() + waitForAgentsMs + ANSWER_MS), waitMs: waitForAgentsMs, onWait, stopped: kind.stopped });
             if (!data)
                 throw problem('no_answer_asked');
             if (data.ok !== true)
                 throw refusalFrom(data);
-            cert = certificateIn(kind, id, keyPem, data);
+            cert = certificateIn(kind, id, key, data);
             const moved = change(() => {
                 putPair(dir, pairIn(dir), 'old-');
                 if (!fits(pairIn(dir, 'old-')))
                     throw problem('bad_answer');
-                writeSafely(path.join(dir, `new-${CERT}`), cert);
+                putCert(dir, cert, 'new-');
                 keep(dir, { step: 'moved', until: Math.max(Date.parse(data.pendingUntil) || 0, Date.now() + BOTH_MS) + OFF_MS, asking });
-                putPair(dir, { key: keyPem, cert });
+                putPair(dir, { key, cert });
             });
             if (!moved)
                 throw problem('renewal_running');
@@ -258,33 +244,33 @@ async function rekey(kind, id, { home = os.homedir(), timeoutMs = TIMEOUT_MS, wa
         const open = (waitMs) => openLink(computer, { transport, deadline, waitForAgentsMs: waitMs, onWait });
         let link = await open(waitForAgentsMs);
         try {
-            const made = await makeKeyAndRequest(id);
+            const made = await makeKeyAndRequest(id, dir);
             const asking = askedBy(deadline + ANSWER_MS);
             const change = holdOn(dir, home, asking);
             const { key, again } = withFolderLock(() => {
                 const left = stateIn(dir);
-                const before = left?.step === 'new_key' ? read(path.join(dir, `new-${KEY}`)) : null;
+                const before = left?.step === 'new_key' ? keyIn(dir, 'new-') : null;
                 if (left && taken(left))
                     throw problem('renewal_running');
-                if (before) {
+                if (filledKey(before)) {
                     keep(dir, { ...left, asking });
                     return { key: before, again: true };
                 }
                 clean(dir);
                 keep(dir, { step: 'new_key', asking });
-                writeSafely(path.join(dir, `new-${KEY}`), made.keyPem);
-                return { key: made.keyPem, again: false };
+                writeKey(dir, made.key, 'new-');
+                return { key: made.key, again: false };
             }, { dir: asyxFolder(home) });
             let mayBeMade = again;
             try {
-                const csrPem = again ? await requestFor(id, key) : made.csrPem;
+                const csrPem = again ? await requestFor(id, key, dir) : made.csrPem;
                 for (;;) {
                     const left = deadline - Date.now();
-                    const data = left > 0 ? await link.ask('new_key', { requestId: `renew-${randomUUID()}`, id, csrPem }, Math.min(ANSWER_MS, left)) : null;
+                    const data = left > 0 ? await link.ask('new_key', { requestId: `renew-${randomUUID()}`, id, csrPem, key_storage: keyStorageOfKey(key) }, Math.min(ANSWER_MS, left)) : null;
                     if (data?.ok === true) {
                         mayBeMade = true;
                         const cert = certificateIn(kind, id, key, data);
-                        if (!change(() => { writeSafely(path.join(dir, CERT), cert); writeSafely(path.join(dir, KEY), key); clean(dir); }))
+                        if (!change(() => { putCertThenKey(dir, { key, cert }); clean(dir); }))
                             throw problem('renewal_running');
                         return { id, dir, ...datesIn(cert) };
                     }
@@ -326,4 +312,33 @@ async function listAgents({ home = os.homedir(), timeoutMs = SETTLE_MS, transpor
 }
 const renewAgent = async (agentId, options) => renew(AGENT, agentId, options);
 const rekeyAgent = async (agentId, options) => rekey(AGENT, agentId, options);
-module.exports = { renew, rekey, settle, certificateDates, listAgents, renewAgent, rekeyAgent, SETTLE_MS };
+async function newKeysFor(kind, { home = os.homedir(), intoChip = false, ...options } = {}) {
+    const computer = readComputer(home);
+    if (!computer.setUp)
+        throw problem('not_set_up');
+    const done = [];
+    for (const { id, dir, kept } of keptHere(kind, home)) {
+        if (kept.status !== 'active' || kept.computerId !== computer.id)
+            continue;
+        try {
+            const works = await chipKeyWorks(id, dir);
+            if (works === true)
+                continue;
+            if (works === null && hasKey(dir)) {
+                const moved = intoChip ? await renew(kind, id, { home, ...options, intoChipOnly: true }) : null;
+                if (moved)
+                    done.push(moved);
+                continue;
+            }
+            if (works === false)
+                setChipKeyAside(dir);
+            done.push(await rekey(kind, id, { home, ...options }));
+        }
+        catch (e) {
+            done.push({ id, dir, error: { code: e.code, message: e.message } });
+        }
+    }
+    return done;
+}
+const newKeysForAgents = async (options) => newKeysFor(AGENT, options);
+module.exports = { renew, rekey, settle, certificateDates, listAgents, renewAgent, rekeyAgent, newKeysFor, newKeysForAgents, SETTLE_MS };

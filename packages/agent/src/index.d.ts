@@ -22,13 +22,17 @@ import type { Transport } from '@asyx/mqtt-core';
  * - `bad_answer`: the answer does not fit the request; try again
  * - `folder_busy`: another asyx command is writing in ~/.asyx, or renewing the same certificate; try again
  * - `refused`: any other refusal; `reason` and `message` are Asyx's own
+ * - `key_try_again`: this Mac's chip, which keeps the computer's key, does not answer now; try again
+ * - `key_run_setup`: the computer's key does not work on this Mac; run asyx setup
+ * - `key_reinstall_asyx`: the asyx key helper is missing, does not start or is too old; install asyx again
  */
 export type AsyxAgentErrorCode =
   | 'not_set_up' | 'not_approved' | 'agents_off' | 'no_plan' | 'limit_reached'
   | 'app_needed' | 'app_not_here' | 'ref_on_other_computer' | 'key_missing' | 'key_here' | 'app_stopped'
   | 'agent_not_here' | 'agent_stopped'
   | 'ticket_refused' | 'keys_unreachable'
-  | 'version_too_old' | 'unreachable' | 'bad_answer' | 'folder_busy' | 'refused';
+  | 'version_too_old' | 'unreachable' | 'bad_answer' | 'folder_busy' | 'refused'
+  | 'key_try_again' | 'key_run_setup' | 'key_reinstall_asyx';
 
 /** The fixed kind of a refused ticket or token. A program compares this; the sentence is for people. */
 export type AsyxAgentKind =
@@ -48,6 +52,8 @@ export class AsyxAgentError extends Error {
   readonly approvalCode?: string;
   /** Present only with `ticket_refused`; every other code has no kind. */
   readonly kind?: AsyxAgentKind;
+  /** Asyx's kind of plan that is missing, as it came (`onty`), with `no_plan` or `no_onty_plan`; `kind` is taken by refused tickets. */
+  readonly planKind?: string;
   readonly limit?: number;
   readonly plan?: string;
   /** With `key_missing`: the Onty that Asyx has for this ref. */
@@ -194,12 +200,17 @@ export interface RenewedCertificate {
 }
 
 /**
- * Gives an agent a new key and certificate, under the same id. The key is made on this computer. The new certificate is used at once, in
+ * Gives an agent a new key and certificate, under the same id. The key is made on this computer: on a Mac in its Secure Enclave through
+ * the asyx key helper when it can (an agent whose key was in a file moves there; its old key file goes to ~/.asyx/old/agent-keys/), else
+ * in a file. With ASYX_KEYS=file every key is in a file and the helper is not started. The new certificate is used at once, in
  * this call, and that ends the one before it. A refusal is thrown as AsyxAgentError and leaves the agent's key and certificate as they
  * were. Nothing renews by itself. When a call was interrupted, the next call of this package ends what it left.
  */
 export function renewAgent(agentId: string, options?: CallOptions): Promise<RenewedCertificate>;
-/** The same for an app that accepts agents. */
+/**
+ * The same for an app that accepts agents: its new key is made in the Mac's chip when it can (one whose key was in a file moves there;
+ * its old key file goes to ~/.asyx/old/app-keys/), else in a file.
+ */
 export function renewApp(appId: string, options?: CallOptions): Promise<RenewedCertificate>;
 
 /**
@@ -208,8 +219,25 @@ export function renewApp(appId: string, options?: CallOptions): Promise<RenewedC
  * not missing. After `unreachable`, call it again.
  */
 export function rekeyAgent(agentId: string, options?: CallOptions): Promise<RenewedCertificate>;
-/** The same for an app that accepts agents. Its agents still belong to it. */
+/**
+ * The same for an app that accepts agents, its new key in the Mac's chip when it can. Its agents still belong to it. On a Mac where its
+ * key in the chip does not work (restored or moved from another Mac) it is refused with `key_run_setup`: asyx setup gives it its new key.
+ */
 export function rekeyApp(appId: string, options?: CallOptions): Promise<RenewedCertificate>;
+
+/**
+ * For asyx setup on a Mac whose keys do not work (restored or moved to another Mac): gives each agent of this computer whose key does
+ * not work here, a key in the Mac's chip that the key helper says does not work, or no key at all, a new key and certificate under the
+ * same id, as rekeyAgent does, with no approval of its own. Its key in the chip is moved to ~/.asyx/old/agent-keys/<agentId>/ first,
+ * never deleted. Agents whose keys work are left as they are. One entry per agent it gave a new key, or the error it met for it.
+ */
+export function newKeysForAgents(options?: CallOptions): Promise<Array<RenewedCertificate | { id: string; dir: string; error: { code: string; message: string } }>>;
+/**
+ * The same for asyx setup and this computer's apps that accept agents, as rekeyApp does; a key in the chip that does not work is moved to
+ * ~/.asyx/old/app-keys/<appId>/ first. With intoChip (the Mac's chip keeps keys now), an app whose key is in a file is renewed, as
+ * renewApp does, so that its new key is made in the chip.
+ */
+export function newKeysForApps(options?: CallOptions & { intoChip?: boolean }): Promise<Array<RenewedCertificate | { id: string; dir: string; error: { code: string; message: string } }>>;
 
 /**
  * Asks Asyx one question as Onty, with Onty's own certificate: connects, asks, takes the answer and leaves. No connection stays
@@ -227,7 +255,7 @@ export function askAsApp(options: CallOptions & {
 /** Asyx's fixed codes for a sign-in it does not start or a code it does not exchange, in the `reason` of the error. */
 export type SignInRefusal =
   | 'bad_request_value' | 'too_many_sign_ins' | 'code_not_valid'
-  | 'identity_refused' | 'bad_request' | 'onty_removed' | 'create_in_progress' | 'no_onty_plan' | 'agents_off' | 'not_an_active_computer'
+  | 'identity_refused' | 'bad_request' | 'onty_removed' | 'create_in_progress' | 'no_onty_plan' | 'no_plan' | 'agents_off' | 'not_an_active_computer'
   | 'internal_error';
 
 export interface StartedSignIn {
@@ -305,7 +333,7 @@ export function checkSignInTicket(ticket: string, expected: {
 
 /** Asyx's fixed codes for a token it does not give, in the `reason` of the error. A code added later comes as it is. */
 export type AgentTokenRefusal =
-  | 'no_onty_plan' | 'agents_off' | 'not_an_active_computer' | 'agent_paused' | 'agent_removed' | 'no_onty' | 'app_removed'
+  | 'no_onty_plan' | 'no_plan' | 'agents_off' | 'not_an_active_computer' | 'agent_paused' | 'agent_removed' | 'no_onty' | 'app_removed'
   | 'create_in_progress' | 'identity_refused' | 'internal_error';
 
 export interface AgentToken {
@@ -318,18 +346,35 @@ export interface AgentToken {
   expiresAt: string;
   /** From when getToken asks for a new one, as Asyx gave it (ISO 8601). */
   renewAt: string;
+  /** Whether Asyx took the usage that went out with this request. Left out when none went out, as with a token still held. */
+  usage?: 'taken' | 'refused';
+}
+
+/** The sizes of Onty's projects, without a name or an id: whole MB, from 0 to 1,000,000,000. */
+export interface OntyUsage {
+  format: 1;
+  /** One size for each project, at most 1,000. */
+  projects: readonly number[];
+  /** The whole database. */
+  database: number;
+}
+
+export interface GetTokenOptions extends CallOptions {
+  /** Sent inside the request for a token, only when one goes out. Any other shape is a TypeError that names the field, and nothing is sent. */
+  usage?: OntyUsage;
 }
 
 /**
  * The agent's token for its Onty. It is held in the memory of this process and given again until its `renewAt`; then Asyx is
  * asked for a new one: this connects with the agent's own certificate, asks, takes the answer and leaves. When Asyx cannot be
  * reached, the held token is given until it ends. Calls for one agent at the same time share one request, made with the options
- * of the first, and its outcome; each keeps its own `timeoutMs`. An agent has a single connection, so ask from one process at a time.
+ * of the first (its `usage` too), and its outcome; each keeps its own `timeoutMs`. An agent has a single connection, so ask from one
+ * process at a time. A `usage` that Asyx refuses never refuses the token.
  *
  * A refusal is thrown as AsyxAgentError: `reason` is Asyx's fixed code (AgentTokenRefusal) and `message` Asyx's words. An agent
  * whose certificate Asyx has already stopped cannot ask, so there is no `reason` then and `code` is `agent_stopped`.
  */
-export function getToken(agentId: string, options?: CallOptions): Promise<AgentToken>;
+export function getToken(agentId: string, options?: GetTokenOptions): Promise<AgentToken>;
 
 export type Known = 'yes' | 'no' | 'unknown';
 
@@ -337,6 +382,8 @@ export interface ComputerStatus {
   /** asyx setup was finished here: the computer's certificate and key are in ~/.asyx/certs/<id>/. */
   setUp: boolean;
   computerId: string | null;
+  /** Only when set up: where the computer's key is kept, in this Mac's Secure Enclave or in a file. */
+  key_storage?: 'enclave' | 'file';
   approved: Known;
   /** Agents is on for this computer. */
   agents: Known;
@@ -344,6 +391,8 @@ export interface ComputerStatus {
   ontyPlan: Known;
   /** Only when ontyPlan is 'no': Asyx's sentence for the person, as it came (where to get the plan). */
   ontyPlanMessage?: string;
+  /** Only when Asyx sent it: the plan includes Onty, its place is free and this computer has none; the words to show. */
+  ontyHint?: string;
   error: { code: AsyxAgentErrorCode; message: string } | null;
 }
 

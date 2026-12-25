@@ -11,6 +11,9 @@ class AsyxAgentError extends Error {
 }
 const MESSAGES = Object.freeze({
     not_set_up: 'This computer is not set up yet. Run asyx setup.',
+    key_try_again: "The Mac's chip does not answer now: try again.",
+    key_run_setup: 'This key does not work on this Mac: run asyx setup.',
+    key_reinstall_asyx: 'The asyx key helper is missing, does not start or is too old: install asyx again.',
     incomplete: 'Files that asyx setup keeps on this computer are missing. Run asyx setup again.',
     not_approved: "Asyx did not accept this computer's certificate. If the computer was removed from your account, run asyx setup again.",
     agents_off: 'Agents are off for this computer. Turn them on in the Asyx console.',
@@ -53,6 +56,6 @@ function refusalFrom(data) {
     const message = typeof data?.message === 'string' && data.message ? data.message : `Asyx refused the request${reason ? ` (${reason})` : ''}.`;
     const code = reason && Object.hasOwn(CODE_OF, reason) ? CODE_OF[reason] : 'refused';
     const said = (k) => (typeof data?.[k] === 'string' ? data[k] : undefined);
-    return new AsyxAgentError(code, message, { reason, asyxCode: said('error'), link: said('link'), approvalCode: said('code'), limit: data?.limit, plan: data?.plan, ontys: data?.ontys, computerId: data?.computerId, computerName: data?.computerName });
+    return new AsyxAgentError(code, message, { reason, asyxCode: said('error'), link: said('link'), approvalCode: said('code'), planKind: said('kind'), limit: data?.limit, plan: data?.plan, ontys: data?.ontys, computerId: data?.computerId, computerName: data?.computerName });
 }
 module.exports = { AsyxAgentError, MESSAGES, problem, refusalFrom };

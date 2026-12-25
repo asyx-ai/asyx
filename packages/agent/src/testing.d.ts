@@ -15,6 +15,12 @@ export interface StandInSettings {
    * (an earlier Asyx version), or in place of the stand-in (null as the result: the answer is lost).
    */
   statusQuestion?: boolean | ((message: Record<string, unknown>, context: { standard: () => Record<string, unknown> }) => Promise<Record<string, unknown> | null> | Record<string, unknown> | null);
+  /**
+   * How onty_approval on the computer's own identity topics is answered: true as Asyx does (the default: no plan
+   * refused, Agents on confirmed, otherwise not_confirmed with the approval page's link and code), false not at all, or in
+   * place of the stand-in (null as the result: the answer is lost).
+   */
+  approvalQuestion?: boolean | ((message: Record<string, unknown>, context: { standard: () => Record<string, unknown> }) => Promise<Record<string, unknown> | null> | Record<string, unknown> | null);
   /** How many hours a token lasts and after how many getToken asks for a new one. Default: 12 and 6, as Asyx does. */
   tokenHours?: { lasts: number; renewAfter: number };
   /**
@@ -22,6 +28,8 @@ export interface StandInSettings {
    * no plan, Agents off, a computer not approved, an agent paused, removed or of no Onty.
    */
   tokenRefusal?: AgentTokenRefusal | null;
+  /** true: the usage sent with a request for a token is answered `refused`, and the token is given. Default: false, `taken`. */
+  usageRefused?: boolean;
   /**
    * When an agent is paused or removed, or Agents goes off, Asyx also stops the agent's certificate. false (the default): not
    * stopped yet, so the question is asked and refused with its code; true: stopped, so AWS refuses the connection, which
@@ -61,6 +69,10 @@ export interface StandIn extends Required<StandInSettings> {
   /** Every message Asyx got. */
   requests: Array<{ topic: string; message: Record<string, unknown> }>;
   connections: number;
+  /** Each approval link it gave, its code and its state on the page. */
+  approvalLinks: Array<{ ticket: string; code: string; state: 'open' | 'approved' | 'denied' | 'expired'; licence: boolean }>;
+  /** The person approves on the page with this code (default: the last link's): Agents goes on. */
+  approve(code?: string): void;
 }
 
 /** A stand-in for Asyx: tests run without an account and without a network. */

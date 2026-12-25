@@ -1,7 +1,8 @@
 'use strict';
 const fs = require('node:fs');
-const { generateKeyPairSync, randomBytes, randomUUID, sign, webcrypto } = require('node:crypto');
+const { randomBytes, randomUUID } = require('node:crypto');
 const { ISSUER, LIFE_SEC } = require('./person-ticket.js');
+const { standInTicketKey, standInCertificateFor } = require('./keys.js');
 const REFUSALS = Object.freeze({
     bad_request: 'The request has no valid request id.',
     bad_ref: 'The request does not say which app it is for: its ref has 1 to 80 letters, digits, dots, colons, hyphens or underscores.',
@@ -15,7 +16,7 @@ const REFUSALS = Object.freeze({
     invalid_name: 'An agent name has 1 to 64 characters and no line breaks or control characters.',
     unknown_command: 'Asyx does not know this command. Update asyx and try again.',
     agents_off: 'Agents are off for this computer. Turn them on in the Asyx console.',
-    no_onty_plan: "Agents are not enabled for your account: the Onty plan, which includes agents, is coming soon. To ask for it, press Join the waiting list on the Onty card of your console's Overview. Tunnels work without it.",
+    no_onty_plan: "This account has no Onty plan. The console's Plans page shows how to get one.",
 });
 const TOKEN_REFUSALS = Object.freeze({
     no_onty_plan: REFUSALS.no_onty_plan,
@@ -60,8 +61,6 @@ const RENEW_REFUSALS = Object.freeze({
 });
 const SIGN_IN_PAGE = 'https://www.asyx.ai/www/onty/signin';
 const SIGN_IN_VALUE = /^[A-Za-z0-9_-]{22,128}$/;
-let ticketPair;
-const ticketKey = () => { ticketPair ||= generateKeyPairSync('rsa', { modulusLength: 2048 }); return ticketPair; };
 const STAND_IN_KEY = 'stand-in';
 const STAND_IN_ACCOUNT = 'stand-in';
 const STOP_THE_CERTIFICATE = ['agents_off', 'not_an_active_computer', 'agent_paused', 'agent_removed', 'app_removed'];
@@ -83,19 +82,7 @@ function nameOf({ name }) {
     const n = String(name).trim();
     return n && [...n].length <= 64 && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(n) ? n : null;
 }
-let issuer;
-async function certificateFor(csrPem) {
-    const x509 = require('@peculiar/x509');
-    x509.cryptoProvider.set(webcrypto);
-    const algorithm = { name: 'ECDSA', namedCurve: 'P-256', hash: 'SHA-256' };
-    issuer ||= webcrypto.subtle.generateKey(algorithm, false, ['sign', 'verify']);
-    const request = new x509.Pkcs10CertificateRequest(csrPem);
-    const cert = await x509.X509CertificateGenerator.create({
-        subject: request.subject, issuer: 'CN=Stand-in for Asyx', notBefore: new Date(Date.now() - 60_000), notAfter: new Date(Date.now() + 86_400_000),
-        publicKey: await request.publicKey.export(algorithm, ['verify'], webcrypto), signingKey: (await issuer).privateKey, signingAlgorithm: algorithm,
-    }, webcrypto);
-    return { id: request.subjectName.getField('CN')[0], publicKey: Buffer.from(request.publicKey.rawData).toString('base64'), certificatePem: `${cert.toString('pem')}\n` };
-}
+const certificateFor = (csrPem) => standInCertificateFor(csrPem);
 function createStandIn(settings = {}) {
     const started = new Map();
     const codes = new Map();
@@ -138,17 +125,25 @@ function createStandIn(settings = {}) {
         return { code, state };
     }
     const asyx = {
-        reachable: true, approved: true, agents: true, plan: { name: 'Stand-in', agents: 10 }, answer: null, statusQuestion: true,
-        tokenHours: { lasts: 12, renewAfter: 6 }, tokenRefusal: null, certificatesStopped: false,
+        reachable: true, approved: true, agents: true, plan: { name: 'Stand-in', agents: 10 }, answer: null, statusQuestion: true, approvalQuestion: true,
+        tokenHours: { lasts: 12, renewAfter: 6 }, tokenRefusal: null, usageRefused: false, certificatesStopped: false,
         signInRefusal: null, person: { email: 'owner@example.com', how: 'passkey' },
         ...settings,
-        agentsMade: [], appsMade: [], requests: [], connections: 0,
-        get ticketKeys() { return [{ ...ticketKey().publicKey.export({ format: 'jwk' }), kid: STAND_IN_KEY, use: 'sig', alg: 'RS256' }]; },
+        agentsMade: [], appsMade: [], requests: [], connections: 0, approvalLinks: [],
+        approve(code = asyx.approvalLinks.at(-1)?.code) {
+            const link = asyx.approvalLinks.find((l) => l.code === code);
+            if (!link)
+                throw new Error('the stand-in gave no approval link with this code');
+            link.state = 'approved';
+            asyx.agents = true;
+        },
+        get ticketKeys() { return [{ ...standInTicketKey.publicJwk(), kid: STAND_IN_KEY, use: 'sig', alg: 'RS256' }]; },
         openSignInPage,
         transport: async (computer) => {
             const { MemoryTransport } = await import('@asyx/mqtt-client');
             const own = `asyx/agents/clients/${computer.id}`;
             const question = `asyx/tunnel/clients/${computer.id}/cmd/identity/agents_status`;
+            const approval = `asyx/tunnel/clients/${computer.id}/cmd/identity/onty_approval`;
             const ack = `asyx/tunnel/clients/${computer.id}/evt/ack`;
             const isOnty = computer.id.startsWith('app_');
             const isAgent = computer.id.startsWith('agent_');
@@ -187,6 +182,8 @@ function createStandIn(settings = {}) {
                 async publish(packet) {
                     if (packet.topic === question)
                         return this.identityQuestion(packet);
+                    if (packet.topic === approval)
+                        return this.approvalQuestion(packet);
                     if (!asyx.agents && !isAgent) {
                         await super.end();
                         return never();
@@ -218,6 +215,29 @@ function createStandIn(settings = {}) {
                         await super.publish({ topic: ack, payload: JSON.stringify({ type: 'identity_ack', v: 1, requestId: message.requestId ?? null, ts: Date.now(), instanceId: message.instanceId, data: { op: 'agents_status', ...data } }) });
                     return undefined;
                 }
+                async approvalQuestion(packet) {
+                    const message = JSON.parse(packet.payload);
+                    asyx.requests.push({ topic: packet.topic, message });
+                    if (!asyx.approvalQuestion)
+                        return undefined;
+                    const standard = () => {
+                        if (!asyx.plan)
+                            return { ok: false, error: 'plan_refused', reason: 'no_plan', message: REFUSALS.no_onty_plan };
+                        if (typeof message.ticket === 'string')
+                            return { ok: true, state: asyx.approvalLinks.find((l) => l.ticket === message.ticket)?.state ?? 'expired' };
+                        if (asyx.agents)
+                            return { ok: true, confirmed: true };
+                        const ticket = randomBytes(32).toString('base64url');
+                        const code = ticket.slice(0, 4).toUpperCase() + '-' + ticket.slice(4, 8).toUpperCase();
+                        asyx.approvalLinks.push({ ticket, code, state: 'open', licence: message.licence === true });
+                        const link = `https://www.asyx.ai/approve?${new URLSearchParams({ clientId: computer.id, ticket, v: '2', onty: '1' })}`;
+                        return { ok: false, error: 'not_confirmed', link, code, expiresInSeconds: 3600, message: 'Agents are off for this computer. Open the link and enter the code on the approval page to approve Onty and its agents on it.' };
+                    };
+                    const data = typeof asyx.approvalQuestion === 'function' ? await asyx.approvalQuestion(message, { standard }) : standard();
+                    if (data)
+                        await super.publish({ topic: ack, payload: JSON.stringify({ type: 'identity_ack', v: 1, requestId: message.requestId ?? null, ts: Date.now(), instanceId: message.instanceId, data: { op: 'onty_approval', ...data } }) });
+                    return undefined;
+                }
             })();
             async function standardAnswer(op, message) {
                 if (op === 'create_service')
@@ -225,7 +245,7 @@ function createStandIn(settings = {}) {
                 if (isOnty && (op === 'create_app' || op === 'remove_app'))
                     return refusal('computers_only', { message: 'Only a computer can create or remove an app.' });
                 if (isAgent && op === 'token')
-                    return tokenAnswer();
+                    return tokenAnswer(message);
                 if ((isOnty || isAgent) && (op === 'renew' || op === 'renew_confirm'))
                     return renewAnswer(op, message);
                 if (!isOnty && !isAgent && op === 'new_key')
@@ -333,7 +353,7 @@ function createStandIn(settings = {}) {
                 }
                 return answerFor(id, { certificatePem: made.certificatePem, endpoint: 'your-endpoint.iot.region.amazonaws.com' });
             }
-            function tokenAnswer() {
+            function tokenAnswer({ usage } = {}) {
                 const no = (code) => refusal(code, { message: TOKEN_REFUSALS[code] });
                 const agent = asyx.agentsMade.find((a) => a.agentId === computer.id);
                 const onty = agent && asyx.appsMade.find((s) => s.appId === agent.appId);
@@ -358,7 +378,7 @@ function createStandIn(settings = {}) {
                 const claims = { iss: 'https://agents.asyx.ai', aud: onty.appId, sub: agent.agentId, use: 'agent', account: STAND_IN_ACCOUNT, computer: agent.computerId, iat, exp: iat + lasts * 3600, jti: randomUUID() };
                 const token = [{ alg: 'RS256', typ: 'JWT', kid: 'stand-in' }, claims, 'stand-in'].map((p) => Buffer.from(JSON.stringify(p)).toString('base64url')).join('.');
                 const at = (s) => new Date(s * 1000).toISOString();
-                return { ok: true, agentId: agent.agentId, appId: onty.appId, token, expiresAt: at(claims.exp), renewAt: at(iat + renewAfter * 3600) };
+                return { ok: true, agentId: agent.agentId, appId: onty.appId, token, expiresAt: at(claims.exp), renewAt: at(iat + renewAfter * 3600), ...(usage === undefined ? {} : { usage: asyx.usageRefused ? 'refused' : 'taken' }) };
             }
             function signInAnswer(op, { requestId, requestValue, code }) {
                 const no = (error) => refusal(error, { message: SIGN_IN_REFUSALS[error] });
@@ -401,7 +421,7 @@ function createStandIn(settings = {}) {
                 const { email, how } = asyx.person;
                 const claims = { iss: ISSUER, aud: computer.id, sub: 'stand-in', use: 'person', email, account: STAND_IN_ACCOUNT, amr: [how], auth_time: iat - 60, request: given.key.split(' ')[1], iat, exp: iat + LIFE_SEC, jti: randomUUID() };
                 const body = [{ alg: 'RS256', typ: 'JWT', kid: STAND_IN_KEY }, claims].map((p) => Buffer.from(JSON.stringify(p)).toString('base64url')).join('.');
-                return { ok: true, appId: computer.id, ticket: `${body}.${sign('RSA-SHA256', Buffer.from(body), ticketKey().privateKey).toString('base64url')}`, expiresAt: at(claims.exp * 1000) };
+                return { ok: true, appId: computer.id, ticket: `${body}.${standInTicketKey.sign(body)}`, expiresAt: at(claims.exp * 1000) };
             }
             function removeAnswer(message) {
                 const app = asyx.appsMade.find((s) => s.appId === message.appId && s.computerId === computer.id);

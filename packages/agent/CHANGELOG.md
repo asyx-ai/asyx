@@ -2,6 +2,27 @@
 
 Every release of the `@asyx/agent` package, newest first. How to use it: [README](./README.md).
 
+## 0.8.0
+
+**An app's key in a Mac's chip** — on a Mac with a Secure Enclave, `createApp` with `acceptsAgents` makes the app's key in that chip through asyx's key helper, and every call made as the app, `askAsApp`, `startSignIn` and `exchangeSignInCode`, signs through the helper with the same three codes as an agent's key. Where the chip is missing or fails, the key is made in a file as before. `rekeyApp` gives an app whose key is lost a new key in the chip under the same id, and refuses with `key_run_setup` on a Mac restored or moved from another one. `newKeysForApps()` gives each app of this computer whose key does not work here a new key under the same id, and with `intoChip` moves an app whose key is in a file to the chip; old keys go to `~/.asyx/old/app-keys/<appId>/`.
+
+**Agents' keys in a Mac's chip** — on a Mac with a Secure Enclave, `createAgent` makes the agent's key in that chip through asyx's key helper, which the package starts as a child and talks to over its input and output; the package holds no chip code. An agent whose key is in a file moves to the chip at its next `renewAgent`, under the same id; its old key file is moved to `~/.asyx/old/agent-keys/<agentId>/`. Where the chip is missing or fails, the key is made in a file as before. A key that does not work gives one of three codes, `key_try_again`, `key_run_setup` (also when the helper answers `app_not_here`) or `key_reinstall_asyx` (the helper is missing, does not start or is too old); the package never makes a new key or identity by itself. `newKeysForAgents()` gives each agent of this computer whose key does not work here a new key under the same id, for `asyx setup` on a Mac restored or moved to another. With `ASYX_KEYS=file` the helper is never started and every key is in a file.
+
+**The Computer's key in a Mac's chip** — a Computer whose key `asyx setup` made in its Mac's Secure Enclave connects through asyx's key helper, for every question and for the broker; no code of the package reads that key. `computerStatus()` names `key_storage`, `enclave` or `file`, a field only added. A key that does not work gives one of three errors, `key_try_again`, `key_run_setup` or `key_reinstall_asyx`; the package never makes a new key. With `ASYX_KEYS=file` the helper is never started. The package now uses `@asyx/mqtt-broker-aws` 0.3.0.
+
+**Key handling in one module** — every read, write and move of a key file, every new key, every signature and every hand-over of a
+key to TLS moved into one module of the package. Nothing changes for you: the same calls take and give the same values, and the
+same files are kept in the same places with the same permissions. The package now uses `@asyx/mqtt-broker-aws` 0.2.0, which takes
+its TLS from the package and reads no key itself.
+
+**The approval link when Agents are off** — on a Computer whose Agents are off, `createApp` no longer stops with `agents_off`:
+it ends with `not_confirmed` and gives the `link` and `code` of Asyx's approval page. Once the person approves there, the same
+call makes the app.
+
+**The Onty hint in computerStatus** — `computerStatus` gives `ontyHint`, a sentence on how to install Onty, when your plan includes Onty and its place on your Account is free.
+
+**An account without a plan, with its kind** — Asyx may answer a refusal with the code `no_plan`, and any refusal for a missing plan may name the `kind` of plan (`onty`). `no_plan` gives the same error as `no_onty_plan` does: `code` `no_plan`, Asyx's words as they came, and `reason` and `asyxCode` as Asyx said them. The kind is `planKind` on the error (`kind` stays the reason of a refused ticket). Nothing else changes.
+
 ## 0.7.0
 
 **One kind of app** — Onty is now an app that accepts agents, made as `asyx app create --accepts-agents` makes it and kept in

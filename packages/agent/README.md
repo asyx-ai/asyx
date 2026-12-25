@@ -163,6 +163,17 @@ one until `renewAt`, then asks for a new one, so call it whenever you need a tok
 held token until that ends; `timeoutMs` sets how long it tries first. The token is a secret: the package writes it to no file and no log. An agent has one connection,
 so ask from one process at a time.
 
+Onty can send the sizes of its projects with the request, without a name or an id:
+
+```js
+const { usage } = await getToken('agent_0A1B2C3D4E5F', { usage: { format: 1, projects: [840, 96, 12], database: 1204 } });
+```
+
+`projects` has one size in whole MB for each project, at most 1,000, and `database` the whole database's. They go out only when
+Asyx is asked for a token, and `usage` of the answer is then `'taken'` or `'refused'`; with a held token nothing is sent and the answer has no
+`usage`. A refused usage never refuses the token: Asyx takes at most six in 24 hours for one Onty. A usage of another shape throws a
+`TypeError` that names the field, and nothing is sent.
+
 When Asyx gives no token, the error's `reason` is Asyx's fixed code and its `message` Asyx's words:
 
 | `reason` | Meaning | Ask again |
@@ -195,7 +206,8 @@ await computerStatus();
 
 On a computer that is not set up it asks nothing. It asks on the computer's own identity topics, so it learns the plan
 with Agents off too. Without the plan, `ontyPlan` is `'no'` and `ontyPlanMessage` is Asyx's sentence for the person: where
-to get the plan, and that tunnels work without it. Print it as it comes.
+to get the plan, and that tunnels work without it. Print it as it comes. When the plan includes Onty, its place is free
+and this computer has no Onty, `ontyHint` is Asyx's line for how to install it here; print it as it comes too.
 
 ## Errors
 

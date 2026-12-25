@@ -7,13 +7,15 @@ const fs = require('node:fs');
 const { askOnce, openLink } = require('./connection.js');
 const { withFolderLock, asyxFolder } = require('./folder.js');
 const { inTurn } = require('./turns.js');
-const { renew, rekey, settle, SETTLE_MS } = require('./renew.js');
+const { renew, rekey, settle, newKeysFor, SETTLE_MS } = require('./renew.js');
+const { chipKeyWorks } = require('./keys.js');
 const { problem, refusalFrom } = require('./errors.js');
 const ASK_TIMEOUT_MS = 60_000;
 const REMOVE_TIMEOUT_MS = 20_000;
 const WAIT_MS = 20_000;
 const APP = Object.freeze({
     folder: 'apps', word: 'app', idField: 'appId', op: 'create_app', once: true, noAnswer: 'no_answer_onty',
+    asksApproval: true,
     exists: 'app_exists',
     gone: 'app_id_taken',
     saysNothing: [...SAYS_NOTHING, 'invalid_name'],
@@ -57,7 +59,13 @@ async function askAsOnty({ id, command, message = {}, home = os.homedir(), timeo
 }
 const askAsApp = async (options) => askAsOnty(options);
 const renewApp = async (appId, options) => renew(APP, appId, options);
-const rekeyApp = async (appId, options) => rekey(APP, appId, options);
+const rekeyApp = async (appId, { home = os.homedir(), ...options } = {}) => {
+    const found = readComputer(home).setUp && keptHere(APP, home).find((o) => o.id === appId && o.kept.status === 'active');
+    if (found && (await chipKeyWorks(appId, found.dir)) === false)
+        throw Object.assign(problem('key_run_setup'), { appKeyHere: true });
+    return rekey(APP, appId, { home, ...options });
+};
+const newKeysForApps = async (options) => newKeysFor(APP, options);
 async function removeApp(appId, { home = os.homedir(), timeoutMs = REMOVE_TIMEOUT_MS, transport } = {}) {
     const found = keptHere(APP, home).find((o) => o.id === appId);
     if (!found)
@@ -83,4 +91,4 @@ async function removeApp(appId, { home = os.homedir(), timeoutMs = REMOVE_TIMEOU
     withFolderLock(() => fs.rmSync(found.dir, { recursive: true, force: true }), { dir: asyxFolder(home) });
     return { id: appId, name: typeof data.name === 'string' ? data.name : found.kept.name ?? null, state: 'removed', agentsRemoved: Number.isInteger(data.agentsRemoved) ? data.agentsRemoved : 0, dir: found.dir };
 }
-module.exports = { APP, createApp, listApps, askAsApp, askAsOnty, renewApp, rekeyApp, removeApp };
+module.exports = { APP, createApp, listApps, askAsApp, askAsOnty, renewApp, rekeyApp, removeApp, newKeysForApps };

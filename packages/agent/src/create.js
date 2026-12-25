@@ -2,11 +2,11 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { X509Certificate, createPrivateKey, randomBytes, randomUUID } = require('node:crypto');
+const { X509Certificate, randomBytes, randomUUID } = require('node:crypto');
 const { asyxFolder, withFolderLock, writeSafely } = require('./folder.js');
 const { readComputer } = require('./computer.js');
-const { makeKeyAndRequest, requestFor } = require('./keys.js');
-const { openLink, askAgentsStatus, sleep } = require('./connection.js');
+const { makeKeyAndRequest, requestFor, hasKey, usableKeyIn, writeKey, fitsKeyIn, identityFiles, keyStorageOfKey } = require('./keys.js');
+const { openLink, askAgentsStatus, askOntyApproval, sleep } = require('./connection.js');
 const { AsyxAgentError, problem, refusalFrom } = require('./errors.js');
 const TIMEOUT_MS = 90_000;
 const WAIT_FOR_AGENTS_MS = 20_000;
@@ -14,7 +14,7 @@ const ANSWER_MS = 20_000;
 const AGAIN_MS = 2_000;
 const OTHER_COPY_MS = 250;
 const SEND_AGAIN = ['create_in_progress', 'internal_error'];
-const SAYS_NOTHING = ['agents_off', 'no_onty_plan', 'not_an_active_computer', 'identity_refused', 'unknown_command', ...SEND_AGAIN];
+const SAYS_NOTHING = ['agents_off', 'no_onty_plan', 'no_plan', 'not_an_active_computer', 'identity_refused', 'unknown_command', ...SEND_AGAIN];
 const BUSY = 'busy';
 const same = (a, b) => (a ?? null) === (b ?? null);
 const AGENT = Object.freeze({
@@ -30,7 +30,6 @@ const AGENT = Object.freeze({
 const kindDir = (kind, home) => path.join(asyxFolder(home), kind.folder);
 const fileOf = (kind, dir) => path.join(dir, `${kind.word}.json`);
 const csrOf = (kind, dir) => path.join(dir, `${kind.word}.csr.pem`);
-const keyOf = (dir) => path.join(dir, 'private.pem.key');
 const json = (o) => `${JSON.stringify(o, null, 2)}\n`;
 const lockOf = (home) => ({ dir: asyxFolder(home) });
 const lives = (pid) => { try {
@@ -62,13 +61,6 @@ function keptHere(kind, home) {
         }
     });
 }
-const hasKey = (dir) => { try {
-    createPrivateKey(fs.readFileSync(keyOf(dir)));
-    return true;
-}
-catch {
-    return false;
-} };
 function usable(dir, name) {
     try {
         const text = fs.readFileSync(path.join(dir, name), 'utf8');
@@ -90,9 +82,8 @@ function connectsAs(kind, id, home) {
         throw problem(kind.lacks.key, { [kind.idField]: id });
     if (!['manifest.json', 'device.pem.crt', 'AmazonRootCA1.pem'].every((name) => usable(found.dir, name)))
         throw problem(kind.lacks.files);
-    const file = (name) => path.join(found.dir, name);
-    const { endpoint } = JSON.parse(fs.readFileSync(file('manifest.json'), 'utf8'));
-    return { id, endpoint, caPath: file('AmazonRootCA1.pem'), certPath: file('device.pem.crt'), keyPath: keyOf(found.dir) };
+    const { endpoint } = JSON.parse(fs.readFileSync(path.join(found.dir, 'manifest.json'), 'utf8'));
+    return { id, endpoint, ...identityFiles(found.dir) };
 }
 function takeKept(kind, home, computerId, asked, until, not) {
     return withFolderLock(() => {
@@ -104,10 +95,9 @@ function takeKept(kind, home, computerId, asked, until, not) {
                         return BUSY;
                     continue;
                 }
-                const keyPem = fs.readFileSync(keyOf(dir), 'utf8');
-                createPrivateKey(keyPem);
+                const key = usableKeyIn(dir);
                 if (kept.status === 'active' && (kind.once || kind.requestOf?.(asked) !== undefined))
-                    return { id, dir, keyPem, requestId: kind.requestOf?.(asked) ?? `${kind.word}-${randomUUID()}`, kept, again: true, whole: true };
+                    return { id, dir, key, requestId: kind.requestOf?.(asked) ?? `${kind.word}-${randomUUID()}`, kept, again: true, whole: true };
                 let csrPem;
                 try {
                     csrPem = fs.readFileSync(csrOf(kind, dir), 'utf8');
@@ -115,7 +105,7 @@ function takeKept(kind, home, computerId, asked, until, not) {
                 catch { }
                 const mine = { ...kept, asking: askedBy(until) };
                 writeSafely(fileOf(kind, dir), json(mine));
-                return { id, dir, keyPem, csrPem, requestId: kept.requestId, kept: mine, again: true };
+                return { id, dir, key, csrPem, requestId: kept.requestId, kept: mine, again: true };
             }
             catch { }
         }
@@ -124,17 +114,17 @@ function takeKept(kind, home, computerId, asked, until, not) {
 }
 async function newRequest(kind, home, computerId, asked, until, seen) {
     const id = `${kind.word}_${randomBytes(6).toString('hex').toUpperCase()}`;
-    const { keyPem, csrPem } = await makeKeyAndRequest(id);
     const dir = path.join(kindDir(kind, home), id);
+    const { key, csrPem } = await makeKeyAndRequest(id, dir);
     const kept = { [kind.idField]: id, status: 'pending', ...kind.keep(asked), computerId, requestId: kind.requestOf?.(asked) ?? `${kind.word}-${randomUUID()}`, asking: askedBy(until) };
     return withFolderLock(() => {
         if (kind.once && keptHere(kind, home).some((o) => !seen.includes(o.id) && o.kept.computerId === computerId && kind.fits(o.kept, asked)))
             return null;
         fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-        writeSafely(keyOf(dir), keyPem);
+        writeKey(dir, key);
         writeSafely(csrOf(kind, dir), csrPem);
         writeSafely(fileOf(kind, dir), json(kept));
-        return { id, dir, csrPem, requestId: kept.requestId, kept, again: false };
+        return { id, dir, key, csrPem, requestId: kept.requestId, kept, again: false };
     }, lockOf(home));
 }
 async function requestToSend(kind, home, computerId, asked, until, not) {
@@ -143,7 +133,7 @@ async function requestToSend(kind, home, computerId, asked, until, not) {
         const kept = takeKept(kind, home, computerId, asked, until, not);
         const request = kept === BUSY ? null : kept || await newRequest(kind, home, computerId, asked, until, seen);
         if (request)
-            return request.csrPem ? request : { ...request, csrPem: await requestFor(request.id, request.keyPem) };
+            return request.csrPem ? request : { ...request, csrPem: await requestFor(request.id, request.key, request.dir) };
         if (Date.now() + OTHER_COPY_MS >= until)
             throw problem(kind.noAnswer);
         await sleep(OTHER_COPY_MS);
@@ -167,12 +157,7 @@ function store(kind, home, computer, request, data) {
         const now = stateOf(kind, request);
         if (now?.status === 'active' && !request.whole)
             return made(now);
-        let fits = false;
-        try {
-            const key = createPrivateKey(fs.readFileSync(keyOf(request.dir)));
-            fits = data[kind.idField] === request.id && new X509Certificate(data.certificatePem).checkPrivateKey(key);
-        }
-        catch { }
+        const fits = data[kind.idField] === request.id && fitsKeyIn(request.dir, data.certificatePem);
         if (!fits)
             throw problem('bad_answer');
         const files = {
@@ -214,6 +199,11 @@ async function createIdentity(kind, asked, { home = os.homedir(), timeoutMs = TI
         if (data.ontyPlan === 'no')
             throw new AsyxAgentError('no_plan', typeof data.message === 'string' && data.message ? data.message : 'Agents are not enabled for your account.', { reason: 'no_onty_plan' });
         known = data.ontyPlan === 'yes' ? { ontyPlan: 'yes' } : null;
+        if (known && kind.asksApproval) {
+            const asked = await askOntyApproval(computer, { transport, deadline });
+            if (asked.data?.ok === false && asked.data.error !== 'agents_off')
+                throw refusalFrom(asked.data);
+        }
         return known;
     };
     const open = (waitMs) => openLink(computer, { transport, deadline, waitForAgentsMs: waitMs, onWait, whenAgentsOff });
@@ -226,7 +216,7 @@ async function createIdentity(kind, asked, { home = os.homedir(), timeoutMs = TI
         request = await next();
         for (let mayExist = request.again;;) {
             const left = deadline - Date.now();
-            const data = left > 0 ? await link.ask(kind.op, { requestId: request.requestId, csrPem: request.csrPem, ...kind.send(asked) }, Math.min(ANSWER_MS, left)) : null;
+            const data = left > 0 ? await link.ask(kind.op, { requestId: request.requestId, csrPem: request.csrPem, key_storage: keyStorageOfKey(request.key), ...kind.send(asked) }, Math.min(ANSWER_MS, left)) : null;
             if (data?.ok === true)
                 return store(kind, home, computer, request, data);
             const other = kind.exists && data?.error === kind.exists && keptHere(kind, home).some((o) => o.id === data.appId && !givenUp.includes(o.id) && o.id !== request.id && kind.fits(o.kept, asked) && hasKey(o.dir));

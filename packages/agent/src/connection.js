@@ -1,13 +1,13 @@
 'use strict';
-const tls = require('node:tls');
-const fs = require('node:fs');
 const { randomBytes } = require('node:crypto');
 const { problem } = require('./errors.js');
 const { OneConnection, CERTIFICATE_REFUSED } = require('./one-connection.js');
+const { connectTls, secureContextFor, identityFiles, connectionFor } = require('./keys.js');
 const CONNECT_MS = 10_000;
 const SUBSCRIBE_MS = 10_000;
 const CLOSE_MS = 2_000;
 const AGAIN_MS = 2_000;
+const IDENTITY_QUESTIONS = Object.freeze(['agents_status', 'onty_approval']);
 const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); });
 const SPACES = Object.freeze({
     agents: {
@@ -20,8 +20,8 @@ const SPACES = Object.freeze({
     },
     identity: {
         filter: (id) => `asyx/tunnel/clients/${id}/evt/ack`, ack: (id) => `asyx/tunnel/clients/${id}/evt/ack`,
-        command: (id, op) => (op === 'agents_status' ? `asyx/tunnel/clients/${id}/cmd/identity/agents_status` : null),
-        may: (id, t) => t === `asyx/tunnel/clients/${id}/cmd/identity/agents_status` || t === `asyx/tunnel/clients/${id}/evt/ack`,
+        command: (id, op) => (IDENTITY_QUESTIONS.includes(op) ? `asyx/tunnel/clients/${id}/cmd/identity/${op}` : null),
+        may: (id, t) => IDENTITY_QUESTIONS.some((op) => t === `asyx/tunnel/clients/${id}/cmd/identity/${op}`) || t === `asyx/tunnel/clients/${id}/evt/ack`,
     },
 });
 const QUESTION_MS = 10_000;
@@ -35,6 +35,7 @@ async function within(promise, ms) {
         clearTimeout(timer);
     }
 }
+const KEY_CODES = ['key_try_again', 'key_run_setup', 'key_reinstall_asyx'];
 function askAws(computer, clientId, ms) {
     return new Promise((resolve) => {
         let socket;
@@ -45,11 +46,11 @@ function askAws(computer, clientId, ms) {
             let got = Buffer.alloc(0);
             const id = Buffer.from(clientId);
             const body = Buffer.concat([Buffer.from([0, 4]), Buffer.from('MQTT'), Buffer.from([4, 2, 0, 30, 0, id.length]), id]);
-            socket = tls.connect({ host: computer.endpoint, servername: computer.endpoint, port: 443, ALPNProtocols: ['x-amzn-mqtt-ca'], ca: fs.readFileSync(computer.caPath), cert: fs.readFileSync(computer.certPath), key: fs.readFileSync(computer.keyPath) });
+            socket = connectTls(computer);
             socket.once('secureConnect', () => { up = true; socket.write(Buffer.concat([Buffer.from([0x10, body.length]), body])); });
             socket.on('data', (d) => { got = Buffer.concat([got, d]); if (got.length >= 4)
                 done(got[0] !== 0x20 || got[3] === 3 ? 'no answer' : got[3] === 0 ? 'accepted' : 'refused'); });
-            socket.on('error', (e) => done(CERTIFICATE_REFUSED.test(e.message) ? 'refused' : 'no answer'));
+            socket.on('error', (e) => done(e?.name === 'KeyError' ? e.code : CERTIFICATE_REFUSED.test(e.message) ? 'refused' : 'no answer'));
             socket.once('close', () => done(up ? 'refused' : 'no answer'));
         }
         catch {
@@ -60,6 +61,7 @@ function askAws(computer, clientId, ms) {
 async function awsTransport(computer) {
     const { AwsIotTransport } = await import('@asyx/mqtt-broker-aws');
     return new (class extends AwsIotTransport {
+        constructor() { super(undefined, { secureContext: (cfg) => secureContextFor(identityFiles(cfg.dir)), connection: connectionFor }); }
         async forceReconnect() { }
         connect(options) {
             const ours = { HOME: computer.home, ASYX_CLIENT_ID: computer.id, ASYX_MQTT_CLIENTID_MODE: 'unique' };
@@ -86,6 +88,8 @@ async function tryOpen(computer, makeTransport, deadline, space = SPACES.agents)
     const left = (ms) => Math.min(ms, deadline - Date.now());
     const transport = await makeTransport(computer);
     const admits = transport.admits ? await transport.admits(left(CONNECT_MS)) : 'accepted';
+    if (KEY_CODES.includes(admits))
+        return { failed: admits };
     if (admits !== 'accepted')
         return { failed: admits === 'refused' ? 'not_approved' : 'unreachable' };
     const { MqttCore } = await import('@asyx/mqtt-core');
@@ -108,6 +112,8 @@ async function tryOpen(computer, makeTransport, deadline, space = SPACES.agents)
     if (c.error || c.late) {
         connecting.then(close, () => { });
         transport.abort?.();
+        if (KEY_CODES.includes(c.error?.keyCode))
+            return { failed: c.error.keyCode };
         return { failed: c.error?.refused ? 'not_approved' : 'unreachable' };
     }
     const s = await within(Promise.race([core.subscribe(space.filter(computer.id), 1).then(() => 'ok', () => 'refused'), whenClosed().then((x) => (x.error ? 'lost' : 'refused'))]), left(SUBSCRIBE_MS));
@@ -145,7 +151,9 @@ async function tryOpen(computer, makeTransport, deadline, space = SPACES.agents)
         },
     };
 }
-async function askAgentsStatus(computer, { transport = awsTransport, deadline }) {
+const askAgentsStatus = (computer, options) => askIdentity(computer, 'agents_status', {}, options);
+const askOntyApproval = (computer, options, message = {}) => askIdentity(computer, 'onty_approval', message, options);
+async function askIdentity(computer, op, message, { transport = awsTransport, deadline }) {
     const until = Math.min(deadline, Date.now() + QUESTION_MS + CONNECT_MS);
     let r;
     try {
@@ -155,9 +163,9 @@ async function askAgentsStatus(computer, { transport = awsTransport, deadline })
         return { failed: 'unreachable' };
     }
     if (!r.link)
-        return { failed: r.failed === 'not_approved' ? 'not_approved' : 'unreachable' };
+        return { failed: r.failed === 'not_approved' || KEY_CODES.includes(r.failed) ? r.failed : 'unreachable' };
     try {
-        return { data: await r.link.ask('agents_status', {}, Math.min(r.link.questionMs, until - Date.now())) };
+        return { data: await r.link.ask(op, message, Math.min(r.link.questionMs, until - Date.now())) };
     }
     catch {
         return { data: null };
@@ -178,8 +186,8 @@ async function askOnce(identity, op, message, { transport = (i) => new OneConnec
                 await r.link.close();
             }
         }
-        if (r.failed === 'unreachable')
-            throw problem('unreachable');
+        if (r.failed === 'unreachable' || KEY_CODES.includes(r.failed))
+            throw problem(r.failed);
         if (Date.now() + AGAIN_MS > until)
             throw problem(stopped);
         if (first)
@@ -194,6 +202,8 @@ async function openLink(computer, { transport = awsTransport, deadline, waitForA
         const r = await tryOpen(computer, transport, deadline);
         if (r.link)
             return r.link;
+        if (KEY_CODES.includes(r.failed))
+            throw problem(r.failed);
         if (r.failed === 'agents_off' && first && whenAgentsOff) {
             known = await whenAgentsOff();
             until = Math.min(deadline, Date.now() + waitForAgentsMs);
@@ -207,4 +217,4 @@ async function openLink(computer, { transport = awsTransport, deadline, waitForA
         await sleep(AGAIN_MS);
     }
 }
-module.exports = { openLink, askAgentsStatus, askOnce, sleep, within };
+module.exports = { openLink, askAgentsStatus, askOntyApproval, askOnce, sleep, within };
