@@ -1,7 +1,7 @@
 import { EXIT } from '../lib/naming.js';
 import { keepPrivate } from '../lib/private-modes.js';
 import { keyStorageOf } from '../lib/keys.js';
-const USAGE = 'Usage: asyx agent create [--name <name>] [--app <id>] [--request-id <id>] [--json]\n       asyx agent list [--json]\n       asyx agent renew <id> [--json]\n       asyx agent rekey <id> [--json]';
+const USAGE = 'Usage: asyx agent create [--slug <slug>] [--app <id>] [--request-id <id>] [--json]\n       asyx agent list [--json]\n       asyx agent rename <id|slug|name> (<slug> | --clear) [--json]\n       asyx agent renew <id|slug|name> [--json]\n       asyx agent rekey <id|slug|name> [--json]';
 const STATUS_USAGE = 'Usage: asyx status [--json]';
 export function parse(args, valued = []) {
     const o = { json: false };
@@ -41,8 +41,18 @@ export function failed(e, json, { out, err }, partB = false) {
         err([e.message, ...(e.link ? [`  ${e.link}`, ...(e.approvalCode ? [`  code ${e.approvalCode}`] : [])] : []), ...(e.code === 'app_needed' && Array.isArray(ontys) ? ontys.map((s) => `  ${s.appId}  ${s.name}`) : [])].join('\n'));
     return EXIT.FAILED;
 }
+const called = (a) => (a.slug ? `${a.slug}  ${a.name ?? '-'}` : a.name ?? '-');
+const calledInWords = (a) => (a.slug ? `${a.slug} (${a.name})` : a.name);
+const MAY_BE_OLD = 'Asyx did not give the names and slugs of the agents now: those shown are kept on this computer, and they may be old.';
+async function agentNamed(word, { home, transport, timeoutMs, err }) {
+    const { findAgent } = await import('@asyx/agent');
+    const { id, stale } = await findAgent(word, { home, transport, ...(timeoutMs === undefined ? {} : { timeoutMs }) });
+    if (stale)
+        err(`Asyx could not be asked: ${word} was looked up in the values kept on this computer, which may be old. It is ${id}.`);
+    return id;
+}
 export async function cmdAgentCreate(args, { home, transport, timeoutMs, waitForAgentsMs, out = console.log, err = console.error } = {}) {
-    const o = parse(args, ['name', 'app', 'request-id']);
+    const o = parse(args, ['slug', 'app', 'request-id']);
     const requestId = o['request-id'];
     if (!o.error && requestId !== undefined && !/^[A-Za-z0-9_.:-]{1,80}$/.test(requestId))
         o.error = '--request-id has 1 to 80 letters, digits, dots, colons, hyphens or underscores';
@@ -53,11 +63,11 @@ export async function cmdAgentCreate(args, { home, transport, timeoutMs, waitFor
     keepPrivate(home);
     const { createAgent } = await import('@asyx/agent');
     try {
-        const agent = await createAgent({ name: o.name, app: o.app, ...(requestId !== undefined ? { requestId } : {}), home, transport, timeoutMs, waitForAgentsMs, onWait: waiting(err) });
+        const agent = await createAgent({ slug: o.slug, app: o.app, ...(requestId !== undefined ? { requestId } : {}), home, transport, timeoutMs, waitForAgentsMs, onWait: waiting(err) });
         if (o.json)
-            out(JSON.stringify({ ok: true, agentId: agent.id, ...(agent.appId ? { appId: agent.appId } : {}), name: agent.name, computerId: agent.computerId, dir: agent.dir, key_storage: keyStorageOf(agent.dir), ...(requestId !== undefined ? { repeated: agent.repeated === true } : {}) }));
+            out(JSON.stringify({ ok: true, agentId: agent.id, ...(agent.appId ? { appId: agent.appId } : {}), name: agent.name, slug: agent.slug, computerId: agent.computerId, dir: agent.dir, key_storage: keyStorageOf(agent.dir), ...(requestId !== undefined ? { repeated: agent.repeated === true } : {}) }));
         else
-            out(`${agent.name} ${agent.repeated ? 'was made already' : 'created'} (${agent.id}).\nIts key and certificate: ${agent.dir} (only on this computer)${agent.appId ? `\nIt belongs to the app ${agent.appId}.` : ''}`);
+            out(`${calledInWords(agent)} ${agent.repeated ? 'was made already' : 'created'} (${agent.id}).\nIts key and certificate: ${agent.dir} (only on this computer)${agent.appId ? `\nIt belongs to the app ${agent.appId}.` : ''}`);
         return EXIT.OK;
     }
     catch (e) {
@@ -66,7 +76,7 @@ export async function cmdAgentCreate(args, { home, transport, timeoutMs, waitFor
 }
 const day = (time) => time.slice(0, 10);
 const certificateLine = (c) => (c.notAfter ? `certificate from ${day(c.notBefore)} to ${day(c.notAfter)}` : 'certificate missing');
-const identityLine = (o) => `${o.id}  ${o.name ?? '-'}  ${o.state === 'made' ? certificateLine(o) : 'not finished'}`;
+const identityLine = (o) => `${o.id.startsWith('agent_') ? `${called(o)}  ${o.id}` : `${o.id}  ${o.name ?? '-'}`}  ${o.state === 'made' ? certificateLine(o) : 'not finished'}${o.removed ? '  removed' : ''}`;
 export async function cmdAgentList(args, { home, transport, timeoutMs, out = console.log, err = console.error } = {}) {
     const o = parse(args);
     if (o.error) {
@@ -74,10 +84,12 @@ export async function cmdAgentList(args, { home, transport, timeoutMs, out = con
         return EXIT.USAGE;
     }
     keepPrivate(home);
-    const { listAgents } = await import('@asyx/agent');
-    const agents = await listAgents({ home, transport, timeoutMs });
+    const { currentAgents } = await import('@asyx/agent');
+    const { agents, stale } = await currentAgents({ home, transport, timeoutMs });
+    if (stale)
+        err(MAY_BE_OLD);
     if (o.json)
-        out(JSON.stringify({ ok: true, agents: agents.map(({ id, ...a }) => ({ agentId: id, ...a, key_storage: keyStorageOf(a.dir) })) }));
+        out(JSON.stringify({ ok: true, ...(stale ? { stale: true } : {}), agents: agents.map(({ id, ...a }) => ({ agentId: id, ...a, key_storage: keyStorageOf(a.dir) })) }));
     else if (!agents.length)
         out('No agent on this computer. asyx agent create makes one.');
     else
@@ -92,9 +104,9 @@ const KINDS = {
 const stillRefused = (err) => ({ seconds }) => err(`Asyx does not accept the certificate at this moment: trying for ${seconds} more seconds…`);
 export async function cmdNewCertificate(word, what, usage, args, { home, transport, timeoutMs, waitForAgentsMs, out = console.log, err = console.error } = {}) {
     const at = args.findIndex((a) => !a.startsWith('--'));
-    const id = args[at];
+    const named = args[at];
     const o = parse(args.filter((_, i) => i !== at));
-    if (!o.error && !id)
+    if (!o.error && !named)
         o.error = `${what} needs the id: asyx ${word} list shows it`;
     if (o.error) {
         err(`${o.error}\n${usage}`);
@@ -104,6 +116,7 @@ export async function cmdNewCertificate(word, what, usage, args, { home, transpo
     const kind = KINDS[word];
     const { [kind.calls[what]]: call } = await import('@asyx/agent');
     try {
+        const id = word === 'agent' ? await agentNamed(named, { home, transport, timeoutMs, err }) : named;
         const c = await call(id, { home, transport, timeoutMs, waitForAgentsMs, onWait: what === 'renew' ? stillRefused(err) : waiting(err) });
         if (o.json)
             out(JSON.stringify({ ok: true, [kind.field]: c.id, dir: c.dir, key_storage: keyStorageOf(c.dir), notBefore: c.notBefore, notAfter: c.notAfter }));
@@ -113,6 +126,31 @@ export async function cmdNewCertificate(word, what, usage, args, { home, transpo
     }
     catch (e) {
         return failed(word === 'app' ? appKeyRefusal(e) : e, o.json, { out, err });
+    }
+}
+export async function cmdAgentRename(args, { home, transport, timeoutMs, waitForAgentsMs, out = console.log, err = console.error } = {}) {
+    const words = args.filter((a) => !a.startsWith('--'));
+    const clear = args.includes('--clear');
+    const o = parse(args.filter((a) => a.startsWith('--') && a !== '--clear'));
+    if (!o.error && (words.length !== (clear ? 1 : 2) || words.includes('')))
+        o.error = 'rename needs the agent, and its new slug or --clear';
+    if (o.error) {
+        err(`${o.error}\n${USAGE}`);
+        return EXIT.USAGE;
+    }
+    keepPrivate(home);
+    const { renameAgent } = await import('@asyx/agent');
+    try {
+        const id = await agentNamed(words[0], { home, transport, timeoutMs, err });
+        const agent = await renameAgent(id, { slug: clear ? null : words[1], home, transport, timeoutMs, waitForAgentsMs, onWait: waiting(err) });
+        if (o.json)
+            out(JSON.stringify({ ok: true, agentId: agent.id, name: agent.name, slug: agent.slug }));
+        else
+            out(agent.slug ? `${agent.name} has the slug ${agent.slug} now (${agent.id}).` : `${agent.name} has no slug now (${agent.id}).`);
+        return EXIT.OK;
+    }
+    catch (e) {
+        return failed(e, o.json, { out, err });
     }
 }
 function appKeyRefusal(e) {
@@ -129,15 +167,16 @@ export async function cmdStatus(args, { home, transport, timeoutMs, waitForAgent
         return EXIT.USAGE;
     }
     keepPrivate(home);
-    const { computerStatus, listAgents, listApps, certificateDates } = await import('@asyx/agent');
+    const { computerStatus, currentAgents, listAgents, listApps, certificateDates } = await import('@asyx/agent');
     const s = await computerStatus({ home, transport, timeoutMs, waitForAgentsMs, onWait: waiting(err) });
+    const { agents, stale } = !s.setUp ? { agents: [] } : s.agents === 'yes' ? await currentAgents({ home, transport, timeoutMs }) : { agents: await listAgents({ home, transport, timeoutMs }), stale: true };
     const kept = s.setUp ? [
         ...(await listApps({ home, transport, timeoutMs })).map((o) => ({ ...o, ...certificateDates(o.id, { home }) })),
-        ...await listAgents({ home, transport, timeoutMs }),
+        ...agents,
     ] : [];
     const asked = s.error && s.approved === 'unknown' ? EXIT.FAILED : EXIT.OK;
     if (o.json) {
-        const certificates = kept.map(({ id, name, state, notBefore, notAfter, dir }) => ({ id, name, state, notBefore, notAfter, key_storage: keyStorageOf(dir) }));
+        const certificates = kept.map(({ id, name, slug, state, notBefore, notAfter, dir }) => ({ id, name, ...(slug === undefined ? {} : { slug }), state, notBefore, notAfter, key_storage: keyStorageOf(dir) }));
         out(JSON.stringify({ ...s, ...(certificates.length ? { certificates } : {}) }));
         return asked;
     }
@@ -149,6 +188,8 @@ export async function cmdStatus(args, { home, transport, timeoutMs, waitForAgent
     out(s.key_storage === 'enclave' ? "Keys: in this Mac's Secure Enclave" : 'Keys: in files');
     for (const o of kept)
         out(`${identityLine(o)}  ${KEY_WORDS[keyStorageOf(o.dir)]}`);
+    if (stale && agents.some((a) => a.state === 'made'))
+        err(MAY_BE_OLD);
     if (s.error)
         err(s.error.message);
     else if (s.approved === 'yes' && s.ontyPlan === 'no')
@@ -167,6 +208,8 @@ export default async function cmdAgent(argv, opts) {
         return cmdAgentCreate(rest, opts);
     if (sub === 'list')
         return cmdAgentList(rest, opts);
+    if (sub === 'rename')
+        return cmdAgentRename(rest, opts);
     if (sub === 'renew' || sub === 'rekey')
         return cmdNewCertificate('agent', sub, USAGE, rest, opts);
     (opts?.err || console.error)(USAGE);

@@ -46,8 +46,9 @@ Usage: asyx <command>
     app rekey <id>       The same when that app's key file is missing on this computer
     app remove --app <id>
                          Give an app that accepts agents back to Asyx, with its agents
-    agent create         Create an agent identity from this computer (--name <name>, --app <id>, --request-id <id>)
+    agent create         Create an agent identity from this computer (--slug <slug>, --app <id>, --request-id <id>)
     agent list           The agents on this computer, with their certificates' dates
+    agent rename <id>    Give an agent another slug, your own short name for it (--clear takes it away)
     agent renew <id>     Give an agent a new key and certificate
     agent rekey <id>     The same for an agent whose key file is missing on this computer
     get onty             Download Onty, check it and start its installer (--version <v>; --out <folder>)
@@ -69,7 +70,7 @@ Usage: asyx <command>
     asyx tunnel --http --port 3000 --app orders-api
     asyx app list                         (each app's state: active, revoked or deleted)
     asyx app forget orders-api            (remove this computer's copy of its credentials)
-    asyx agent create --name "Agent 1"    (needs Agents on for this computer in the Asyx console)
+    asyx agent create --slug release-notes  (needs Agents on for this computer in the Asyx console)
     asyx app create --ref my-onty --accepts-agents   (the same --ref gives the same app again)
 
   Options for each tunnel type: asyx tunnel --help

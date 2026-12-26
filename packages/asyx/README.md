@@ -13,7 +13,7 @@ An Asyx agent identity is an agent's own name and id, its own key, made and kept
 ```bash
 npm install -g asyx                  # 1. install (Node.js 18.17+)
 asyx setup                           # 2. set up this computer: you approve it in the browser
-asyx agent create --name "Agent 1"   # 3. create the agent: prints its name and id
+asyx agent create --slug my-agent    # 3. create the agent: prints its name and id
 asyx status                          # any time: is this computer approved, and are agents on for it?
 ```
 
@@ -23,7 +23,8 @@ asyx status                          # any time: is this computer approved, and 
 
 What each agent gets:
 
-- **Its own name and id.** You choose the name with `--name`; the id looks like `agent_0A1B2C3D4E5F`.
+- **Its own name and id.** Asyx makes both and they never change: the name looks like `asyx-agt-329D-0A1B2C3D4E5F`, the id like `agent_0A1B2C3D4E5F`.
+- **A slug, if you want one.** Your own short name for the agent, given with `--slug`: 2 to 32 small letters, digits and hyphens, starting with a letter and not with `asyx-`, and used by no other agent of your account. Change it with `asyx agent rename` or in the console, whenever you like. Asyx sees the slug.
 - **Its own key.** It is made on this computer and stays there, in `~/.asyx/agents/<id>/`. Asyx receives a certificate request, which carries the public key and never the private one.
 - **Its own certificate.** Asyx issues it for that one agent, and it is kept beside the key.
 
@@ -37,7 +38,8 @@ What each command needs:
 | `asyx app remove` | Asyx reached at once: it never waits |
 | `asyx agent renew`, `asyx app renew` | Agents on for the computer, and the key and certificate in their folder |
 | `asyx agent rekey`, `asyx app rekey` | The same as `asyx agent create`, on the computer that created the agent or the app |
-| `asyx agent list` | Nothing: it reads the files on this computer, and asks Asyx only to end a renewal that was interrupted |
+| `asyx agent list` | Nothing. It asks Asyx for the agents' current names and slugs; when Asyx cannot be asked it shows those kept on this computer and says that they may be old |
+| `asyx agent rename` | Agents on for the computer, and an agent made on it |
 | `asyx get onty` | Agents on for the computer, a plan that includes Onty on the account, and Onty's licence accepted on Asyx's approval page |
 | `asyx status` | Nothing: on a computer that is not set up, it tells you to run `asyx setup` |
 
@@ -48,11 +50,13 @@ How many agents an account can have depends on its plan. When something is missi
 ### A new key and certificate
 
 ```bash
-asyx agent list                         # the agents on this computer: id, name and the certificate's dates
-asyx agent renew agent_0A1B2C3D4E5F     # a new key and certificate for this agent
+asyx agent list                         # the agents on this computer: slug, name, id and the certificate's dates
+asyx agent rename my-agent release-notes   # another slug; --clear takes it away
+asyx agent renew release-notes          # a new key and certificate for this agent
 asyx agent rekey agent_0A1B2C3D4E5F     # the same for an agent whose key file is missing
 ```
 
+- **Name the agent as you like.** Every command that takes an agent's id also takes its slug or its name. Asyx is asked which agent has it now; when it cannot be asked, the values kept on this computer are used and the command says so.
 - **Nothing renews by itself.** Renew when a key may have been copied, for example. The agent keeps its id, its name and its Onty.
 - **`renew`** makes the new key on this computer, gets a certificate for it and uses it at once. From then on the certificate before it no longer works. When Asyx refuses, nothing changes. When the command is interrupted, the next `asyx` command for agents finishes it or puts the files back.
 - **`rekey`** is for an agent whose key file is missing on this computer. This computer asks, with its own certificate.
@@ -355,10 +359,11 @@ Messages name the other computer by its name; they never contain an IP address.
 ```bash
 asyx help                     # commands; asyx tunnel --help for tunnel options
 asyx setup [--hostname <name> | --random | --address <name>] [--yes] [--json]
-asyx agent create [--name <name>] [--app <id>] [--request-id <id>] [--json]
+asyx agent create [--slug <slug>] [--app <id>] [--request-id <id>] [--json]
 asyx agent list [--json]
-asyx agent renew <id> [--json]                            # a new key and certificate
-asyx agent rekey <id> [--json]                            # when its key file is missing
+asyx agent rename <id|slug|name> (<slug> | --clear) [--json]   # your own short name for it
+asyx agent renew <id|slug|name> [--json]                  # a new key and certificate
+asyx agent rekey <id|slug|name> [--json]                  # when its key file is missing
 asyx app create --ref <id> --accepts-agents [--name <name>] [--json]   # an app that accepts agents, such as Onty
 asyx app remove --app <id> [--json]
 asyx app renew <id> [--json]
@@ -385,12 +390,12 @@ asyx tunnel --minecraft --to <hostname> [--port <n>] [--name <alias>]
 
 ---
 
-## What's new in 0.19.0
+## What's new in 0.20.0
 
-- On a Mac with a Secure Enclave, the keys of this Computer, of its agents and of its apps that accept agents are made in that chip, through the key helper that ships with asyx. `asyx setup` moves a Computer set up before, and `asyx status` says where the keys are. `ASYX_KEYS=file` keeps every key in a file; Windows and Linux keep theirs in files.
-- A key that does not work says which of three it is: `key_try_again`, `key_run_setup` or `key_reinstall_asyx`.
-- `asyx get onty` checks Onty's signatures, unpacks it and starts Onty's installer; Onty's licence and agents are approved on Asyx's approval page. A plain `asyx setup` asks whether to install Onty when your plan includes it.
-- The commands take `no_plan` as they take `no_onty_plan`, and with `--json` name the kind of plan that is missing.
+- Every agent has a permanent name made by Asyx, for example `asyx-agt-329D-0A948F08E4CA`, unique across all of Asyx.
+- `asyx agent create --slug <slug>` gives an agent your own short name for it, in place of `--name`. `asyx agent rename <id|slug|name> <slug>` changes it, and `--clear` takes it away.
+- `asyx agent rename`, `asyx agent renew` and `asyx agent rekey` take an agent's slug or name as well as its id, and `asyx agent list` shows the names and slugs Asyx has now.
+- The answer to an agent's token request carries its name and slug.
 
 Every release: [CHANGELOG.md](./CHANGELOG.md).
 

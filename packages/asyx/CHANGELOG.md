@@ -2,6 +2,22 @@
 
 Every release of the `asyx` package, newest first. How to use the CLI: [README](./README.md).
 
+## What's new in 0.20.0
+
+**A permanent name for every agent** — Asyx names each agent when it is made, for example `asyx-agt-329D-0A948F08E4CA`: `asyx-agt-`, the first 4 characters of its computer's id after `cli_` and the 12 characters of its own id after `agent_`. The name is unique across all of Asyx, never changes and is never given to another agent. Agents made before get one too.
+
+**A slug, your own short name for an agent** — `asyx agent create --slug <slug>` gives it when the agent is made. `--slug` is there in place of `--name`, which `asyx agent create` no longer takes. A slug is optional: 2 to 32 small letters, digits and hyphens, starting with a letter and not with `asyx-`, and used by no other agent of your account. Asyx sees the slug. One of another form is refused with `bad_slug`, and one that another agent has with `slug_taken`.
+
+**asyx agent rename** — `asyx agent rename <id|slug|name> <slug>` sets or changes an agent's slug from its own computer, and `--clear` takes it away. You can do the same in the console. The agent's id and name stay.
+
+**A slug or a name wherever an id is taken** — `asyx agent rename`, `asyx agent renew` and `asyx agent rekey` take an agent's slug or name as well as its id. Asyx is asked which agent has it now; when Asyx cannot be reached, the values kept on this computer are used and the command says so.
+
+**Names and slugs in the answers** — `asyx agent list` asks Asyx for the current names and slugs, so a change made in the console shows there; the slug comes first, then the name. When Asyx cannot be reached it lists the values kept on this computer, says that they may be old, and with `--json` has `stale: true`. `asyx agent create --json` answers `agentId`, `name` and `slug`.
+
+**The name and slug in the token answer** — the answer to each token request of an agent carries the agent's current `name` and `slug`; `slug` is null when it has none.
+
+**`asyx --version` without a certificate warning** — `asyx --version` and `-v` answer from the installed package before anything loads TLS, so on a computer with no system certificate folder the answer is the version alone, with no warning beside it.
+
 ## What's new in 0.19.0
 
 **The key of an app that accepts agents in this Mac's Secure Enclave** — on a Mac with a Secure Enclave, `asyx app create --accepts-agents` makes the app's key in that chip through the key helper; its folder keeps only a reference, `enclave-key.ref`, readable by you only. Where the chip is missing or fails, the key is made in a file, the answer says `key_storage` `file`, and the next `asyx setup` tries the chip again. `asyx app rekey <id>` gives an app whose key is lost a new key in the chip under the same id; on a Mac restored or moved from another one it answers `app_not_here` and names `asyx setup`, which gives this Computer's apps that accept agents new keys under the same ids, with the same approval. The old key is moved to `~/.asyx/old/app-keys/<appId>/`; nothing is deleted. `asyx status`, `asyx app list` and the `--json` answers of `asyx app create`, `renew`, `rekey` and `remove` name where the app's key is kept. Apps with an address and `asyx app export` are unchanged.

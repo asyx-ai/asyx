@@ -57,7 +57,7 @@ export function keysIn(folder) {
     const computer = readObject(path.join(folder, 'device.json')).clientId;
     const certs = namesIn(path.join(folder, 'certs')).filter((d) => /^cli_/.test(d));
     const of = (dir, word, say) => namesIn(path.join(folder, dir)).filter((d) => new RegExp(`^${word}_[0-9A-F]{12}$`).test(d))
-        .map((id) => { const { name } = readObject(path.join(folder, dir, id, `${word}.json`)); return `${say(name)} (${id})`; });
+        .map((id) => { const { name, slug } = readObject(path.join(folder, dir, id, `${word}.json`)); return `${say(slug && name ? `${slug}, ${name}` : name)} (${id})`; });
     const which = computer ? 'an earlier' : 'a';
     const named = (what) => (name) => (name ? `${what} ${name}` : what);
     return [
