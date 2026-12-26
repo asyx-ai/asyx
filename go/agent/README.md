@@ -100,6 +100,9 @@ func asAgent(ctx context.Context, agentID string, request *http.Request) error {
 }
 ```
 
+`token.Name` is the agent's permanent name, as `asyx-agt-7F3A-CB0C82C08359`, and `token.Slug` the short name its owner gave it as it was when
+Asyx gave the token, empty when there is none.
+
 The sizes of the Onty's projects can go with the question, in whole MB and without a name or an id. They are sent only when Asyx is asked: with a
 token that is held nothing goes out, and `Usage` of the answer is empty. Else it is `taken` or `refused`. A refused usage never refuses the
 token: Asyx takes at most six in 24 hours for one Onty. A usage of another shape is an error that names the field, and nothing is sent.

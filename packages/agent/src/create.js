@@ -16,15 +16,16 @@ const OTHER_COPY_MS = 250;
 const SEND_AGAIN = ['create_in_progress', 'internal_error'];
 const SAYS_NOTHING = ['agents_off', 'no_onty_plan', 'no_plan', 'not_an_active_computer', 'identity_refused', 'unknown_command', ...SEND_AGAIN];
 const BUSY = 'busy';
+const slugIn = (data) => (typeof data.slug === 'string' ? data.slug : null);
 const same = (a, b) => (a ?? null) === (b ?? null);
 const AGENT = Object.freeze({
     folder: 'agents', word: 'agent', idField: 'agentId', op: 'create', gone: 'agent_removed', saysNothing: SAYS_NOTHING, noAnswer: 'no_answer',
-    keep: ({ name, app }) => ({ name: name ?? null, ...(app === undefined ? {} : { app }) }),
-    send: ({ name, app }) => ({ ...(name === undefined ? {} : { name }), ...(app === undefined ? {} : { app }) }),
-    fits: (kept, asked) => (asked.requestId !== undefined ? kept.requestId === asked.requestId : kept.status === 'pending' && same(kept.name, asked.name) && same(kept.app, asked.app)),
+    keep: ({ slug, app }) => ({ slug: slug ?? null, ...(app === undefined ? {} : { app }) }),
+    send: ({ slug, app }) => ({ ...((slug ?? null) === null ? {} : { slug }), ...(app === undefined ? {} : { app }) }),
+    fits: (kept, asked) => (asked.requestId !== undefined ? kept.requestId === asked.requestId : kept.status === 'pending' && same(kept.slug, asked.slug) && same(kept.app, asked.app)),
     requestOf: (asked) => asked.requestId,
-    stored: (data, kept) => ({ ...(typeof data.appId === 'string' ? { appId: data.appId } : {}), ...(kept.requestId ? { requestId: kept.requestId } : {}) }),
-    given: (data, stored) => (stored.appId ? { appId: stored.appId } : {}),
+    stored: (data, kept) => ({ slug: slugIn(data), ...(typeof data.appId === 'string' ? { appId: data.appId } : {}), ...(kept.requestId ? { requestId: kept.requestId } : {}) }),
+    given: (data, stored) => ({ ...(typeof data.name === 'string' ? { name: data.name } : {}), slug: slugIn(data), ...(stored.appId ? { appId: stored.appId } : {}) }),
     lacks: { identity: 'agent_not_here', key: 'agent_key_missing', files: 'agent_files_missing', nothing: 'agent_key_here' }, stopped: 'agent_stopped',
 });
 const kindDir = (kind, home) => path.join(asyxFolder(home), kind.folder);
@@ -259,9 +260,9 @@ async function createIdentity(kind, asked, { home = os.homedir(), timeoutMs = TI
     }
 }
 const REQUEST_ID = /^[A-Za-z0-9_.:-]{1,80}$/;
-const createAgent = async ({ name, app, requestId, ...options } = {}) => {
+const createAgent = async ({ slug, app, requestId, ...options } = {}) => {
     if (requestId !== undefined && !REQUEST_ID.test(String(requestId)))
         throw new TypeError('createAgent: requestId is 1 to 80 of letters, digits, . : - _');
-    return createIdentity(AGENT, { name, app, ...(requestId === undefined ? {} : { requestId }) }, options);
+    return createIdentity(AGENT, { slug, app, ...(requestId === undefined ? {} : { requestId }) }, options);
 };
 module.exports = { AGENT, createAgent, createIdentity, connectsAs, keptHere, usable, hasKey, taken, askedBy, SAYS_NOTHING };

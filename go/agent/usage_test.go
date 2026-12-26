@@ -74,3 +74,19 @@ func TestUsageOfAnotherShape(t *testing.T) {
 		t.Errorf("%d questions went out, want the one without a usage", s.Questions())
 	}
 }
+
+// The token's answer carries the agent's permanent name, and its slug, empty when it has none.
+func TestTokenNamesTheAgent(t *testing.T) {
+	asyx, err := agenttest.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer asyx.Close()
+	c := asyx.Client()
+	for _, how := range []string{"asked", "held"} {
+		given, err := c.AgentToken(context.Background(), agenttest.AgentID)
+		if err != nil || given.Name != "asyx-agt-0000-00000000000B" || given.Slug != "" {
+			t.Errorf("%s: name %q, slug %q, error %v", how, given.Name, given.Slug, err)
+		}
+	}
+}

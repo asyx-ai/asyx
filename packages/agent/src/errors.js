@@ -19,7 +19,7 @@ const MESSAGES = Object.freeze({
     agents_off: 'Agents are off for this computer. Turn them on in the Asyx console.',
     agents_off_with_plan: "Agents are off for this computer. Turn them on for it on the Computers page of the Asyx console.",
     unreachable: 'Asyx cannot be reached. Check the network connection and try again.',
-    no_answer: 'Asyx did not answer in time. Try again with the same name; it does not make a second agent.',
+    no_answer: 'Asyx did not answer in time. Try again with the same slug, or again with none; it does not make a second agent.',
     no_answer_onty: 'Asyx did not answer in time. Try again with the same ref; it does not make a second Onty.',
     no_answer_asked: 'Asyx did not answer in time. Try again.',
     key_missing: "Onty's key is missing on this computer, so its identity cannot be used here. Remove this Onty in the Asyx console and create it again. Removing it also removes its agents.",
@@ -27,6 +27,8 @@ const MESSAGES = Object.freeze({
     app_files_missing: "Files of this Onty's identity are missing or broken on this computer. Run asyx app create again with the same ref: it gives the same identity and puts them back.",
     app_stopped: "Asyx does not accept Onty's certificate now. Agents are off for this computer, or the computer or this Onty was removed. asyx status says how the computer stands, and asyx app list shows its apps.",
     agent_not_here: 'This agent is not on this computer.',
+    agent_not_found: 'No agent of this computer has this slug or name. asyx agent list shows them.',
+    agent_not_known_here: 'Asyx cannot be asked now, and the values kept on this computer, which may be old, do not say which agent this is. Try again, or give the id of the agent.',
     agent_key_missing: "This agent's key is missing on this computer, so its identity cannot be used here. Remove this agent in the Asyx console and create a new one.",
     agent_files_missing: "Files of this agent's identity are missing or broken on this computer. Remove this agent in the Asyx console and create a new one.",
     agent_stopped: "Asyx does not accept this agent's certificate now. The agent is paused or was removed, its Onty was removed, Agents are off for this computer, or the computer was removed. Open the page Agents in the Asyx console to see which.",
@@ -49,8 +51,11 @@ const CODE_OF = Object.freeze({
     ref_on_other_computer: 'ref_on_other_computer',
     app_needed: 'app_needed',
     app_not_here: 'app_not_here',
+    bad_slug: 'bad_slug',
+    slug_taken: 'slug_taken',
+    agent_not_here: 'agent_not_here',
 });
-const problem = (code, more) => new AsyxAgentError({ no_answer: 'unreachable', no_answer_onty: 'unreachable', no_answer_asked: 'unreachable', no_answer_sign_in: 'unreachable', incomplete: 'not_set_up', app_files_missing: 'app_not_here', agent_key_missing: 'key_missing', agent_files_missing: 'agent_not_here', agents_off_with_plan: 'agents_off', renewal_running: 'folder_busy', agent_key_here: 'key_here', app_key_here: 'key_here' }[code] || code, MESSAGES[code], more);
+const problem = (code, more) => new AsyxAgentError({ no_answer: 'unreachable', no_answer_onty: 'unreachable', no_answer_asked: 'unreachable', no_answer_sign_in: 'unreachable', incomplete: 'not_set_up', app_files_missing: 'app_not_here', agent_key_missing: 'key_missing', agent_files_missing: 'agent_not_here', agent_not_found: 'agent_not_here', agent_not_known_here: 'agent_not_here', agents_off_with_plan: 'agents_off', renewal_running: 'folder_busy', agent_key_here: 'key_here', app_key_here: 'key_here' }[code] || code, MESSAGES[code], more);
 function refusalFrom(data) {
     const reason = data?.error === 'plan_refused' && typeof data.reason === 'string' ? data.reason : typeof data?.error === 'string' ? data.error : undefined;
     const message = typeof data?.message === 'string' && data.message ? data.message : `Asyx refused the request${reason ? ` (${reason})` : ''}.`;

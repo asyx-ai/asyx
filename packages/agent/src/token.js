@@ -45,6 +45,8 @@ async function ask(agentId, { usage, home, transport, deadline, waitMs, onWait }
     if (!whole)
         throw problem('bad_answer');
     const given = Object.fromEntries(FIELDS.map((f) => [f, data[f]]));
+    if (typeof data.name === 'string')
+        Object.assign(given, { name: data.name, slug: typeof data.slug === 'string' ? data.slug : null });
     if (usage && ['taken', 'refused'].includes(data.usage))
         given.usage = data.usage;
     return given;

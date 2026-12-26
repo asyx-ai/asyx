@@ -9,8 +9,13 @@ import (
 
 // AgentToken is an agent's token for its Onty. Token is a secret: whoever has it is this agent to its Onty until it ends.
 type AgentToken struct {
-	AgentID   string
-	AppID     string
+	AgentID string
+	AppID   string
+	// Name is the agent's permanent name, as asyx-agt-7F3A-CB0C82C08359. Empty when Asyx said none.
+	Name string
+	// Slug is the short name the agent's owner gave it, as it was when Asyx gave the token: the owner may change it at any time. Empty
+	// when there is none.
+	Slug      string
 	Token     string
 	ExpiresAt time.Time
 	// RenewAt is from when Client.AgentToken asks for a new one, as Asyx gave it.
@@ -173,6 +178,10 @@ func (c *Client) askForToken(ctx context.Context, agentID string, usage *Usage) 
 		return AgentToken{}, badAnswer
 	}
 	given := AgentToken{AgentID: agentID, AppID: appID, Token: token, ExpiresAt: expiresAt, RenewAt: renewAt}
+	if name, _ := data["name"].(string); name != "" {
+		given.Name = name
+		given.Slug, _ = data["slug"].(string)
+	}
 	if said, _ := data["usage"].(string); usage != nil && (said == "taken" || said == "refused") {
 		given.Usage = said // an Asyx from before the usage says nothing of it
 	}

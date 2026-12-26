@@ -184,6 +184,106 @@
       }
     },
     {
+      "name": "an agent's token comes with the agent's name and its owner's slug",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "connections": [
+        {
+          "answers": [
+            {
+              "to": "this request",
+              "data": {
+                "op": "agent_token",
+                "ok": true,
+                "agentId": "agent_0A1B2C3D4E5F",
+                "appId": "app_0A1B2C3D4E5F",
+                "name": "asyx-agt-0123-0A1B2C3D4E5F",
+                "slug": "release-notes",
+                "token": "token one",
+                "expiresAt": "2026-12-02T00:00:00.000Z",
+                "renewAt": "2026-12-01T18:00:00.000Z"
+              }
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "result": {
+          "agentId": "agent_0A1B2C3D4E5F",
+          "appId": "app_0A1B2C3D4E5F",
+          "name": "asyx-agt-0123-0A1B2C3D4E5F",
+          "slug": "release-notes",
+          "token": "token one",
+          "expiresAt": "2026-12-02T00:00:00.000Z",
+          "renewAt": "2026-12-01T18:00:00.000Z"
+        },
+        "sent": [
+          {
+            "topic": "asyx/agents/clients/agent_0A1B2C3D4E5F/cmd/identity/token",
+            "message": {
+              "type": "identity_token",
+              "v": 1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "an agent's token comes with the agent's name and no slug when its owner gave none",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "connections": [
+        {
+          "answers": [
+            {
+              "to": "this request",
+              "data": {
+                "op": "agent_token",
+                "ok": true,
+                "agentId": "agent_0A1B2C3D4E5F",
+                "appId": "app_0A1B2C3D4E5F",
+                "name": "asyx-agt-0123-0A1B2C3D4E5F",
+                "slug": null,
+                "token": "token one",
+                "expiresAt": "2026-12-02T00:00:00.000Z",
+                "renewAt": "2026-12-01T18:00:00.000Z"
+              }
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "result": {
+          "agentId": "agent_0A1B2C3D4E5F",
+          "appId": "app_0A1B2C3D4E5F",
+          "name": "asyx-agt-0123-0A1B2C3D4E5F",
+          "slug": null,
+          "token": "token one",
+          "expiresAt": "2026-12-02T00:00:00.000Z",
+          "renewAt": "2026-12-01T18:00:00.000Z"
+        },
+        "sent": [
+          {
+            "topic": "asyx/agents/clients/agent_0A1B2C3D4E5F/cmd/identity/token",
+            "message": {
+              "type": "identity_token",
+              "v": 1
+            }
+          }
+        ]
+      }
+    },
+    {
       "name": "a sign-in is started and the answer has no account: it is given without one",
       "time": "2026-12-01T12:00:00.000Z",
       "identity": "onty",

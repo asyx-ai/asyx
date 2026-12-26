@@ -2,6 +2,26 @@
 
 Every release of the `@asyx/agent` package, newest first. How to use it: [README](./README.md).
 
+## 0.9.0
+
+**A permanent name for every agent** — Asyx names each agent when it is made, for example `asyx-agt-329D-0A948F08E4CA`: `asyx-agt-`, the
+first 4 characters of its computer's id after `cli_` and the 12 characters of its own id after `agent_`. The name is unique across all of
+Asyx, never changes and is never given to another agent. Agents made before get one too.
+
+**A slug, the owner's short name for an agent** — `createAgent({ slug })` gives it, in place of `name`, which `createAgent` no longer uses; in
+the command it is `--slug` in place of `--name`. A slug is optional and unique in the account. One of another form is refused with
+`bad_slug`, and one that another agent has with `slug_taken`.
+
+**Another slug** — `renameAgent(id, { slug })` sets or changes the slug of an agent of this computer, and `slug: null` clears it, as
+`asyx agent rename` does. The id and the name stay.
+
+**A slug or a name wherever an id is taken** — `findAgent(idOrSlugOrName)` gives the id of the agent that has a slug or a name now, for the
+calls that take an id; the `asyx agent` commands use it, so they take all three. `currentAgents()` gives the agents of this computer with the
+name and slug Asyx has now. When Asyx cannot be reached, both answer from the values kept on this computer and say `stale: true`.
+
+**The name and slug in the token answer** — `getToken` also gives the agent's `name` and `slug`, as Asyx had them when it gave the token;
+`slug` is null when the agent has none.
+
 ## 0.8.0
 
 **An app's key in a Mac's chip** — on a Mac with a Secure Enclave, `createApp` with `acceptsAgents` makes the app's key in that chip through asyx's key helper, and every call made as the app, `askAsApp`, `startSignIn` and `exchangeSignInCode`, signs through the helper with the same three codes as an agent's key. Where the chip is missing or fails, the key is made in a file as before. `rekeyApp` gives an app whose key is lost a new key in the chip under the same id, and refuses with `key_run_setup` on a Mac restored or moved from another one. `newKeysForApps()` gives each app of this computer whose key does not work here a new key under the same id, and with `intoChip` moves an app whose key is in a file to the chip; old keys go to `~/.asyx/old/app-keys/<appId>/`.

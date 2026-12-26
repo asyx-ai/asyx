@@ -52,7 +52,7 @@ export interface StandIn extends Required<StandInSettings> {
   /** Pass it as the `transport` option of a call. */
   transport: (computer: { id: string }) => Promise<Transport>;
   /** Set `paused` or `removed` on an agent, as the console does. */
-  agentsMade: Array<{ agentId: string; name: string; computerId: string; requestId: string; certificatePem: string; appId?: string; paused?: boolean; removed?: boolean }>;
+  agentsMade: Array<{ agentId: string; name: string; slug: string | null; computerId: string; requestId: string; certificatePem: string; appId?: string; paused?: boolean; removed?: boolean }>;
   /** Set `removed` to true to remove an Onty, as the console does. */
   appsMade: Array<{ appId: string; acceptsAgents: true; ref: string; name: string; computerId: string; publicKey: string; certificatePem: string; removed?: boolean }>;
   /**

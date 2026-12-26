@@ -13,7 +13,9 @@ const REFUSALS = Object.freeze({
     use_app_create: 'Onty is now an app that accepts agents: run asyx app create --ref <ref> --accepts-agents.',
     no_plan: 'Your account has no plan that includes Onty.',
     computers_only: 'Only a computer can create an agent.',
-    invalid_name: 'An agent name has 1 to 64 characters and no line breaks or control characters.',
+    bad_slug: 'A slug has 2 to 32 characters, small letters, digits and hyphens. It starts with a letter, and not with asyx-.',
+    slug_taken: 'Another agent of your account has this slug. Choose another one.',
+    agent_not_here: 'This agent is not on this computer. asyx agent list shows the ones that are.',
     unknown_command: 'Asyx does not know this command. Update asyx and try again.',
     agents_off: 'Agents are off for this computer. Turn them on in the Asyx console.',
     no_onty_plan: "This account has no Onty plan. The console's Plans page shows how to get one.",
@@ -75,6 +77,8 @@ const appsFull = (plan, limit, held) => {
     return limit === 1 && held.length === 1 ? `Your plan, ${plan}, includes 1 Onty, and ${who[0]} has its place. To free it, remove that Onty under Apps in the Asyx console: ${APPS_PAGE}`
         : `Your plan, ${plan}, includes ${limit} Onty, and these have the places: ${who.join(', ')}. To free one, remove it under Apps in the Asyx console: ${APPS_PAGE}`;
 };
+const permanentName = (computerId, agentId) => `asyx-agt-${computerId.slice(4, 8)}-${agentId.slice(6)}`;
+const goodSlug = (slug) => typeof slug === 'string' && /^[a-z][a-z0-9-]{1,31}$/.test(slug) && !slug.startsWith('asyx-');
 const refusal = (error, more = {}) => ({ ok: false, error, message: REFUSALS[error] || error, ...more });
 function nameOf({ name }) {
     if (name === undefined || name === null)
@@ -252,19 +256,25 @@ function createStandIn(settings = {}) {
                     return newKeyAnswer(message);
                 if (op === 'sign_in_start' || op === 'sign_in_exchange')
                     return isOnty ? signInAnswer(op, message) : refusal('unknown_command');
+                if ((isOnty || isAgent) && op === 'rename')
+                    return refusal('computers_only', { message: "Only an agent's own computer can change its slug." });
                 if (isOnty || isAgent)
                     return refusal(op === 'create' ? 'computers_only' : 'unknown_command');
                 if (op === 'create_app')
                     return appAnswer(message);
                 if (op === 'remove_app')
                     return removeAnswer(message);
+                if (op === 'rename')
+                    return renameAnswer(message);
+                if (op === 'list')
+                    return { ok: true, agents: asyx.agentsMade.filter((a) => a.computerId === computer.id).map((a) => ({ agentId: a.agentId, name: a.name, slug: a.slug ?? null, ...(isGone(a) ? { removed: true } : {}) })) };
                 if (!asyx.plan)
                     return refusal('no_onty_plan');
                 if (!message.requestId)
                     return refusal('bad_request');
-                const name = nameOf(message);
-                if (name === null)
-                    return refusal('invalid_name');
+                const slug = message.slug ?? null;
+                if (slug !== null && !goodSlug(slug))
+                    return refusal('bad_slug');
                 const gone = (a) => a.removed || asyx.appsMade.some((s) => s.removed && s.appId === a.appId);
                 const standing = asyx.agentsMade.filter((a) => !gone(a));
                 let agent = asyx.agentsMade.find((a) => a.requestId === message.requestId);
@@ -285,13 +295,31 @@ function createStandIn(settings = {}) {
                     const active = asyx.plan.active ?? null;
                     if (active !== null && standing.length >= active)
                         return refusal('active_agents_limit_reached', { limit: active, plan: asyx.plan.name, message: activeFull(asyx.plan.name, active) });
-                    agent = { requestId: message.requestId, name: name ?? `Agent ${asyx.agentsMade.length + 1}`, computerId: computer.id, ...(onty ? { appId: onty.appId } : {}) };
+                    if (slug !== null && slugTaken(slug))
+                        return refusal('slug_taken');
+                    agent = { requestId: message.requestId, name: null, slug, computerId: computer.id, ...(onty ? { appId: onty.appId } : {}) };
                     const { id, certificatePem } = await certificateFor(message.csrPem);
-                    Object.assign(agent, { agentId: id, certificatePem });
+                    Object.assign(agent, { agentId: id, name: permanentName(computer.id, id), certificatePem });
                     asyx.agentsMade.push(agent);
                 }
                 const { requestId, paused: _, removed: __, ...made } = agent;
                 return { ok: true, ...made, endpoint: 'your-endpoint.iot.region.amazonaws.com', ...(repeated ? { repeated: true } : {}) };
+            }
+            function slugTaken(slug, but) { return asyx.agentsMade.some((a) => a !== but && a.slug === slug && !isGone(a)); }
+            function renameAnswer({ agentId, slug, clear }) {
+                const agent = asyx.agentsMade.find((a) => a.agentId === agentId && a.computerId === computer.id);
+                if (!agent)
+                    return refusal('agent_not_here');
+                if (isGone(agent))
+                    return refusal('agent_removed', { message: RENEW_REFUSALS.agent_removed });
+                const next = clear === true ? null : slug;
+                if (next !== null && !goodSlug(next))
+                    return refusal('bad_slug');
+                if (next !== null && slugTaken(next, agent))
+                    return refusal('slug_taken');
+                const unchanged = (agent.slug ?? null) === next;
+                agent.slug = next;
+                return { ok: true, agentId, name: agent.name, slug: next, ...(unchanged ? { unchanged: true } : {}) };
             }
             async function requested(csrPem, id) {
                 try {
@@ -378,7 +406,7 @@ function createStandIn(settings = {}) {
                 const claims = { iss: 'https://agents.asyx.ai', aud: onty.appId, sub: agent.agentId, use: 'agent', account: STAND_IN_ACCOUNT, computer: agent.computerId, iat, exp: iat + lasts * 3600, jti: randomUUID() };
                 const token = [{ alg: 'RS256', typ: 'JWT', kid: 'stand-in' }, claims, 'stand-in'].map((p) => Buffer.from(JSON.stringify(p)).toString('base64url')).join('.');
                 const at = (s) => new Date(s * 1000).toISOString();
-                return { ok: true, agentId: agent.agentId, appId: onty.appId, token, expiresAt: at(claims.exp), renewAt: at(iat + renewAfter * 3600), ...(usage === undefined ? {} : { usage: asyx.usageRefused ? 'refused' : 'taken' }) };
+                return { ok: true, agentId: agent.agentId, appId: onty.appId, token, expiresAt: at(claims.exp), renewAt: at(iat + renewAfter * 3600), name: agent.name, slug: agent.slug ?? null, ...(usage === undefined ? {} : { usage: asyx.usageRefused ? 'refused' : 'taken' }) };
             }
             function signInAnswer(op, { requestId, requestValue, code }) {
                 const no = (error) => refusal(error, { message: SIGN_IN_REFUSALS[error] });

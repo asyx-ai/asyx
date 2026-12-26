@@ -225,6 +225,12 @@ func (s step) make(ctx context.Context, c *Client) (map[string]any, error) {
 			}
 			r, err := c.AgentToken(ctx, a.ID, options...)
 			given := map[string]any{"agentId": r.AgentID, "appId": r.AppID, "token": r.Token, "expiresAt": stamp(r.ExpiresAt), "renewAt": stamp(r.RenewAt)}
+			if r.Name != "" { // both or neither
+				given["name"], given["slug"] = r.Name, nil
+				if r.Slug != "" {
+					given["slug"] = r.Slug
+				}
+			}
 			if r.Usage != "" {
 				given["usage"] = r.Usage
 			}

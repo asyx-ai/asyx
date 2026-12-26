@@ -32,6 +32,7 @@ const (
 	AppID      = "app_00000000000A"
 	AgentID    = "agent_00000000000B"
 	ComputerID = "cli_00000000000C"
+	AgentName  = "asyx-agt-0000-00000000000B" // it has no slug
 	Account    = "stand-in"
 	Email      = "owner@example.com"
 )
@@ -202,7 +203,7 @@ func (s *StandIn) answer(q broker.Question) map[string]any {
 		return map[string]any{"ok": true, "appId": AppID, "expiresAt": at(ends), "ticket": s.sign(map[string]any{"use": "person", "sub": Account, "email": Email, "amr": []string{"passkey"}, "auth_time": now.Unix() - 60, "request": request}, now, ends)}
 	case q.ID == AgentID && command == "token":
 		ends := now.Add(12 * time.Hour)
-		given := map[string]any{"ok": true, "agentId": AgentID, "appId": AppID, "expiresAt": at(ends), "renewAt": at(now.Add(6 * time.Hour)), "token": s.sign(map[string]any{"use": "agent", "sub": AgentID, "computer": ComputerID}, now, ends)}
+		given := map[string]any{"ok": true, "agentId": AgentID, "appId": AppID, "name": AgentName, "slug": nil, "expiresAt": at(ends), "renewAt": at(now.Add(6 * time.Hour)), "token": s.sign(map[string]any{"use": "agent", "sub": AgentID, "computer": ComputerID}, now, ends)}
 		if _, sent := q.Message["usage"]; sent {
 			given["usage"] = "taken"
 			if s.usageRefused {

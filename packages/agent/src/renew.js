@@ -307,7 +307,7 @@ async function listAgents({ home = os.homedir(), timeoutMs = SETTLE_MS, transpor
     await settle(AGENT, { home, transport, deadline: Date.now() + timeoutMs });
     const { id: computerId } = readComputer(home);
     return keptHere(AGENT, home).filter(({ kept }) => !computerId || kept.computerId === computerId).map(({ id, dir, kept }) => ({
-        id, name: kept.name ?? null, state: kept.status === 'active' ? 'made' : 'not_finished', computerId: kept.computerId, dir, ...(kept.appId ? { appId: kept.appId } : {}), ...certificateDates(id, { home }),
+        id, name: kept.name ?? null, slug: kept.slug ?? null, state: kept.status === 'active' ? 'made' : 'not_finished', computerId: kept.computerId, dir, ...(kept.appId ? { appId: kept.appId } : {}), ...certificateDates(id, { home }),
     }));
 }
 const renewAgent = async (agentId, options) => renew(AGENT, agentId, options);

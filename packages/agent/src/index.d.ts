@@ -14,6 +14,7 @@ import type { Transport } from '@asyx/mqtt-core';
  * - `key_here`: from rekeyAgent and rekeyApp: the key is on this computer, so it is renewed instead
  * - `app_stopped`: Asyx does not accept Onty's certificate now (Agents off, or the computer or the Onty was removed)
  * - `agent_not_here`: that agent is not on this computer, or files of it are missing
+ * - `bad_slug`, `slug_taken`: the slug has another form than a slug has, or another agent of the account has it
  * - `agent_stopped`: Asyx does not accept the agent's certificate now (paused or removed, its Onty removed, Agents off, or the computer was removed)
  * - `ticket_refused`: checkSignInTicket does not accept the ticket; `message` says why
  * - `keys_unreachable`: Asyx's public keys cannot be read now, so the ticket was not checked; try again in a moment
@@ -29,7 +30,7 @@ import type { Transport } from '@asyx/mqtt-core';
 export type AsyxAgentErrorCode =
   | 'not_set_up' | 'not_approved' | 'agents_off' | 'no_plan' | 'limit_reached'
   | 'app_needed' | 'app_not_here' | 'ref_on_other_computer' | 'key_missing' | 'key_here' | 'app_stopped'
-  | 'agent_not_here' | 'agent_stopped'
+  | 'agent_not_here' | 'agent_stopped' | 'bad_slug' | 'slug_taken'
   | 'ticket_refused' | 'keys_unreachable'
   | 'version_too_old' | 'unreachable' | 'bad_answer' | 'folder_busy' | 'refused'
   | 'key_try_again' | 'key_run_setup' | 'key_reinstall_asyx';
@@ -86,7 +87,10 @@ export interface CallOptions {
 export interface CreatedAgent {
   /** The agent's id, agent_ and 12 characters. */
   id: string;
+  /** Its permanent name, made by Asyx: 26 characters, unique across Asyx, never changed. */
   name: string;
+  /** Its owner's slug, unique in the account; null when it has none. */
+  slug: string | null;
   /** The computer that created it. */
   computerId: string;
   /** The folder with its key and certificate, ~/.asyx/agents/<id>. The key never leaves this computer. */
@@ -99,7 +103,10 @@ export interface CreatedAgent {
 
 /**
  * Creates an agent on the account of this computer. Refusals are thrown as AsyxAgentError. After `unreachable`, call it
- * again with the same name: it sends the same request and does not make a second agent.
+ * again with the same slug (or again with none): it sends the same request and does not make a second agent.
+ *
+ * Asyx names the agent. `slug` is the owner's own short name for it, optional: 2 to 32 small letters, digits and hyphens, starting with a
+ * letter and not with `asyx-`. It is refused with `bad_slug` or, when another agent of the account has it, `slug_taken`.
  *
  * `app` is the id of the app the agent belongs to, one on this computer that accepts agents. Without it the agent belongs to the
  * one such app on the computer; with more than one the call is refused with `app_needed`; with none it belongs to no app yet.
@@ -107,7 +114,7 @@ export interface CreatedAgent {
  * `requestId` (1 to 80 of letters, digits, `.` `:` `-` `_`) is made by the caller once and given on every retry of one create:
  * the same request id gives the same agent, with `repeated` true; a new one after a finished create makes a second agent.
  */
-export function createAgent(options?: CallOptions & { name?: string; app?: string; requestId?: string }): Promise<CreatedAgent>;
+export function createAgent(options?: CallOptions & { slug?: string; app?: string; requestId?: string }): Promise<CreatedAgent>;
 
 export interface CreatedApp {
   /** The app's id at Asyx, app_ and 12 characters. */
@@ -155,9 +162,11 @@ export interface CertificateDates {
 
 export interface ListedAgent extends CertificateDates {
   id: string;
-  /** null while it is not finished and no name was given. */
+  /** null while it is not finished. */
   name: string | null;
-  /** made: its key and certificate are here. not_finished: its creation did not end; create it again with the same name. */
+  /** Its owner's slug as last kept here; null when it has none. */
+  slug: string | null;
+  /** made: its key and certificate are here. not_finished: its creation did not end; create it again with the same slug, or again with none. */
   state: 'made' | 'not_finished';
   computerId: string;
   dir: string;
@@ -168,8 +177,27 @@ export interface ListedAgent extends CertificateDates {
 /** What a list takes: Asyx is asked only when a renewal was interrupted, to end it. */
 export type ListOptions = Pick<CallOptions, 'home' | 'timeoutMs' | 'transport'>;
 
-/** The agents kept on this computer, read from its files. */
+/** The agents kept on this computer, read from its files. A slug changed in the console since is not in them: currentAgents asks Asyx. */
 export function listAgents(options?: ListOptions): Promise<ListedAgent[]>;
+
+/**
+ * The same agents with the name and slug that Asyx has for them now, and `removed` on one its owner removed, whose slug may be another
+ * agent's by now. When Asyx does not give them, `stale` is true, on each agent too, and the
+ * values are those kept on this computer, which may be old.
+ */
+export function currentAgents(options?: ListOptions): Promise<{ agents: Array<ListedAgent & { removed?: true; stale?: true }>; stale: boolean }>;
+
+/**
+ * The id of the agent of this computer that has this slug or name, as Asyx has them now; an id is given back as it is. When Asyx cannot be
+ * asked, the values kept on this computer are looked at, and `stale` is true. A refusal of Asyx is thrown. Refused with `agent_not_here` when no agent has it.
+ */
+export function findAgent(idOrSlugOrName: string, options?: ListOptions): Promise<{ id: string; stale: boolean }>;
+
+/**
+ * Gives an agent of this computer another slug, or none with `slug: null`. This computer asks, with its own certificate; the name never
+ * changes. Refused with `bad_slug` or `slug_taken`.
+ */
+export function renameAgent(agentId: string, options: CallOptions & { slug: string | null }): Promise<{ id: string; name: string; slug: string | null }>;
 
 export interface ListedApp {
   id: string;
@@ -346,6 +374,9 @@ export interface AgentToken {
   expiresAt: string;
   /** From when getToken asks for a new one, as Asyx gave it (ISO 8601). */
   renewAt: string;
+  /** The agent's permanent name and its owner's slug (null when unset), as Asyx had them when it gave this token. Left out by an Asyx that says neither. */
+  name?: string;
+  slug?: string | null;
   /** Whether Asyx took the usage that went out with this request. Left out when none went out, as with a token still held. */
   usage?: 'taken' | 'refused';
 }

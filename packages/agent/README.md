@@ -18,20 +18,23 @@ join the waiting list on your console's [Overview](https://www.asyx.ai/console/o
 ```js
 import { createAgent } from '@asyx/agent'; // or require('@asyx/agent')
 
-const agent = await createAgent({ name: 'Agent 1', timeoutMs: 60_000 });
-console.log(agent.id, agent.name);
+const agent = await createAgent({ slug: 'release-notes', timeoutMs: 60_000 });
+console.log(agent.id, agent.name, agent.slug); // agent_CB0C82C08359 asyx-agt-7F3A-CB0C82C08359 release-notes
 ```
+
+Asyx gives every agent its name, which never changes. `slug` is optional and yours: 2 to 32 small letters, digits and hyphens, starting
+with a letter and not with `asyx-`, and no other agent of your account may have it. Asyx sees the slug.
 
 The agent's P-256 key is made on this computer and never leaves it. Only the certificate request is sent. The key and
 the certificate are kept in `~/.asyx/agents/<id>/`, readable by you alone.
 
-When the answer is lost, call it again with the same name: it sends the same request and does not make a second agent.
+When the answer is lost, call it again with the same slug, or again with none: it sends the same request and does not make a second agent.
 
 To be sure of one agent across retries, make a request id once and give it on every try: `createAgent({ requestId })`. The
 same request id gives the same agent, with `agent.repeated` true; a new one after a finished create makes a second agent.
 
 When an app on this computer accepts agents, the agent belongs to it, and `agent.appId` says which one. With more than one
-such app, name it: `createAgent({ name: 'Agent 1', app: 'app_AAAAAAAAAAAA' })`.
+such app, name it: `createAgent({ slug: 'release-notes', app: 'app_AAAAAAAAAAAA' })`.
 
 ## Make an app that accepts agents
 
@@ -52,12 +55,26 @@ where `asyx app create` keeps them too. After `unreachable` from `removeApp`, th
 `askAsApp({ id, command, message })` asks Asyx one question as Onty, with Onty's own certificate: it connects, asks, takes
 the answer and leaves. An Onty has one connection, so ask from one process at a time. Loading the package connects nothing.
 
+## An agent's name and slug
+
+```js
+import { currentAgents, findAgent, renameAgent } from '@asyx/agent';
+
+const { agents, stale } = await currentAgents(); // the agents of this computer with their name and slug as Asyx has them now
+const { id } = await findAgent('release-notes'); // from an id, a slug or a name
+await renameAgent(id, { slug: 'notes' }); // null clears it
+```
+
+A slug can change at any time, also in the Asyx console, so these calls ask Asyx. When Asyx cannot be reached, `currentAgents` and
+`findAgent` answer from the values kept on this computer and say `stale: true`: they may be old. `renameAgent` works for the agents of this
+computer. Its refusals are `bad_slug` for a slug of another form and `slug_taken` for one that another agent has.
+
 ## Renew a key and certificate
 
 ```js
 import { listAgents, renewAgent, renewApp, rekeyAgent, rekeyApp } from '@asyx/agent';
 
-await listAgents(); // [{ id, name, state, computerId, dir, appId, notBefore, notAfter }], read from this computer's files
+await listAgents(); // [{ id, name, slug, state, computerId, dir, appId, notBefore, notAfter }], read from this computer's files
 const { notAfter } = await renewAgent('agent_0A1B2C3D4E5F'); // the command asyx agent renew
 ```
 
@@ -155,8 +172,9 @@ const { token, expiresAt } = await getToken('agent_0A1B2C3D4E5F');
 ```
 
 The token tells the agent's Onty which agent it is. Onty checks it by itself with the public keys at
-`https://agents.asyx.ai/.well-known/jwks.json`. The answer is `{ agentId, appId, token, expiresAt, renewAt }`; `appId`
-is the Onty the token is for.
+`https://agents.asyx.ai/.well-known/jwks.json`. The answer is `{ agentId, appId, name, slug, token, expiresAt, renewAt }`; `appId`
+is the Onty the token is for. `name` is the agent's permanent name, and `slug` the one its owner gave it as it was when Asyx gave the
+token, or null.
 
 `getToken` connects with the agent's own certificate, asks Asyx and leaves. It holds the token in memory and gives the same
 one until `renewAt`, then asks for a new one, so call it whenever you need a token. When Asyx cannot be reached, it gives the
