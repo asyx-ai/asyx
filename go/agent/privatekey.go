@@ -50,9 +50,19 @@ type ownKey struct {
 }
 
 // readKey reads the key in an identity's folder; nil when it is not there or cannot be used. One that cannot be read is as one
-// that is not there.
+// that is not there. asyx may bring it to the other place between the two looks: it is there before it goes away here, so a second
+// look finds it.
 func readKey(dir, id string) *ownKey {
-	if keyPlace(id, dir) == "enclave" {
+	place := keyPlace(id, dir)
+	key := readKeyIn(place, dir)
+	if now := keyPlace(id, dir); key == nil && now != place {
+		key = readKeyIn(now, dir)
+	}
+	return key
+}
+
+func readKeyIn(place, dir string) *ownKey {
+	if place == "enclave" {
 		own := &ownKey{chip: true}
 		text, _ := os.ReadFile(filepath.Join(dir, publicFile))
 		if block, _ := pem.Decode(text); block != nil {

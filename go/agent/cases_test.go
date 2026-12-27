@@ -3,6 +3,8 @@ package agent
 import (
 	"cmp"
 	"context"
+	"crypto"
+	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
 	"errors"
@@ -34,6 +36,8 @@ type shared struct {
 	// Helper and Setting: what the key helper does and the environment, in the cases of keys in the chip
 	Helper  *helperDoes
 	Setting map[string]string
+	// Removed: the files of each id in the removed place
+	Removed map[string]map[string]*content
 	step
 }
 
@@ -71,8 +75,10 @@ type expected struct {
 	Missing string
 	// Certificate says which one the server got, in the cases of a renewal: own or another
 	Certificate string
-	MostOpen    int
-	Sent        []struct {
+	// Through says how the server was reached, in app-key-place.json: file or helper
+	Through  string
+	MostOpen int
+	Sent     []struct {
 		Topic   string
 		Message map[string]any
 	}
@@ -120,6 +126,22 @@ type content struct {
 	Text                   *string
 	JSON                   json.RawMessage
 	Key, Certificate, Root string
+	Public                 string // the public half of a key
+}
+
+// publicOf gives the public half of a key as asyx keeps it beside a key in the chip.
+func publicOf(t *testing.T, key string) string {
+	t.Helper()
+	block, _ := pem.Decode([]byte(key))
+	private, err := x509.ParsePKCS8PrivateKey(block.Bytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	der, err := x509.MarshalPKIXPublicKey(private.(crypto.Signer).Public())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der}))
 }
 
 // home writes an identity's files as the case describes them.
@@ -136,15 +158,21 @@ func home(t *testing.T, b *broker.Broker, who wholeIdentity, change json.RawMess
 		}
 		maps.Copy(files, changed)
 	}
-	own, key, err := b.Identity(who.ID)
+	write(t, b, filepath.Join(dir, ".asyx", who.Folder), who.ID, files)
+	return dir
+}
+
+// write makes a folder with an identity's files in it.
+func write(t *testing.T, b *broker.Broker, folder, id string, files map[string]*content) {
+	t.Helper()
+	own, key, err := b.Identity(id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, another, err := b.Identity(who.ID)
+	_, another, err := b.Identity(id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	folder := filepath.Join(dir, ".asyx", who.Folder)
 	if err := os.MkdirAll(folder, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -160,6 +188,10 @@ func home(t *testing.T, b *broker.Broker, who wholeIdentity, change json.RawMess
 			text = key
 		case is.Key == "another":
 			text = another
+		case is.Public == "own":
+			text = publicOf(t, key)
+		case is.Public == "another":
+			text = publicOf(t, another)
 		case is.Certificate == "own":
 			text = own
 		case is.Root != "":
@@ -169,8 +201,10 @@ func home(t *testing.T, b *broker.Broker, who wholeIdentity, change json.RawMess
 			t.Fatal(err)
 		}
 	}
-	return dir
 }
+
+// removedPlace is where the folder of a removed agent is.
+func removedPlace(home, id string) string { return filepath.Join(home, ".asyx", "old", "agents", id) }
 
 // everyFile gives what is under a folder: names, modes, times of change and contents.
 func everyFile(t *testing.T, dir string) map[string]string {
@@ -359,7 +393,8 @@ func (s step) connected(t *testing.T, b *broker.Broker, c *Client, id string) {
 }
 
 // renewal goes through the moments of a renewal: the files change between the steps, and once between the first and the second reading.
-func renewal(t *testing.T, b *broker.Broker, who wholeIdentity, k shared) {
+// log is what the key helper was asked, in the cases where the key goes to the other place; else empty.
+func renewal(t *testing.T, b *broker.Broker, who wholeIdentity, k shared, log string) {
 	kept := betweenReads
 	defer func() { betweenReads = kept }()
 	dir := home(t, b, who, nil)
@@ -391,6 +426,8 @@ func renewal(t *testing.T, b *broker.Broker, who wholeIdentity, k shared) {
 			text := string(is.JSON)
 			if is.Key != "" {
 				text = texts[is.Key+" private.pem.key"]
+			} else if is.Public != "" {
+				text = publicOf(t, texts[is.Public+" private.pem.key"])
 			} else if is.Certificate != "" {
 				text = texts[is.Certificate+" device.pem.crt"]
 			}
@@ -424,7 +461,11 @@ func renewal(t *testing.T, b *broker.Broker, who wholeIdentity, k shared) {
 				}}
 			}
 			before = everyFile(t, dir)
+			earlier := connects(t, log)
 			s.calls(t, c)
+			if want := s.Expect.Through == "helper"; log != "" && want != (connects(t, log) == earlier+1) {
+				t.Errorf("the helper connected %d times; want %s", connects(t, log)-earlier, s.Expect.Through)
+			}
 			seen, _, _ := b.Seen()
 			if len(seen) != 1 || opened != 1 {
 				t.Fatalf("%d connections, want one", opened)
@@ -466,6 +507,9 @@ func TestSharedCases(t *testing.T) {
 	overConnections := func(t *testing.T, k shared) {
 		who := whole.Whole[k.Identity]
 		c := &Client{Home: home(t, b, who, k.Change), Dial: b.Dial}
+		for id, files := range k.Removed {
+			write(t, b, removedPlace(c.Home, id), id, files)
+		}
 		steps := k.Steps
 		if steps == nil {
 			steps = []step{k.step}
@@ -484,10 +528,11 @@ func TestSharedCases(t *testing.T) {
 		k.step.calls(t, c)
 	}
 	plays := map[string]func(*testing.T, shared){
-		"identity.json": overConnections, "questions.json": overConnections, "held-token.json": overConnections,
-		"renewal.json":       func(t *testing.T, k shared) { renewal(t, b, whole.Whole[k.Identity], k) },
+		"identity.json": overConnections, "questions.json": overConnections, "held-token.json": overConnections, "removed.json": overConnections,
+		"renewal.json":       func(t *testing.T, k shared) { renewal(t, b, whole.Whole[k.Identity], k, "") },
 		"person-ticket.json": checked, "agent-token.json": checked,
-		"keys-in-chip.json": func(t *testing.T, k shared) { keysInChip(t, b, whole.Whole[k.Identity], k) },
+		"keys-in-chip.json":  func(t *testing.T, k shared) { keysInChip(t, b, whole.Whole[k.Identity], k) },
+		"app-key-place.json": func(t *testing.T, k shared) { appKeyPlace(t, b, whole.Whole[k.Identity], k) },
 		"published-keys.json": func(t *testing.T, k shared) {
 			at := &server{published: published.Keys}
 			c := &Client{Keys: at}

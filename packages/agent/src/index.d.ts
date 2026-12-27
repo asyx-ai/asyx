@@ -22,18 +22,31 @@ import type { Transport } from '@asyx/mqtt-core';
  * - `unreachable`: Asyx cannot be reached or did not answer in time
  * - `bad_answer`: the answer does not fit the request; try again
  * - `folder_busy`: another asyx command is writing in ~/.asyx, or renewing the same certificate; try again
+ * - `agents_not_moved`: from removeApp: Asyx removed the app, but the files of an agent of it could not be moved here; call it again
  * - `refused`: any other refusal; `reason` and `message` are Asyx's own
  * - `key_try_again`: this Mac's chip, which keeps the computer's key, does not answer now; try again
  * - `key_run_setup`: the computer's key does not work on this Mac; run asyx setup
  * - `key_reinstall_asyx`: the asyx key helper is missing, does not start or is too old; install asyx again
+ * - `chip_not_available`: from createApp, renewApp and rekeyApp: the app's key is to be in the Mac's chip, and it cannot be there now (no
+ *   chip or no key helper, the chip fails, or ASYX_KEYS=file). Nothing was changed; `key: 'file'` gives it a key in a file
+ * - `key_in_other_place`: from createApp: this ref has an app here (`appId`) whose key is in the other place; renewApp with `key` moves it
+ * - `module_too_old`: the app's key is kept in a newer form than this program can read: upgrade the program. Nothing was asked or written
  */
 export type AsyxAgentErrorCode =
   | 'not_set_up' | 'not_approved' | 'agents_off' | 'no_plan' | 'limit_reached'
   | 'app_needed' | 'app_not_here' | 'ref_on_other_computer' | 'key_missing' | 'key_here' | 'app_stopped'
   | 'agent_not_here' | 'agent_stopped' | 'bad_slug' | 'slug_taken'
   | 'ticket_refused' | 'keys_unreachable'
-  | 'version_too_old' | 'unreachable' | 'bad_answer' | 'folder_busy' | 'refused'
-  | 'key_try_again' | 'key_run_setup' | 'key_reinstall_asyx';
+  | 'version_too_old' | 'unreachable' | 'bad_answer' | 'folder_busy' | 'agents_not_moved' | 'refused'
+  | 'key_try_again' | 'key_run_setup' | 'key_reinstall_asyx'
+  | 'chip_not_available' | 'key_in_other_place' | 'module_too_old';
+
+/**
+ * Where an app's key is kept, as its developer chooses: `'file'`, or `'chip'` for the Mac's Secure Enclave, through the asyx key helper.
+ * Who says nothing gets a file. A program that uses an app whose key is in the chip needs @asyx/agent 0.8.0 or later, or the Go module
+ * v0.5.0 or later; asyx cannot check the program.
+ */
+export type AppKeyPlace = 'file' | 'chip';
 
 /** The fixed kind of a refused ticket or token. A program compares this; the sentence is for people. */
 export type AsyxAgentKind =
@@ -135,8 +148,12 @@ export interface CreatedApp {
  * Makes an app that accepts agents, as asyx app create --accepts-agents does. `ref` is the program's own id for its installation:
  * the same ref on this computer gives the same app again and writes nothing new. Without `name` it takes the computer's name.
  * `acceptsAgents` must be true. Refusals are thrown as AsyxAgentError.
+ *
+ * `key` says where the app's key is kept; without it, in a file, on every computer. With `'chip'` the key is made in the chip before Asyx is
+ * asked: when it cannot be, the call is refused with `chip_not_available`, and no app is made. The choice is kept with the app. Called again
+ * for the same ref it moves no key: another `key` than the app's is refused with `key_in_other_place`.
  */
-export function createApp(options: CallOptions & { ref: string; name?: string; acceptsAgents: true }): Promise<CreatedApp>;
+export function createApp(options: CallOptions & { ref: string; name?: string; acceptsAgents: true; key?: AppKeyPlace }): Promise<CreatedApp>;
 
 export interface RemovedApp {
   id: string;
@@ -150,7 +167,11 @@ export interface RemovedApp {
 
 /**
  * Gives an app that accepts agents back to Asyx from its own computer, as asyx app remove does: Asyx marks it removed, stops its
- * certificate and its agents', and frees its ref; then its folder here is removed. After `unreachable` the folder stays; call it again.
+ * certificate and its agents', and frees its ref; then its folder here is removed, and the folders of its agents on this computer
+ * move to ~/.asyx/old/agents/<agentId>/, each with `removed.json`, which says `app_removed` and when. listAgents no longer gives those
+ * agents, and getToken, renewAgent and rekeyAgent refuse them with the reason `app_removed` without asking Asyx. After `unreachable`
+ * every folder stays; call it again, as after `agents_not_moved`. An agent made before its app has no app in its file here, so its folder
+ * stays until Asyx answers one of those three calls with that reason.
  */
 export function removeApp(appId: string, options?: Pick<CallOptions, 'home' | 'timeoutMs' | 'transport'>): Promise<RemovedApp>;
 
@@ -177,7 +198,7 @@ export interface ListedAgent extends CertificateDates {
 /** What a list takes: Asyx is asked only when a renewal was interrupted, to end it. */
 export type ListOptions = Pick<CallOptions, 'home' | 'timeoutMs' | 'transport'>;
 
-/** The agents kept on this computer, read from its files. A slug changed in the console since is not in them: currentAgents asks Asyx. */
+/** The agents kept on this computer, read from its files, without those moved to ~/.asyx/old/agents/ as removed. A slug changed in the console since is not in them: currentAgents asks Asyx. */
 export function listAgents(options?: ListOptions): Promise<ListedAgent[]>;
 
 /**
@@ -232,14 +253,18 @@ export interface RenewedCertificate {
  * the asyx key helper when it can (an agent whose key was in a file moves there; its old key file goes to ~/.asyx/old/agent-keys/), else
  * in a file. With ASYX_KEYS=file every key is in a file and the helper is not started. The new certificate is used at once, in
  * this call, and that ends the one before it. A refusal is thrown as AsyxAgentError and leaves the agent's key and certificate as they
- * were. Nothing renews by itself. When a call was interrupted, the next call of this package ends what it left.
+ * were; only `agent_removed` and `app_removed` move the agent's folder, as getToken says. Nothing renews by itself. When a call was interrupted, the next call of this package ends what it left.
  */
 export function renewAgent(agentId: string, options?: CallOptions): Promise<RenewedCertificate>;
 /**
- * The same for an app that accepts agents: its new key is made in the Mac's chip when it can (one whose key was in a file moves there;
- * its old key file goes to ~/.asyx/old/app-keys/), else in a file.
+ * The same for an app that accepts agents, its new key in the place its developer chose for it; for an app with no choice, the place its key
+ * is in now. `key` names another place, or the same: the new key is made there and the choice is kept. The app's id, ref, name, agents and
+ * return address stay the same, and a program that runs uses the new key at its next call. The key before it works until Asyx has the new one
+ * as the current one; an old key file then goes to ~/.asyx/old/app-keys/. When the call fails, the app has a key that works, in
+ * the place where it was; only when the answer to the new key's first use is lost may it be the new one. An exchange that was interrupted
+ * is ended by the next call of this package. Refused with `chip_not_available` before anything is asked or changed.
  */
-export function renewApp(appId: string, options?: CallOptions): Promise<RenewedCertificate>;
+export function renewApp(appId: string, options?: CallOptions & { key?: AppKeyPlace }): Promise<RenewedCertificate>;
 
 /**
  * Gives an agent whose key is missing on this computer a new key and certificate, under the same id. This computer asks, with its own
@@ -248,10 +273,12 @@ export function renewApp(appId: string, options?: CallOptions): Promise<RenewedC
  */
 export function rekeyAgent(agentId: string, options?: CallOptions): Promise<RenewedCertificate>;
 /**
- * The same for an app that accepts agents, its new key in the Mac's chip when it can. Its agents still belong to it. On a Mac where its
- * key in the chip does not work (restored or moved from another Mac) it is refused with `key_run_setup`: asyx setup gives it its new key.
+ * The same for an app that accepts agents, its new key in the place its developer chose for it, or in the one `key` names, which is then the
+ * choice kept. Its agents still belong to it. On a Mac where its key in the chip does not work (restored or moved from another Mac) it is
+ * refused with `key_run_setup`: asyx setup gives it its new key. There, and when the chip is not available, `key: 'file'` gives it one in a
+ * file. Refused with `chip_not_available` when the key is to be in the chip and cannot be.
  */
-export function rekeyApp(appId: string, options?: CallOptions): Promise<RenewedCertificate>;
+export function rekeyApp(appId: string, options?: CallOptions & { key?: AppKeyPlace }): Promise<RenewedCertificate>;
 
 /**
  * For asyx setup on a Mac whose keys do not work (restored or moved to another Mac): gives each agent of this computer whose key does
@@ -261,11 +288,12 @@ export function rekeyApp(appId: string, options?: CallOptions): Promise<RenewedC
  */
 export function newKeysForAgents(options?: CallOptions): Promise<Array<RenewedCertificate | { id: string; dir: string; error: { code: string; message: string } }>>;
 /**
- * The same for asyx setup and this computer's apps that accept agents, as rekeyApp does; a key in the chip that does not work is moved to
- * ~/.asyx/old/app-keys/<appId>/ first. With intoChip (the Mac's chip keeps keys now), an app whose key is in a file is renewed, as
- * renewApp does, so that its new key is made in the chip.
+ * The same for asyx setup and this computer's apps that accept agents, each new key in the place its developer chose; a key in the chip that
+ * does not work is moved to ~/.asyx/old/app-keys/<appId>/ when the new one is there. A key that works stays where it is. An app whose key is
+ * to be in the chip gets none while the chip is not available: its entry has the error `chip_not_available`, and rekeyApp with
+ * `key: 'file'` gives it one in a file.
  */
-export function newKeysForApps(options?: CallOptions & { intoChip?: boolean }): Promise<Array<RenewedCertificate | { id: string; dir: string; error: { code: string; message: string } }>>;
+export function newKeysForApps(options?: CallOptions):Promise<Array<RenewedCertificate | { id: string; dir: string; error: { code: string; message: string } }>>;
 
 /**
  * Asks Asyx one question as Onty, with Onty's own certificate: connects, asks, takes the answer and leaves. No connection stays
@@ -404,6 +432,10 @@ export interface GetTokenOptions extends CallOptions {
  *
  * A refusal is thrown as AsyxAgentError: `reason` is Asyx's fixed code (AgentTokenRefusal) and `message` Asyx's words. An agent
  * whose certificate Asyx has already stopped cannot ask, so there is no `reason` then and `code` is `agent_stopped`.
+ *
+ * When Asyx answers `agent_removed` or `app_removed`, here or to renewAgent or rekeyAgent, the agent's folder moves to
+ * ~/.asyx/old/agents/<agentId>/, with the reason and the time in `removed.json`. Each later getToken, renewAgent or
+ * rekeyAgent for that agent is refused with the same reason at once, without asking Asyx. Nothing is deleted.
  */
 export function getToken(agentId: string, options?: GetTokenOptions): Promise<AgentToken>;
 

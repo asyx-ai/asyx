@@ -180,7 +180,7 @@ func asked(t *testing.T, log string) (ops []string) {
 }
 
 // keysInChip plays a case of keys-in-chip.json: the identity of identity.json, with its key in the chip, and the helper as it says.
-func keysInChip(t *testing.T, b *broker.Broker, who wholeIdentity, k shared) {
+func keysInChip(t *testing.T, b *broker.Broker, who wholeIdentity, k shared) (log string) {
 	t.Setenv("ASYX_KEYS", "") // the case says the setting, whatever the test runs with
 	for name, value := range k.Setting {
 		t.Setenv(name, value)
@@ -189,7 +189,7 @@ func keysInChip(t *testing.T, b *broker.Broker, who wholeIdentity, k shared) {
 	if k.Helper != nil {
 		does = *k.Helper
 	}
-	log := withHelper(t, b, does)
+	log = withHelper(t, b, does)
 	c := &Client{Home: home(t, b, who, k.Change), Dial: b.Dial, WaitForAgents: -1}
 	c.now = goesOn(k.Time)
 	s := k.step
@@ -205,6 +205,31 @@ func keysInChip(t *testing.T, b *broker.Broker, who wholeIdentity, k shared) {
 			t.Errorf("the helper was asked %v; hello comes first", ops)
 		}
 	}
+	return log
+}
+
+// connects says how often the helper was asked to connect.
+func connects(t *testing.T, log string) (n int) {
+	for _, op := range asked(t, log) {
+		if op == "connect" {
+			n++
+		}
+	}
+	return n
+}
+
+// appKeyPlace plays a case of app-key-place.json: the form of an app's key, or the moments while its key goes to the other place. The
+// test broker takes only a connection whose key belongs to its certificate.
+func appKeyPlace(t *testing.T, b *broker.Broker, who wholeIdentity, k shared) {
+	if k.Steps == nil {
+		log := keysInChip(t, b, who, k)
+		if want := k.Expect.Through == "helper"; want != (connects(t, log) == 1) {
+			t.Errorf("the helper connected %d times; want %q", connects(t, log), k.Expect.Through)
+		}
+		return
+	}
+	t.Setenv("ASYX_KEYS", "")
+	renewal(t, b, who, k, withHelper(t, b, helperDoes{}))
 }
 
 // TestAgentKeyInChip: AgentToken with an agent's key in the chip goes through the helper, a child on its input and output: it renews

@@ -267,7 +267,7 @@ func (c *Client) ask(ctx context.Context, k *kind, id, command string, message m
 		if identity, err = c.identity(ctx, k, id); err != nil {
 			return nil, err
 		}
-		data, err := c.once(ctx, identity, command, question)
+		data, err := c.askWith(ctx, k, identity, command, question)
 		switch {
 		case err == nil && data["ok"] == true:
 			return data, nil
@@ -287,6 +287,20 @@ func (c *Client) ask(ctx context.Context, k *kind, id, command string, message m
 		}
 		sleep(ctx, againTime)
 	}
+}
+
+// askWith asks over one connection of the identity as it was read. When asyx has brought its key from the chip to a file since, the
+// helper no longer found the key and nothing was asked yet: the identity is read again, and its file is used.
+func (c *Client) askWith(ctx context.Context, k *kind, read *identity, command string, question map[string]any) (map[string]any, error) {
+	data, err := c.once(ctx, read, command, question)
+	if err == nil || err == errSilent || !read.key.chip || keyPlace(read.id, read.dir) != "file" {
+		return data, err
+	}
+	now, err := c.identity(ctx, k, read.id)
+	if err != nil {
+		return nil, err
+	}
+	return c.once(ctx, now, command, question)
 }
 
 func (c *Client) once(ctx context.Context, own *identity, command string, question map[string]any) (map[string]any, error) {

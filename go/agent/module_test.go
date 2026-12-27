@@ -6,6 +6,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
+	"net"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -327,5 +328,221 @@ func TestOnlyReads(t *testing.T) {
 	c.AskAsApp(ctx, who.ID, "token", nil)
 	if !reflect.DeepEqual(everyFile(t, dir), before) {
 		t.Error("a file was written, made or changed")
+	}
+}
+
+// moved does to an agent's folder what asyx and @asyx/agent do when Asyx removed the agent: the code goes in it, and then one rename.
+func moved(t *testing.T, home string, who wholeIdentity, code string) {
+	t.Helper()
+	folder, place := filepath.Join(home, ".asyx", who.Folder), removedPlace(home, who.ID)
+	err := errors.Join(os.WriteFile(filepath.Join(folder, "removed.json"), []byte(`{"code":"`+code+`","at":"2026-11-30T09:00:00.000Z"}`), 0o600),
+		os.MkdirAll(filepath.Dir(place), 0o700), os.Rename(folder, place))
+	if err != nil {
+		t.Error(err)
+	}
+}
+
+// says answers a question with this data.
+func says(data string) func(broker.Question) []broker.Answer {
+	return func(q broker.Question) []broker.Answer {
+		instance, _ := q.Message["instanceId"].(string)
+		return []broker.Answer{{Topic: own(q.ID) + "evt/ack", Payload: []byte(`{"type":"identity_ack","instanceId":"` + instance + `","data":` + data + `}`)}}
+	}
+}
+
+func tokenFor(id string, renewAt string) string {
+	return `{"ok":true,"agentId":"` + id + `","appId":"app_0A1B2C3D4E5F","token":"x","renewAt":"` + renewAt + `","expiresAt":"2100-01-02T00:00:00Z"}`
+}
+
+func isRemoved(t *testing.T, given AgentToken, err error, code string) {
+	t.Helper()
+	refusal, ok := errors.AsType[*Error](err)
+	if !ok || *refusal != (Error{Code: CodeRefused, Reason: code, Message: removedSays[code]}) || given != (AgentToken{}) {
+		t.Errorf("got %v, %#v; want refused with %s", given.Token != "", err, code)
+	}
+}
+
+var removals = []string{"agent_removed", "app_removed"}
+
+// An agent in the removed place is refused with its code and Asyx's words, with a network and without one, and Asyx hears nothing.
+func TestRemovedAgentIsNotAsked(t *testing.T) {
+	for _, code := range removals {
+		b, who, dir := brokerFor(t, "agent", "{}")
+		b.Next = func() broker.Step { return broker.Step{Answers: says(tokenFor(who.ID, "2100-01-01T00:00:00Z"))} }
+		reached := &Client{Home: dir, Dial: b.Dial, WaitForAgents: -1}
+		if _, err := reached.AgentToken(context.Background(), who.ID); err != nil { // and from now on it holds one
+			t.Fatal(err)
+		}
+		b.Seen()
+		moved(t, dir, who, code)
+		tried := 0
+		alone := &Client{Home: dir, WaitForAgents: -1, Dial: func(context.Context, string, string) (net.Conn, error) {
+			tried++
+			return nil, errors.New("no network")
+		}}
+		for _, c := range []*Client{reached, alone, {Home: dir, Dial: b.Dial}} {
+			for range 2 {
+				given, err := c.AgentToken(context.Background(), who.ID)
+				isRemoved(t, given, err, code)
+			}
+		}
+		if seen, _, _ := b.Seen(); len(seen) != 0 || tried != 0 {
+			t.Errorf("%d connections, %d tries without a network; want none", len(seen), tried)
+		}
+	}
+}
+
+// Whatever the removed place holds and whatever Asyx answers, every file and folder stays as it was.
+func TestRemovedPlaceIsOnlyRead(t *testing.T) {
+	ask := func(t *testing.T, c *Client, id, code string) {
+		t.Helper()
+		before := everyFile(t, c.Home)
+		given, err := c.AgentToken(context.Background(), id)
+		isRemoved(t, given, err, code)
+		if !reflect.DeepEqual(everyFile(t, c.Home), before) {
+			t.Error("a file or a folder was written, made, moved or changed")
+		}
+	}
+	for _, code := range removals {
+		// in the removed place, whole; then with its own folder there again; then with no code
+		b, who, dir := brokerFor(t, "agent", "{}")
+		moved(t, dir, who, code)
+		c := &Client{Home: dir, Dial: b.Dial, WaitForAgents: -1}
+		ask(t, c, who.ID, code)
+		write(t, b, filepath.Join(dir, ".asyx", who.Folder), who.ID, who.Files)
+		ask(t, c, who.ID, code)
+		if err := os.Remove(filepath.Join(removedPlace(dir, who.ID), "removed.json")); err != nil {
+			t.Fatal(err)
+		}
+		ask(t, c, who.ID, "agent_removed")
+		if seen, _, _ := b.Seen(); len(seen) != 0 {
+			t.Errorf("%d connections; want none, with no certificate of either folder", len(seen))
+		}
+
+		// not moved: Asyx says it, the folder stays, and each call asks again, with the agent's own certificate
+		b, who, dir = brokerFor(t, "agent", "{}")
+		b.Next = func() broker.Step {
+			return broker.Step{Answers: says(`{"ok":false,"error":"` + code + `","message":"` + removedSays[code] + `"}`)}
+		}
+		c = &Client{Home: dir, Dial: b.Dial, WaitForAgents: -1}
+		ask(t, c, who.ID, code)
+		ask(t, c, who.ID, code)
+		if seen, _, _ := b.Seen(); len(seen) != 2 {
+			t.Errorf("%d connections, want two: each call asks", len(seen))
+		}
+		b.Next = func() broker.Step { return broker.Step{At: "reach"} }
+		if _, err := c.AgentToken(context.Background(), who.ID); !isCode(err, CodeUnreachable) {
+			t.Errorf("without a network, before it has moved: %v", err)
+		}
+	}
+}
+
+// A folder there that may not be listed, or not be written to, is there all the same.
+func TestRemovedPlaceWithOtherRights(t *testing.T) {
+	for _, rights := range []os.FileMode{0o500, 0o300, 0o100} {
+		_, who, dir := brokerFor(t, "agent", "{}")
+		moved(t, dir, who, "app_removed")
+		place := removedPlace(dir, who.ID)
+		if err := os.Chmod(place, rights); err != nil {
+			t.Fatal(err)
+		}
+		given, err := (&Client{Home: dir}).AgentToken(context.Background(), who.ID)
+		isRemoved(t, given, err, "app_removed")
+		os.Chmod(place, 0o700) // so that it can be cleaned up
+	}
+}
+
+// An agent that moves while its token is asked for answers the code of the removed place, at whatever moment it moves.
+func TestAgentMovesWhileItIsAsked(t *testing.T) {
+	const ahead, over = "2100-01-01T00:00:00Z", "2020-01-01T00:00:00Z"
+	for _, code := range removals {
+		start := func(t *testing.T) (*broker.Broker, *Client, wholeIdentity, func()) {
+			b, who, dir := brokerFor(t, "agent", "{}")
+			return b, &Client{Home: dir, Dial: b.Dial, WaitForAgents: -1}, who, sync.OnceFunc(func() { moved(t, dir, who, code) })
+		}
+		removed := func(t *testing.T, c *Client, who wholeIdentity) {
+			t.Helper()
+			given, err := c.AgentToken(context.Background(), who.ID)
+			isRemoved(t, given, err, code)
+		}
+		t.Run(code+", before its files are read again for the next try", func(t *testing.T) {
+			b, c, who, move := start(t)
+			b.Next = func() broker.Step { return broker.Step{At: "connect", Does: "close"} }
+			c.WaitForAgents, c.OnWait = 5*time.Second, func(time.Duration) { move() }
+			removed(t, c, who)
+			if seen, _, _ := b.Seen(); len(seen) != 1 {
+				t.Errorf("%d connections, want the one before it moved", len(seen))
+			}
+		})
+		t.Run(code+", between the two readings of its files", func(t *testing.T) {
+			kept := betweenReads
+			defer func() { betweenReads = kept }()
+			b, c, who, move := start(t)
+			_, another, err := b.Identity(who.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(c.Home, ".asyx", who.Folder, "private.pem.key"), []byte(another), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			betweenReads = func(context.Context) { move() }
+			removed(t, c, who)
+		})
+		for name, data := range map[string]string{"gives a token": tokenFor("agent_0A1B2C3D4E5F", ahead), "refuses": `{"ok":false,"error":"agent_paused","message":"This agent is paused."}`} {
+			t.Run(code+", while Asyx "+name, func(t *testing.T) {
+				b, c, who, move := start(t)
+				b.Next = func() broker.Step {
+					return broker.Step{Answers: func(q broker.Question) []broker.Answer { move(); return says(data)(q) }}
+				}
+				removed(t, c, who)
+				removed(t, c, who) // and no token that came is held
+			})
+		}
+		t.Run(code+", while three callers share the question and one of them cancels", func(t *testing.T) {
+			b, c, who, move := start(t)
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			gone := make(chan struct{})
+			b.Next = func() broker.Step {
+				return broker.Step{Answers: func(q broker.Question) []broker.Answer {
+					move()
+					cancel()
+					<-gone
+					return says(tokenFor(who.ID, ahead))(q)
+				}}
+			}
+			var all sync.WaitGroup
+			all.Go(func() {
+				defer close(gone)
+				if _, err := c.AgentToken(ctx, who.ID); !errors.Is(err, context.Canceled) {
+					t.Errorf("the one who cancels: %v", err)
+				}
+			})
+			for { // the two others come while its question is on its way
+				c.mu.Lock()
+				on := len(c.asking) == 1
+				c.mu.Unlock()
+				if on {
+					break
+				}
+				time.Sleep(time.Millisecond)
+			}
+			for range 2 {
+				all.Go(func() { removed(t, c, who) })
+			}
+			all.Wait()
+			if seen, _, _ := b.Seen(); len(seen) != 1 {
+				t.Errorf("%d connections, want one", len(seen))
+			}
+		})
+		t.Run(code+", and no answer comes while a token is held", func(t *testing.T) {
+			b, c, who, move := start(t)
+			b.Next = func() broker.Step { return broker.Step{Answers: says(tokenFor(who.ID, over))} }
+			if _, err := c.AgentToken(context.Background(), who.ID); err != nil {
+				t.Fatal(err)
+			}
+			b.Next = func() broker.Step { move(); return broker.Step{At: "reach"} }
+			removed(t, c, who)
+		})
 	}
 }

@@ -5,9 +5,12 @@ import (
 	"fmt"
 )
 
-// form is the number of the message form this helper speaks (FORM.md). A change of the form after it is published is a new number,
-// never an edit of this one.
-const form = 1
+// form is the number of the newest message form this helper speaks (FORM.md); it speaks every form from 1 up to it. A change of a form
+// after it is published is a new number, never an edit of that form.
+const form = 2
+
+// signForm is the first form with the operation sign.
+const signForm = 2
 
 // The codes of FORM.md, each with its one sentence. The first three are the answers of "When a key does not work".
 const (
@@ -22,6 +25,7 @@ const (
 	codeNoCert       = "no_certificate"
 	codeUnreachable  = "unreachable"
 	codeBadMessage   = "bad_message"
+	codeNoKey        = "no_key" // since form 2
 )
 
 const (
@@ -37,6 +41,7 @@ const (
 	sayNoCert       = "This identity has no certificate to connect with."
 	sayUnreachable  = "AWS IoT cannot be reached now: try again."
 	sayBadMessage   = "The asyx key helper did not understand the message."
+	sayNoKey        = "This identity has no key in the chip."
 )
 
 // refusal is an answer with ok false: a code, its sentence, and for the helper's own error output why.

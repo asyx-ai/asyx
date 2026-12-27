@@ -50,10 +50,31 @@ time: AWS keeps one connection for it, and a second one closes the first.
 
 ### A key in a Mac's chip
 
-On a Mac, an agent's key, or the key of the app that accepts agents, may be in the Mac's Secure Enclave, as `asyx agent create` and
-`asyx app create --accepts-agents` make them. The module holds no chip code: it starts
+On a Mac, an agent's key, or the key of an app that accepts agents, may be in the Mac's Secure Enclave. `asyx agent create` puts an agent's
+key there when it can. An app's key is there when the app's developer asked for it with `--key chip`, or when asyx 0.19.0 or 0.20.0 made the app: those put it
+there without being asked, and it stays there until you run `asyx app renew <id> --key file`. The module holds no chip code: it starts
 asyx's key helper as a child and talks to it over the child's input and output, with no socket file, in the numbered form of
 [the contract](../agent-contract/README.md). With `ASYX_KEYS=file` it never starts the helper and reads every key from a file.
+
+### Where your app's key is kept
+
+You, the developer of the app, decide it:
+
+| Command | What it does |
+| --- | --- |
+| `asyx app create --ref <id> --accepts-agents` | the key is in a file, on every computer |
+| `asyx app create --ref <id> --accepts-agents --key chip` | the key is in the Mac's chip; without a chip it is refused with `chip_not_available`, and no app is made |
+| `asyx app renew <id> --key chip`, or `--key file` | a new key in the other place, for the same app |
+
+- **Use `--key chip` only when your program has this module at `v0.5.0` or later.** An older module reads an app's key only from a file, and
+  gives `key_missing` for one in the chip. `asyx` cannot check your program, so check it first.
+- **The choice is kept with the app.** Every later key goes to the same place until you ask for the other one.
+- **A program that is running needs no restart.** It uses the new key at its next call. A renewal that fails leaves a key that works, in
+  the place where it was. Only when the network is lost just as the new key is first used can `asyx app renew` fail with the new key already
+  in its place: the next `asyx` or `@asyx/agent` call then asks Asyx which key counts and keeps that one.
+- An `asyx` that does not know `--key` refuses the option, so look at `asyx --version` before you pass it.
+- When a later `asyx` keeps the key in a form this module does not know, each call made as the app gives `module_too_old`: build your program with a newer
+  version of this module.
 
 ## Ask as an Onty
 
@@ -264,6 +285,7 @@ func isStopped(err error) bool {
 | `app_not_here` | this Onty is not on this computer, or its files are not whole |
 | `agent_not_here` | this agent is not on this computer, or its files are not whole |
 | `key_missing` | the private key is missing or cannot be read |
+| `module_too_old` | the app's key is kept in a newer form than this module can read: build the program with a newer version |
 | `app_stopped` | AWS does not take the Onty's certificate: it or its computer was removed, or agents are off |
 | `agent_stopped` | AWS does not take the agent's certificate: it is paused, it, its Onty or its computer was removed, or agents are off |
 | `unreachable` | no network, or no answer in time |
@@ -279,6 +301,42 @@ func isStopped(err error) bool {
 | `key_run_setup` | this key does not work on this Mac: run `asyx setup` |
 | `key_reinstall_asyx` | the asyx key helper is missing, does not start or is too old: install asyx again |
 | `refused` | Asyx refused for another reason: read `Reason` |
+
+### An agent that was removed
+
+When Asyx has removed an agent, alone or with its app, and says so, `AgentToken` gives `refused`, and `Reason` says which: `agent_removed`
+or `app_removed`. A removal is for good, so a program can stop using the agent then.
+
+The `asyx` command and `@asyx/agent` move the folder of a removed agent to `~/.asyx/old/agents/<id>/`, the removed place, with the code in it.
+The module looks there first and answers that code without asking Asyx. So **the answer is the same without a network, but only for an
+agent that is already in the removed place**. Until its folder has moved it is as any other agent:
+
+- a token that is held is given again, as long as it would be otherwise;
+- when Asyx is asked and its certificate is already off, the call gives `agent_stopped`, which does not say whether it was removed;
+- a call without a network, and with no token held, gives `unreachable`.
+
+The module only reads: it never moves the folder itself, also not when Asyx tells it of the removal. Then the next call asks Asyx again. A
+program that must remember a removal keeps its own record of it.
+
+`asyx app remove` deletes the removed app's own folder. So a call signed as that app, such as `AskAsApp` or `StartSignIn`, gives
+`app_not_here`, while an agent of the app gives `refused` with `app_removed`.
+
+```go
+package onty
+
+import (
+	"errors"
+
+	"asyx.ai/agent"
+)
+
+func isRemoved(err error) bool {
+	refusal, ok := errors.AsType[*agent.Error](err)
+	return ok && refusal.Code == agent.CodeRefused && (refusal.Reason == "agent_removed" || refusal.Reason == "app_removed")
+}
+```
+
+### The kind of a refused ticket or token
 
 A refused ticket or token also carries `Kind`. A program compares `Kind`; the sentence is for people. The kinds are `not_a_ticket`, `not_a_token`, `key_not_published`, `signature_wrong`, `issuer_wrong`, `not_for_a_person`, `not_for_an_agent`, `other_onty`, `other_account`, `other_sign_in`, `life_wrong`, `from_the_future`, `ended` and `person_incomplete`. Any other code has an empty `Kind`.
 

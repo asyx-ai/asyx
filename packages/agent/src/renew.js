@@ -8,8 +8,10 @@ const { readComputer } = require('./computer.js');
 const { makeKeyAndRequest, requestFor, fits, pairIn, putPair, putCertThenKey, putCert, removeAside, keyIn, writeKey, sameKey, filledKey, identityWith, keyStorageOfKey, chipKeyWorks, setChipKeyAside } = require('./keys.js');
 const { openLink, askOnce, sleep } = require('./connection.js');
 const { inTurn } = require('./turns.js');
+const { checkForm, formIn, formAfter, placeOf, writeForm, FORM_OF } = require('./app-key.js');
 const { AGENT, connectsAs, keptHere, usable, hasKey, taken, askedBy } = require('./create.js');
 const { problem, refusalFrom } = require('./errors.js');
+const { forAgent, removedCode } = require('./removed.js');
 const TIMEOUT_MS = 90_000;
 const WAIT_MS = 20_000;
 const ANSWER_MS = 20_000;
@@ -28,6 +30,18 @@ catch {
     return null;
 } };
 const keep = (dir, state) => writeSafely(path.join(dir, STATE), `${JSON.stringify(state, null, 2)}\n`);
+function putFixed(dir, which) {
+    const pair = pairIn(dir, which);
+    const forms = stateIn(dir)?.forms;
+    putPair(dir, pair, '', () => { if (forms)
+        writeForm(dir, forms[which] ?? null);
+    else if (formIn(dir) !== null)
+        writeForm(dir, FORM_OF[keyStorageOfKey(pair.key)]); });
+}
+function putBack(dir) {
+    const state = stateIn(dir);
+    return { ...state, ...(state?.forms && keyStorageOfKey(keyIn(dir, 'new-')) !== keyStorageOfKey(keyIn(dir, 'old-')) ? { back: true } : {}) };
+}
 function clean(dir) {
     if (fs.existsSync(path.join(dir, STATE)))
         keep(dir, { step: 'aside', asking: null });
@@ -76,12 +90,35 @@ async function isCurrent(own, which, { transport, deadline, waitMs, stopped }) {
 }
 async function decide(own, change, { sent, ...o }) {
     const { dir } = own;
-    const end = (which) => change(() => { putPair(dir, pairIn(dir, which)); clean(dir); });
+    const end = (which) => change(() => { putFixed(dir, which); clean(dir); });
     const later = (which) => change(() => { if (which)
-        putPair(dir, pairIn(dir, which)); keep(dir, { ...stateIn(dir), asking: null }); });
+        putFixed(dir, which); keep(dir, { ...(which === 'old-' ? putBack(dir) : stateIn(dir)), asking: null }); });
+    if (stateIn(dir)?.back) {
+        const kept = await isCurrent(own, 'old-', { ...o, waitMs: 0 });
+        if (kept.current) {
+            if (stateIn(dir)?.until > Date.now())
+                later('old-');
+            else
+                end('old-');
+            return;
+        }
+        if (!kept.refused)
+            throw kept.error;
+    }
     const fresh = await isCurrent(own, 'new-', { ...o, deadline: o.deadline - Math.min(ANSWER_MS, (o.deadline - Date.now()) / 3) });
     if (fresh.current) {
-        end('new-');
+        const ofAnApp = Boolean(stateIn(dir)?.forms);
+        try {
+            end('new-');
+        }
+        catch (e) {
+            if (!ofAnApp || !fits(pairIn(dir)) || (keyIn(dir, 'new-') && !sameKey(keyIn(dir), keyIn(dir, 'new-'))))
+                throw e;
+            try {
+                change(() => keep(dir, { ...stateIn(dir), asking: null }));
+            }
+            catch { }
+        }
         return;
     }
     const before = await isCurrent(own, 'old-', { ...o, waitMs: 0 });
@@ -99,6 +136,14 @@ const ownFiles = (id, dir) => ({ id, dir, endpoint: JSON.parse(fs.readFileSync(p
 async function settleOne(kind, { id, dir, kept }, { home, transport, deadline }) {
     if (kept.status !== 'active' || !fs.existsSync(path.join(dir, STATE)))
         return;
+    if (kind.keyChoice) {
+        try {
+            checkForm(id, dir);
+        }
+        catch {
+            return;
+        }
+    }
     const asking = askedBy(Math.min(deadline, Date.now() + SETTLE_MS) + ANSWER_MS);
     const change = holdOn(dir, home, asking);
     let claimed = false;
@@ -122,8 +167,8 @@ async function settleOne(kind, { id, dir, kept }, { home, transport, deadline })
             if (!fits(fresh) || !fits(old))
                 return false;
             if (!fits(now))
-                putPair(dir, old);
-            keep(dir, { step: 'moved', until: Number(state.until) || (stateIn(dir) ? 0 : Date.now() + BOTH_MS + OFF_MS), asking });
+                putFixed(dir, 'old-');
+            keep(dir, { ...state, step: 'moved', until: Number(state.until) || (stateIn(dir) ? 0 : Date.now() + BOTH_MS + OFF_MS), asking });
             return true;
         }, { dir: asyxFolder(home) });
         if (claimed)
@@ -153,9 +198,17 @@ function certificateIn(kind, id, key, data) {
         throw problem('bad_answer');
     return cert;
 }
-async function renew(kind, id, { home = os.homedir(), timeoutMs = TIMEOUT_MS, waitForAgentsMs = WAIT_MS, onWait, transport, intoChipOnly = false } = {}) {
+const removedOr = (kind, id, home, run) => (kind === AGENT ? forAgent(id, home, run) : run());
+const renew = async (kind, id, { home = os.homedir(), ...options } = {}) => removedOr(kind, id, home, () => renewHere(kind, id, { home, ...options }));
+async function renewHere(kind, id, { home = os.homedir(), timeoutMs = TIMEOUT_MS, waitForAgentsMs = WAIT_MS, onWait, transport, place } = {}) {
     const deadline = Date.now() + timeoutMs;
     return inTurn(home, id, { deadline, noAnswer: 'no_answer_asked' }, async () => {
+        const goesTo = () => { const { certPath } = connectsAs(kind, id, home); return kind.keyChoice ? place ?? placeOf(path.dirname(certPath)) : undefined; };
+        let made = null;
+        const make = async (to) => { if (!made || made.to !== to)
+            made = { to, ...(await makeKeyAndRequest(id, path.dirname(connectsAs(kind, id, home).certPath), to)) }; };
+        if (kind.keyChoice && goesTo() === 'enclave')
+            await make('enclave');
         await settle(kind, { home, transport, deadline }, id);
         const { endpoint, caPath, certPath } = connectsAs(kind, id, home);
         const dir = path.dirname(certPath);
@@ -165,9 +218,7 @@ async function renew(kind, id, { home = os.homedir(), timeoutMs = TIMEOUT_MS, wa
             if (!here.current)
                 throw here.error;
         }
-        const made = await makeKeyAndRequest(id, dir);
-        if (intoChipOnly && keyStorageOfKey(made.key) !== 'enclave')
-            return null;
+        await make(goesTo());
         const asking = askedBy(deadline + ANSWER_MS);
         const change = holdOn(dir, home, asking);
         const again = withFolderLock(() => {
@@ -176,7 +227,8 @@ async function renew(kind, id, { home = os.homedir(), timeoutMs = TIMEOUT_MS, wa
                 throw problem('renewal_running');
             if (left?.step === 'moved') {
                 keep(dir, { ...left, asking });
-                return pairIn(dir, 'new-').key;
+                const waiting = pairIn(dir, 'new-').key;
+                return kind.keyChoice && keyStorageOfKey(waiting) !== made.to ? null : waiting;
             }
             clean(dir);
             keep(dir, { step: 'aside', asking });
@@ -185,6 +237,7 @@ async function renew(kind, id, { home = os.homedir(), timeoutMs = TIMEOUT_MS, wa
         }, { dir: asyxFolder(home) });
         const key = again ?? made.key;
         let cert;
+        let moving = false;
         try {
             const csrPem = filledKey(again) ? await requestFor(id, again, dir) : made.csrPem;
             const data = await askAs(own, '', 'renew', { csrPem, key_storage: keyStorageOfKey(key) }, { transport, deadline: Math.min(deadline, Date.now() + waitForAgentsMs + ANSWER_MS), waitMs: waitForAgentsMs, onWait, stopped: kind.stopped });
@@ -197,9 +250,13 @@ async function renew(kind, id, { home = os.homedir(), timeoutMs = TIMEOUT_MS, wa
                 putPair(dir, pairIn(dir), 'old-');
                 if (!fits(pairIn(dir, 'old-')))
                     throw problem('bad_answer');
+                if (!sameKey(keyIn(dir, 'new-'), key))
+                    writeKey(dir, key, 'new-');
                 putCert(dir, cert, 'new-');
-                keep(dir, { step: 'moved', until: Math.max(Date.parse(data.pendingUntil) || 0, Date.now() + BOTH_MS) + OFF_MS, asking });
-                putPair(dir, { key, cert });
+                const forms = kind.keyChoice ? { forms: { 'old-': formIn(dir), 'new-': formAfter(dir, made.to, place) } } : {};
+                keep(dir, { step: 'moved', until: Math.max(Date.parse(data.pendingUntil) || 0, Date.now() + BOTH_MS) + OFF_MS, ...forms, asking });
+                moving = true;
+                putFixed(dir, 'new-');
             });
             if (!moved)
                 throw problem('renewal_running');
@@ -212,9 +269,11 @@ async function renew(kind, id, { home = os.homedir(), timeoutMs = TIMEOUT_MS, wa
                         clean(dir);
                         return;
                     }
-                    if (!fits(pairIn(dir)))
-                        putPair(dir, pairIn(dir, 'old-'));
-                    keep(dir, { ...now, asking: null });
+                    if (moving)
+                        keep(dir, putBack(dir));
+                    if (moving || !fits(pairIn(dir)))
+                        putFixed(dir, 'old-');
+                    keep(dir, { ...stateIn(dir), asking: null });
                 });
             }
             catch { }
@@ -224,7 +283,8 @@ async function renew(kind, id, { home = os.homedir(), timeoutMs = TIMEOUT_MS, wa
         return { id, dir, ...datesIn(cert) };
     });
 }
-async function rekey(kind, id, { home = os.homedir(), timeoutMs = TIMEOUT_MS, waitForAgentsMs = WAIT_MS, onWait, transport } = {}) {
+const rekey = async (kind, id, { home = os.homedir(), ...options } = {}) => removedOr(kind, id, home, () => rekeyHere(kind, id, { home, ...options }));
+async function rekeyHere(kind, id, { home = os.homedir(), timeoutMs = TIMEOUT_MS, waitForAgentsMs = WAIT_MS, onWait, transport, place, lostInChip = false } = {}) {
     const deadline = Date.now() + timeoutMs;
     return inTurn(home, id, { deadline, noAnswer: 'no_answer_asked' }, async () => {
         const computer = readComputer(home);
@@ -237,14 +297,18 @@ async function rekey(kind, id, { home = os.homedir(), timeoutMs = TIMEOUT_MS, wa
         if (!found)
             throw problem(kind.lacks.identity);
         const { dir } = found;
-        if (hasKey(dir) && stateIn(dir)?.step !== 'new_key')
+        if (kind.keyChoice)
+            checkForm(id, dir);
+        if (hasKey(dir) && !lostInChip && stateIn(dir)?.step !== 'new_key')
             throw problem(kind.lacks.nothing);
         if (!['manifest.json', 'AmazonRootCA1.pem'].every((name) => usable(dir, name)))
             throw problem(kind.lacks.files);
+        const to = kind.keyChoice ? place ?? placeOf(dir) : undefined;
+        const first = to === 'enclave' ? await makeKeyAndRequest(id, dir, to) : null;
         const open = (waitMs) => openLink(computer, { transport, deadline, waitForAgentsMs: waitMs, onWait });
         let link = await open(waitForAgentsMs);
         try {
-            const made = await makeKeyAndRequest(id, dir);
+            const made = first ?? await makeKeyAndRequest(id, dir, to);
             const asking = askedBy(deadline + ANSWER_MS);
             const change = holdOn(dir, home, asking);
             const { key, again } = withFolderLock(() => {
@@ -252,7 +316,7 @@ async function rekey(kind, id, { home = os.homedir(), timeoutMs = TIMEOUT_MS, wa
                 const before = left?.step === 'new_key' ? keyIn(dir, 'new-') : null;
                 if (left && taken(left))
                     throw problem('renewal_running');
-                if (filledKey(before)) {
+                if (filledKey(before) && (!kind.keyChoice || keyStorageOfKey(before) === to)) {
                     keep(dir, { ...left, asking });
                     return { key: before, again: true };
                 }
@@ -270,7 +334,13 @@ async function rekey(kind, id, { home = os.homedir(), timeoutMs = TIMEOUT_MS, wa
                     if (data?.ok === true) {
                         mayBeMade = true;
                         const cert = certificateIn(kind, id, key, data);
-                        if (!change(() => { putCertThenKey(dir, { key, cert }); clean(dir); }))
+                        if (!change(() => {
+                            if (lostInChip)
+                                setChipKeyAside(dir);
+                            putCertThenKey(dir, { key, cert }, () => { if (kind.keyChoice)
+                                writeForm(dir, formAfter(dir, to, place)); });
+                            clean(dir);
+                        }))
                             throw problem('renewal_running');
                         return { id, dir, ...datesIn(cert) };
                     }
@@ -306,13 +376,13 @@ async function rekey(kind, id, { home = os.homedir(), timeoutMs = TIMEOUT_MS, wa
 async function listAgents({ home = os.homedir(), timeoutMs = SETTLE_MS, transport } = {}) {
     await settle(AGENT, { home, transport, deadline: Date.now() + timeoutMs });
     const { id: computerId } = readComputer(home);
-    return keptHere(AGENT, home).filter(({ kept }) => !computerId || kept.computerId === computerId).map(({ id, dir, kept }) => ({
+    return keptHere(AGENT, home).filter(({ id, kept }) => (!computerId || kept.computerId === computerId) && !removedCode(id, home)).map(({ id, dir, kept }) => ({
         id, name: kept.name ?? null, slug: kept.slug ?? null, state: kept.status === 'active' ? 'made' : 'not_finished', computerId: kept.computerId, dir, ...(kept.appId ? { appId: kept.appId } : {}), ...certificateDates(id, { home }),
     }));
 }
 const renewAgent = async (agentId, options) => renew(AGENT, agentId, options);
 const rekeyAgent = async (agentId, options) => rekey(AGENT, agentId, options);
-async function newKeysFor(kind, { home = os.homedir(), intoChip = false, ...options } = {}) {
+async function newKeysFor(kind, { home = os.homedir(), ...options } = {}, give) {
     const computer = readComputer(home);
     if (!computer.setUp)
         throw problem('not_set_up');
@@ -321,18 +391,9 @@ async function newKeysFor(kind, { home = os.homedir(), intoChip = false, ...opti
         if (kept.status !== 'active' || kept.computerId !== computer.id)
             continue;
         try {
-            const works = await chipKeyWorks(id, dir);
-            if (works === true)
-                continue;
-            if (works === null && hasKey(dir)) {
-                const moved = intoChip ? await renew(kind, id, { home, ...options, intoChipOnly: true }) : null;
-                if (moved)
-                    done.push(moved);
-                continue;
-            }
-            if (works === false)
-                setChipKeyAside(dir);
-            done.push(await rekey(kind, id, { home, ...options }));
+            const got = await give(id, dir, { home, ...options });
+            if (got)
+                done.push(got);
         }
         catch (e) {
             done.push({ id, dir, error: { code: e.code, message: e.message } });
@@ -340,5 +401,12 @@ async function newKeysFor(kind, { home = os.homedir(), intoChip = false, ...opti
     }
     return done;
 }
-const newKeysForAgents = async (options) => newKeysFor(AGENT, options);
+const newKeysForAgents = async (options) => newKeysFor(AGENT, options, async (id, dir, o) => {
+    const works = await chipKeyWorks(id, dir);
+    if (works === true || (works === null && hasKey(dir)))
+        return null;
+    if (works === false)
+        setChipKeyAside(dir);
+    return rekey(AGENT, id, o);
+});
 module.exports = { renew, rekey, settle, certificateDates, listAgents, renewAgent, rekeyAgent, newKeysFor, newKeysForAgents, SETTLE_MS };

@@ -73,6 +73,9 @@ type request struct {
 // AgentToken gives the agent's token for its Onty. It is held in memory and given again until its RenewAt; then Asyx is asked for a new
 // one, with the agent's own certificate. When Asyx cannot be reached, the held one is given until it ends. Calls for one agent at the
 // same time share one question, which has the time and the usage of the first; a caller who cancels leaves it to the others.
+//
+// An agent that asyx or @asyx/agent has moved to the removed place is refused at once, without asking Asyx: CodeRefused, with
+// "agent_removed" or "app_removed" as the Reason.
 func (c *Client) AgentToken(ctx context.Context, agentID string, options ...TokenOption) (AgentToken, error) {
 	var with tokenOptions
 	for _, option := range options {
@@ -83,9 +86,28 @@ func (c *Client) AgentToken(ctx context.Context, agentID string, options ...Toke
 			return AgentToken{}, err
 		}
 	}
+	key := c.home() + "\x00" + agentID
+	refusal := c.removed(agentID)
+	if refusal == nil {
+		given, err := c.heldOrNew(ctx, key, agentID, with.usage)
+		if errors.Is(err, context.Canceled) {
+			return AgentToken{}, err
+		}
+		// once more: the folder may have moved meanwhile, and then what came is of no use
+		if refusal = c.removed(agentID); refusal == nil {
+			return given, err
+		}
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(c.held, key)
+	return AgentToken{}, refusal
+}
+
+// heldOrNew gives the token that is held, or asks for a new one.
+func (c *Client) heldOrNew(ctx context.Context, key, agentID string, usage *Usage) (AgentToken, error) {
 	ctx, cancel := withEnd(ctx)
 	defer cancel()
-	key := c.home() + "\x00" + agentID
 	c.mu.Lock()
 	var r *request
 	for {
@@ -116,7 +138,7 @@ func (c *Client) AgentToken(ctx context.Context, agentID string, options ...Toke
 			c.asking, c.held = map[string]*request{}, map[string]AgentToken{}
 		}
 		c.asking[key] = r
-		go c.renew(context.WithoutCancel(ctx), key, agentID, with.usage, r)
+		go c.renew(context.WithoutCancel(ctx), key, agentID, usage, r)
 	}
 	c.mu.Unlock()
 

@@ -1,0 +1,2102 @@
+{
+  "about": "The form of an app's key, and the exchange of its key between a file and the Mac's chip (README, section 1). The identity is that of identity.json, with the change; helper says what the key helper does, as in keys-in-chip.json. A case with steps is read as in renewal.json: a step's change is laid over the files of the step before it, and secondReading comes between its first and its second reading. through in expect says how the server was reached: file, by the library with a key in a file, or helper.",
+  "messageForm": 1,
+  "cases": [
+    {
+      "name": "form 1: the key is in a file",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "onty",
+      "change": {
+        "app.json": {
+          "json": {
+            "appId": "app_0A1B2C3D4E5F",
+            "status": "active",
+            "name": "Home",
+            "acceptsAgents": true,
+            "ref": "onty-1",
+            "computerId": "cli_0123456789AB",
+            "createdAt": "2026-11-01T08:00:00.000Z",
+            "keyForm": 1
+          }
+        }
+      },
+      "helper": {
+        "started": false
+      },
+      "call": {
+        "ask_as_onty": {
+          "id": "app_0A1B2C3D4E5F",
+          "command": "return_address",
+          "message": {
+            "returnAddress": "http://onty.localhost:3070/signin/return"
+          }
+        }
+      },
+      "connections": [
+        {
+          "answers": [
+            {
+              "to": "this request",
+              "data": {
+                "op": "app_return_address",
+                "ok": true,
+                "appId": "app_0A1B2C3D4E5F",
+                "returnAddress": "http://onty.localhost:3070/signin/return"
+              }
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "result": {
+          "op": "app_return_address",
+          "ok": true,
+          "appId": "app_0A1B2C3D4E5F",
+          "returnAddress": "http://onty.localhost:3070/signin/return"
+        },
+        "certificate": "own",
+        "through": "file"
+      }
+    },
+    {
+      "name": "form 2: the key is in the Mac's chip",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "onty",
+      "change": {
+        "app.json": {
+          "json": {
+            "appId": "app_0A1B2C3D4E5F",
+            "status": "active",
+            "name": "Home",
+            "acceptsAgents": true,
+            "ref": "onty-1",
+            "computerId": "cli_0123456789AB",
+            "createdAt": "2026-11-01T08:00:00.000Z",
+            "keyForm": 2
+          }
+        },
+        "private.pem.key": null,
+        "enclave-key.ref": {
+          "key": "own"
+        },
+        "enclave-key.pub": {
+          "public": "own"
+        }
+      },
+      "helper": {},
+      "call": {
+        "ask_as_onty": {
+          "id": "app_0A1B2C3D4E5F",
+          "command": "return_address",
+          "message": {
+            "returnAddress": "http://onty.localhost:3070/signin/return"
+          }
+        }
+      },
+      "connections": [
+        {
+          "answers": [
+            {
+              "to": "this request",
+              "data": {
+                "op": "app_return_address",
+                "ok": true,
+                "appId": "app_0A1B2C3D4E5F",
+                "returnAddress": "http://onty.localhost:3070/signin/return"
+              }
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "result": {
+          "op": "app_return_address",
+          "ok": true,
+          "appId": "app_0A1B2C3D4E5F",
+          "returnAddress": "http://onty.localhost:3070/signin/return"
+        },
+        "certificate": "own",
+        "through": "helper"
+      }
+    },
+    {
+      "name": "no form: a key in a file is read as before",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "onty",
+      "change": {},
+      "helper": {
+        "started": false
+      },
+      "call": {
+        "ask_as_onty": {
+          "id": "app_0A1B2C3D4E5F",
+          "command": "return_address",
+          "message": {
+            "returnAddress": "http://onty.localhost:3070/signin/return"
+          }
+        }
+      },
+      "connections": [
+        {
+          "answers": [
+            {
+              "to": "this request",
+              "data": {
+                "op": "app_return_address",
+                "ok": true,
+                "appId": "app_0A1B2C3D4E5F",
+                "returnAddress": "http://onty.localhost:3070/signin/return"
+              }
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "result": {
+          "op": "app_return_address",
+          "ok": true,
+          "appId": "app_0A1B2C3D4E5F",
+          "returnAddress": "http://onty.localhost:3070/signin/return"
+        },
+        "certificate": "own",
+        "through": "file"
+      }
+    },
+    {
+      "name": "no form: a key in the Mac's chip is read as before",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "onty",
+      "change": {
+        "private.pem.key": null,
+        "enclave-key.ref": {
+          "key": "own"
+        },
+        "enclave-key.pub": {
+          "public": "own"
+        }
+      },
+      "helper": {},
+      "call": {
+        "ask_as_onty": {
+          "id": "app_0A1B2C3D4E5F",
+          "command": "return_address",
+          "message": {
+            "returnAddress": "http://onty.localhost:3070/signin/return"
+          }
+        }
+      },
+      "connections": [
+        {
+          "answers": [
+            {
+              "to": "this request",
+              "data": {
+                "op": "app_return_address",
+                "ok": true,
+                "appId": "app_0A1B2C3D4E5F",
+                "returnAddress": "http://onty.localhost:3070/signin/return"
+              }
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "result": {
+          "op": "app_return_address",
+          "ok": true,
+          "appId": "app_0A1B2C3D4E5F",
+          "returnAddress": "http://onty.localhost:3070/signin/return"
+        },
+        "certificate": "own",
+        "through": "helper"
+      }
+    },
+    {
+      "name": "a form that is no number counts as none",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "onty",
+      "change": {
+        "app.json": {
+          "json": {
+            "appId": "app_0A1B2C3D4E5F",
+            "status": "active",
+            "name": "Home",
+            "acceptsAgents": true,
+            "ref": "onty-1",
+            "computerId": "cli_0123456789AB",
+            "createdAt": "2026-11-01T08:00:00.000Z",
+            "keyForm": "3"
+          }
+        }
+      },
+      "helper": {
+        "started": false
+      },
+      "call": {
+        "ask_as_onty": {
+          "id": "app_0A1B2C3D4E5F",
+          "command": "return_address",
+          "message": {
+            "returnAddress": "http://onty.localhost:3070/signin/return"
+          }
+        }
+      },
+      "connections": [
+        {
+          "answers": [
+            {
+              "to": "this request",
+              "data": {
+                "op": "app_return_address",
+                "ok": true,
+                "appId": "app_0A1B2C3D4E5F",
+                "returnAddress": "http://onty.localhost:3070/signin/return"
+              }
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "result": {
+          "op": "app_return_address",
+          "ok": true,
+          "appId": "app_0A1B2C3D4E5F",
+          "returnAddress": "http://onty.localhost:3070/signin/return"
+        },
+        "certificate": "own",
+        "through": "file"
+      }
+    },
+    {
+      "name": "form 1 and a key in the chip alone: the files say which key is used",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "onty",
+      "change": {
+        "app.json": {
+          "json": {
+            "appId": "app_0A1B2C3D4E5F",
+            "status": "active",
+            "name": "Home",
+            "acceptsAgents": true,
+            "ref": "onty-1",
+            "computerId": "cli_0123456789AB",
+            "createdAt": "2026-11-01T08:00:00.000Z",
+            "keyForm": 1
+          }
+        },
+        "private.pem.key": null,
+        "enclave-key.ref": {
+          "key": "own"
+        },
+        "enclave-key.pub": {
+          "public": "own"
+        }
+      },
+      "helper": {},
+      "call": {
+        "ask_as_onty": {
+          "id": "app_0A1B2C3D4E5F",
+          "command": "return_address",
+          "message": {
+            "returnAddress": "http://onty.localhost:3070/signin/return"
+          }
+        }
+      },
+      "connections": [
+        {
+          "answers": [
+            {
+              "to": "this request",
+              "data": {
+                "op": "app_return_address",
+                "ok": true,
+                "appId": "app_0A1B2C3D4E5F",
+                "returnAddress": "http://onty.localhost:3070/signin/return"
+              }
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "result": {
+          "op": "app_return_address",
+          "ok": true,
+          "appId": "app_0A1B2C3D4E5F",
+          "returnAddress": "http://onty.localhost:3070/signin/return"
+        },
+        "certificate": "own",
+        "through": "helper"
+      }
+    },
+    {
+      "name": "form 2 and a key file: the files say which key is used",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "onty",
+      "change": {
+        "app.json": {
+          "json": {
+            "appId": "app_0A1B2C3D4E5F",
+            "status": "active",
+            "name": "Home",
+            "acceptsAgents": true,
+            "ref": "onty-1",
+            "computerId": "cli_0123456789AB",
+            "createdAt": "2026-11-01T08:00:00.000Z",
+            "keyForm": 2
+          }
+        },
+        "enclave-key.ref": {
+          "key": "another"
+        },
+        "enclave-key.pub": {
+          "public": "another"
+        }
+      },
+      "helper": {
+        "started": false
+      },
+      "call": {
+        "ask_as_onty": {
+          "id": "app_0A1B2C3D4E5F",
+          "command": "return_address",
+          "message": {
+            "returnAddress": "http://onty.localhost:3070/signin/return"
+          }
+        }
+      },
+      "connections": [
+        {
+          "answers": [
+            {
+              "to": "this request",
+              "data": {
+                "op": "app_return_address",
+                "ok": true,
+                "appId": "app_0A1B2C3D4E5F",
+                "returnAddress": "http://onty.localhost:3070/signin/return"
+              }
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "result": {
+          "op": "app_return_address",
+          "ok": true,
+          "appId": "app_0A1B2C3D4E5F",
+          "returnAddress": "http://onty.localhost:3070/signin/return"
+        },
+        "certificate": "own",
+        "through": "file"
+      }
+    },
+    {
+      "name": "form 3, with a key in a file: the program is too old",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "onty",
+      "change": {
+        "app.json": {
+          "json": {
+            "appId": "app_0A1B2C3D4E5F",
+            "status": "active",
+            "name": "Home",
+            "acceptsAgents": true,
+            "ref": "onty-1",
+            "computerId": "cli_0123456789AB",
+            "createdAt": "2026-11-01T08:00:00.000Z",
+            "keyForm": 3
+          }
+        }
+      },
+      "helper": {
+        "started": false
+      },
+      "call": {
+        "ask_as_onty": {
+          "id": "app_0A1B2C3D4E5F",
+          "command": "return_address",
+          "message": {
+            "returnAddress": "http://onty.localhost:3070/signin/return"
+          }
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "module_too_old",
+          "words": "This app's key is kept in a newer form than this program can read: upgrade the program."
+        }
+      }
+    },
+    {
+      "name": "form 3, with a key in the chip: the program is too old, and the helper is not started",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "onty",
+      "change": {
+        "app.json": {
+          "json": {
+            "appId": "app_0A1B2C3D4E5F",
+            "status": "active",
+            "name": "Home",
+            "acceptsAgents": true,
+            "ref": "onty-1",
+            "computerId": "cli_0123456789AB",
+            "createdAt": "2026-11-01T08:00:00.000Z",
+            "keyForm": 3
+          }
+        },
+        "private.pem.key": null,
+        "enclave-key.ref": {
+          "key": "own"
+        },
+        "enclave-key.pub": {
+          "public": "own"
+        }
+      },
+      "helper": {
+        "started": false
+      },
+      "call": {
+        "ask_as_onty": {
+          "id": "app_0A1B2C3D4E5F",
+          "command": "return_address",
+          "message": {
+            "returnAddress": "http://onty.localhost:3070/signin/return"
+          }
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "module_too_old",
+          "words": "This app's key is kept in a newer form than this program can read: upgrade the program."
+        }
+      }
+    },
+    {
+      "name": "form 3 and no key: too old is said before the key is looked for",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "onty",
+      "change": {
+        "app.json": {
+          "json": {
+            "appId": "app_0A1B2C3D4E5F",
+            "status": "active",
+            "name": "Home",
+            "acceptsAgents": true,
+            "ref": "onty-1",
+            "computerId": "cli_0123456789AB",
+            "createdAt": "2026-11-01T08:00:00.000Z",
+            "keyForm": 3
+          }
+        },
+        "private.pem.key": null
+      },
+      "helper": {
+        "started": false
+      },
+      "call": {
+        "ask_as_onty": {
+          "id": "app_0A1B2C3D4E5F",
+          "command": "return_address",
+          "message": {
+            "returnAddress": "http://onty.localhost:3070/signin/return"
+          }
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "module_too_old",
+          "words": "This app's key is kept in a newer form than this program can read: upgrade the program."
+        }
+      }
+    },
+    {
+      "name": "form 3 and nothing else in the folder: too old is said first",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "onty",
+      "change": {
+        "app.json": {
+          "json": {
+            "appId": "app_0A1B2C3D4E5F",
+            "status": "active",
+            "name": "Home",
+            "acceptsAgents": true,
+            "ref": "onty-1",
+            "computerId": "cli_0123456789AB",
+            "createdAt": "2026-11-01T08:00:00.000Z",
+            "keyForm": 3
+          }
+        },
+        "private.pem.key": null,
+        "device.pem.crt": null,
+        "AmazonRootCA1.pem": null,
+        "manifest.json": null
+      },
+      "helper": {
+        "started": false
+      },
+      "call": {
+        "ask_as_onty": {
+          "id": "app_0A1B2C3D4E5F",
+          "command": "return_address",
+          "message": {
+            "returnAddress": "http://onty.localhost:3070/signin/return"
+          }
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "module_too_old",
+          "words": "This app's key is kept in a newer form than this program can read: upgrade the program."
+        }
+      }
+    },
+    {
+      "name": "a much higher form: the program is too old",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "onty",
+      "change": {
+        "app.json": {
+          "json": {
+            "appId": "app_0A1B2C3D4E5F",
+            "status": "active",
+            "name": "Home",
+            "acceptsAgents": true,
+            "ref": "onty-1",
+            "computerId": "cli_0123456789AB",
+            "createdAt": "2026-11-01T08:00:00.000Z",
+            "keyForm": 1000
+          }
+        }
+      },
+      "helper": {
+        "started": false
+      },
+      "call": {
+        "ask_as_onty": {
+          "id": "app_0A1B2C3D4E5F",
+          "command": "return_address",
+          "message": {
+            "returnAddress": "http://onty.localhost:3070/signin/return"
+          }
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "module_too_old",
+          "words": "This app's key is kept in a newer form than this program can read: upgrade the program."
+        }
+      }
+    },
+    {
+      "name": "form 3: a sign-in is not started",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "onty",
+      "change": {
+        "app.json": {
+          "json": {
+            "appId": "app_0A1B2C3D4E5F",
+            "status": "active",
+            "name": "Home",
+            "acceptsAgents": true,
+            "ref": "onty-1",
+            "computerId": "cli_0123456789AB",
+            "createdAt": "2026-11-01T08:00:00.000Z",
+            "keyForm": 3
+          }
+        }
+      },
+      "helper": {
+        "started": false
+      },
+      "call": {
+        "start_sign_in": {
+          "id": "app_0A1B2C3D4E5F",
+          "requestValue": "request-value_AAAAAAAAAAAA"
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "module_too_old",
+          "words": "This app's key is kept in a newer form than this program can read: upgrade the program."
+        }
+      }
+    },
+    {
+      "name": "form 3: a code is not exchanged",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "onty",
+      "change": {
+        "app.json": {
+          "json": {
+            "appId": "app_0A1B2C3D4E5F",
+            "status": "active",
+            "name": "Home",
+            "acceptsAgents": true,
+            "ref": "onty-1",
+            "computerId": "cli_0123456789AB",
+            "createdAt": "2026-11-01T08:00:00.000Z",
+            "keyForm": 3
+          }
+        }
+      },
+      "helper": {
+        "started": false
+      },
+      "call": {
+        "exchange_sign_in_code": {
+          "id": "app_0A1B2C3D4E5F",
+          "code": "the code"
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "module_too_old",
+          "words": "This app's key is kept in a newer form than this program can read: upgrade the program."
+        }
+      }
+    },
+    {
+      "name": "form 3 in an app that is not finished: it is not here",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "onty",
+      "change": {
+        "app.json": {
+          "json": {
+            "appId": "app_0A1B2C3D4E5F",
+            "status": "pending",
+            "name": "Home",
+            "acceptsAgents": true,
+            "ref": "onty-1",
+            "computerId": "cli_0123456789AB",
+            "createdAt": "2026-11-01T08:00:00.000Z",
+            "keyForm": 3
+          }
+        }
+      },
+      "helper": {
+        "started": false
+      },
+      "call": {
+        "ask_as_onty": {
+          "id": "app_0A1B2C3D4E5F",
+          "command": "return_address",
+          "message": {
+            "returnAddress": "http://onty.localhost:3070/signin/return"
+          }
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "app_not_here",
+          "words": "This Onty is not on this computer. asyx app list shows the ones that are."
+        }
+      }
+    },
+    {
+      "name": "the key goes from a file to the Mac's chip, is put back once and then stays: each reading gives the old pair or the new one, and never no key",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "onty",
+      "helper": {},
+      "call": {
+        "ask_as_onty": {
+          "id": "app_0A1B2C3D4E5F",
+          "command": "return_address",
+          "message": {
+            "returnAddress": "http://onty.localhost:3070/signin/return"
+          }
+        }
+      },
+      "steps": [
+        {
+          "moment": "before",
+          "after": 0,
+          "change": {
+            "app.json": {
+              "json": {
+                "appId": "app_0A1B2C3D4E5F",
+                "status": "active",
+                "name": "Home",
+                "acceptsAgents": true,
+                "ref": "onty-1",
+                "computerId": "cli_0123456789AB",
+                "createdAt": "2026-11-01T08:00:00.000Z",
+                "keyForm": 1
+              }
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "app_return_address",
+                    "ok": true,
+                    "appId": "app_0A1B2C3D4E5F",
+                    "returnAddress": "http://onty.localhost:3070/signin/return"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "op": "app_return_address",
+              "ok": true,
+              "appId": "app_0A1B2C3D4E5F",
+              "returnAddress": "http://onty.localhost:3070/signin/return"
+            },
+            "certificate": "own",
+            "through": "file"
+          }
+        },
+        {
+          "moment": "Asyx is asked",
+          "after": 1,
+          "change": {
+            "renewal.json": {
+              "json": {
+                "step": "aside",
+                "asking": {
+                  "until": 4102444800000,
+                  "pid": 1,
+                  "host": "another-computer",
+                  "by": "0123456789abcdef"
+                }
+              }
+            },
+            "new-enclave-key.ref": {
+              "key": "another"
+            },
+            "new-enclave-key.pub": {
+              "public": "another"
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "app_return_address",
+                    "ok": true,
+                    "appId": "app_0A1B2C3D4E5F",
+                    "returnAddress": "http://onty.localhost:3070/signin/return"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "op": "app_return_address",
+              "ok": true,
+              "appId": "app_0A1B2C3D4E5F",
+              "returnAddress": "http://onty.localhost:3070/signin/return"
+            },
+            "certificate": "own",
+            "through": "file"
+          }
+        },
+        {
+          "moment": "Asyx has answered",
+          "after": 2,
+          "change": {
+            "new-device.pem.crt": {
+              "certificate": "another"
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "app_return_address",
+                    "ok": true,
+                    "appId": "app_0A1B2C3D4E5F",
+                    "returnAddress": "http://onty.localhost:3070/signin/return"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "op": "app_return_address",
+              "ok": true,
+              "appId": "app_0A1B2C3D4E5F",
+              "returnAddress": "http://onty.localhost:3070/signin/return"
+            },
+            "certificate": "own",
+            "through": "file"
+          }
+        },
+        {
+          "moment": "step 1: the reference and the public half are there, and the key file still is",
+          "after": 3,
+          "change": {
+            "renewal.json": {
+              "json": {
+                "step": "moved",
+                "asking": {
+                  "until": 4102444800000,
+                  "pid": 1,
+                  "host": "another-computer",
+                  "by": "0123456789abcdef"
+                }
+              }
+            },
+            "old-private.pem.key": {
+              "key": "own"
+            },
+            "old-device.pem.crt": {
+              "certificate": "own"
+            },
+            "enclave-key.ref": {
+              "key": "another"
+            },
+            "enclave-key.pub": {
+              "public": "another"
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "app_return_address",
+                    "ok": true,
+                    "appId": "app_0A1B2C3D4E5F",
+                    "returnAddress": "http://onty.localhost:3070/signin/return"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "op": "app_return_address",
+              "ok": true,
+              "appId": "app_0A1B2C3D4E5F",
+              "returnAddress": "http://onty.localhost:3070/signin/return"
+            },
+            "certificate": "own",
+            "through": "file"
+          }
+        },
+        {
+          "moment": "step 2: the certificate is replaced and the key file is still there",
+          "after": 4,
+          "change": {
+            "device.pem.crt": {
+              "certificate": "another"
+            }
+          },
+          "secondReading": {
+            "app.json": {
+              "json": {
+                "appId": "app_0A1B2C3D4E5F",
+                "status": "active",
+                "name": "Home",
+                "acceptsAgents": true,
+                "ref": "onty-1",
+                "computerId": "cli_0123456789AB",
+                "createdAt": "2026-11-01T08:00:00.000Z",
+                "keyForm": 2
+              }
+            },
+            "private.pem.key": null
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "app_return_address",
+                    "ok": true,
+                    "appId": "app_0A1B2C3D4E5F",
+                    "returnAddress": "http://onty.localhost:3070/signin/return"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "op": "app_return_address",
+              "ok": true,
+              "appId": "app_0A1B2C3D4E5F",
+              "returnAddress": "http://onty.localhost:3070/signin/return"
+            },
+            "certificate": "another",
+            "through": "helper"
+          }
+        },
+        {
+          "moment": "step 4: the key file is gone",
+          "after": 5,
+          "change": {
+            "private.pem.key": null
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "app_return_address",
+                    "ok": true,
+                    "appId": "app_0A1B2C3D4E5F",
+                    "returnAddress": "http://onty.localhost:3070/signin/return"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "op": "app_return_address",
+              "ok": true,
+              "appId": "app_0A1B2C3D4E5F",
+              "returnAddress": "http://onty.localhost:3070/signin/return"
+            },
+            "certificate": "another",
+            "through": "helper"
+          }
+        },
+        {
+          "moment": "put back, step 1: the key file is there and the certificate is not yet replaced",
+          "after": 6,
+          "change": {
+            "private.pem.key": {
+              "key": "own"
+            }
+          },
+          "secondReading": {
+            "device.pem.crt": {
+              "certificate": "own"
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "app_return_address",
+                    "ok": true,
+                    "appId": "app_0A1B2C3D4E5F",
+                    "returnAddress": "http://onty.localhost:3070/signin/return"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "op": "app_return_address",
+              "ok": true,
+              "appId": "app_0A1B2C3D4E5F",
+              "returnAddress": "http://onty.localhost:3070/signin/return"
+            },
+            "certificate": "own",
+            "through": "file"
+          }
+        },
+        {
+          "moment": "put back, step 2: the certificate is replaced and the reference is still there",
+          "after": 7,
+          "change": {},
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "app_return_address",
+                    "ok": true,
+                    "appId": "app_0A1B2C3D4E5F",
+                    "returnAddress": "http://onty.localhost:3070/signin/return"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "op": "app_return_address",
+              "ok": true,
+              "appId": "app_0A1B2C3D4E5F",
+              "returnAddress": "http://onty.localhost:3070/signin/return"
+            },
+            "certificate": "own",
+            "through": "file"
+          }
+        },
+        {
+          "moment": "put back, step 3: the form is changed",
+          "after": 8,
+          "change": {
+            "app.json": {
+              "json": {
+                "appId": "app_0A1B2C3D4E5F",
+                "status": "active",
+                "name": "Home",
+                "acceptsAgents": true,
+                "ref": "onty-1",
+                "computerId": "cli_0123456789AB",
+                "createdAt": "2026-11-01T08:00:00.000Z",
+                "keyForm": 1
+              }
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "app_return_address",
+                    "ok": true,
+                    "appId": "app_0A1B2C3D4E5F",
+                    "returnAddress": "http://onty.localhost:3070/signin/return"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "op": "app_return_address",
+              "ok": true,
+              "appId": "app_0A1B2C3D4E5F",
+              "returnAddress": "http://onty.localhost:3070/signin/return"
+            },
+            "certificate": "own",
+            "through": "file"
+          }
+        },
+        {
+          "moment": "put back, step 4: the reference and the public half are gone",
+          "after": 9,
+          "change": {
+            "enclave-key.ref": null,
+            "enclave-key.pub": null
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "app_return_address",
+                    "ok": true,
+                    "appId": "app_0A1B2C3D4E5F",
+                    "returnAddress": "http://onty.localhost:3070/signin/return"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "op": "app_return_address",
+              "ok": true,
+              "appId": "app_0A1B2C3D4E5F",
+              "returnAddress": "http://onty.localhost:3070/signin/return"
+            },
+            "certificate": "own",
+            "through": "file"
+          }
+        },
+        {
+          "moment": "the new pair is no longer kept",
+          "after": 10,
+          "change": {
+            "renewal.json": null,
+            "new-device.pem.crt": null,
+            "old-device.pem.crt": null,
+            "new-enclave-key.ref": null,
+            "new-enclave-key.pub": null,
+            "old-private.pem.key": null
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "app_return_address",
+                    "ok": true,
+                    "appId": "app_0A1B2C3D4E5F",
+                    "returnAddress": "http://onty.localhost:3070/signin/return"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "op": "app_return_address",
+              "ok": true,
+              "appId": "app_0A1B2C3D4E5F",
+              "returnAddress": "http://onty.localhost:3070/signin/return"
+            },
+            "certificate": "own",
+            "through": "file"
+          }
+        },
+        {
+          "moment": "a later renewal: Asyx has answered",
+          "after": 11,
+          "change": {
+            "renewal.json": {
+              "json": {
+                "step": "aside",
+                "asking": {
+                  "until": 4102444800000,
+                  "pid": 1,
+                  "host": "another-computer",
+                  "by": "0123456789abcdef"
+                }
+              }
+            },
+            "new-enclave-key.ref": {
+              "key": "another"
+            },
+            "new-enclave-key.pub": {
+              "public": "another"
+            },
+            "new-device.pem.crt": {
+              "certificate": "another"
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "app_return_address",
+                    "ok": true,
+                    "appId": "app_0A1B2C3D4E5F",
+                    "returnAddress": "http://onty.localhost:3070/signin/return"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "op": "app_return_address",
+              "ok": true,
+              "appId": "app_0A1B2C3D4E5F",
+              "returnAddress": "http://onty.localhost:3070/signin/return"
+            },
+            "certificate": "own",
+            "through": "file"
+          }
+        },
+        {
+          "moment": "step 1: the reference and the public half are there, and the key file still is",
+          "after": 12,
+          "change": {
+            "renewal.json": {
+              "json": {
+                "step": "moved",
+                "asking": {
+                  "until": 4102444800000,
+                  "pid": 1,
+                  "host": "another-computer",
+                  "by": "0123456789abcdef"
+                }
+              }
+            },
+            "old-private.pem.key": {
+              "key": "own"
+            },
+            "old-device.pem.crt": {
+              "certificate": "own"
+            },
+            "enclave-key.ref": {
+              "key": "another"
+            },
+            "enclave-key.pub": {
+              "public": "another"
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "app_return_address",
+                    "ok": true,
+                    "appId": "app_0A1B2C3D4E5F",
+                    "returnAddress": "http://onty.localhost:3070/signin/return"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "op": "app_return_address",
+              "ok": true,
+              "appId": "app_0A1B2C3D4E5F",
+              "returnAddress": "http://onty.localhost:3070/signin/return"
+            },
+            "certificate": "own",
+            "through": "file"
+          }
+        },
+        {
+          "moment": "step 2: the certificate is replaced and the key file is still there",
+          "after": 13,
+          "change": {
+            "device.pem.crt": {
+              "certificate": "another"
+            }
+          },
+          "secondReading": {
+            "app.json": {
+              "json": {
+                "appId": "app_0A1B2C3D4E5F",
+                "status": "active",
+                "name": "Home",
+                "acceptsAgents": true,
+                "ref": "onty-1",
+                "computerId": "cli_0123456789AB",
+                "createdAt": "2026-11-01T08:00:00.000Z",
+                "keyForm": 2
+              }
+            },
+            "private.pem.key": null
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "app_return_address",
+                    "ok": true,
+                    "appId": "app_0A1B2C3D4E5F",
+                    "returnAddress": "http://onty.localhost:3070/signin/return"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "op": "app_return_address",
+              "ok": true,
+              "appId": "app_0A1B2C3D4E5F",
+              "returnAddress": "http://onty.localhost:3070/signin/return"
+            },
+            "certificate": "another",
+            "through": "helper"
+          }
+        },
+        {
+          "moment": "step 4: the key file is gone",
+          "after": 14,
+          "change": {
+            "private.pem.key": null
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "app_return_address",
+                    "ok": true,
+                    "appId": "app_0A1B2C3D4E5F",
+                    "returnAddress": "http://onty.localhost:3070/signin/return"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "op": "app_return_address",
+              "ok": true,
+              "appId": "app_0A1B2C3D4E5F",
+              "returnAddress": "http://onty.localhost:3070/signin/return"
+            },
+            "certificate": "another",
+            "through": "helper"
+          }
+        },
+        {
+          "moment": "after",
+          "after": 15,
+          "change": {
+            "renewal.json": null,
+            "new-device.pem.crt": null,
+            "old-device.pem.crt": null,
+            "new-enclave-key.ref": null,
+            "new-enclave-key.pub": null,
+            "old-private.pem.key": null
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "app_return_address",
+                    "ok": true,
+                    "appId": "app_0A1B2C3D4E5F",
+                    "returnAddress": "http://onty.localhost:3070/signin/return"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "op": "app_return_address",
+              "ok": true,
+              "appId": "app_0A1B2C3D4E5F",
+              "returnAddress": "http://onty.localhost:3070/signin/return"
+            },
+            "certificate": "another",
+            "through": "helper"
+          }
+        }
+      ]
+    },
+    {
+      "name": "the key goes from the Mac's chip to a file, is put back once and then stays: each reading gives the old pair or the new one, and never no key",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "onty",
+      "helper": {},
+      "call": {
+        "ask_as_onty": {
+          "id": "app_0A1B2C3D4E5F",
+          "command": "return_address",
+          "message": {
+            "returnAddress": "http://onty.localhost:3070/signin/return"
+          }
+        }
+      },
+      "steps": [
+        {
+          "moment": "before",
+          "after": 0,
+          "change": {
+            "app.json": {
+              "json": {
+                "appId": "app_0A1B2C3D4E5F",
+                "status": "active",
+                "name": "Home",
+                "acceptsAgents": true,
+                "ref": "onty-1",
+                "computerId": "cli_0123456789AB",
+                "createdAt": "2026-11-01T08:00:00.000Z",
+                "keyForm": 2
+              }
+            },
+            "private.pem.key": null,
+            "enclave-key.ref": {
+              "key": "own"
+            },
+            "enclave-key.pub": {
+              "public": "own"
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "app_return_address",
+                    "ok": true,
+                    "appId": "app_0A1B2C3D4E5F",
+                    "returnAddress": "http://onty.localhost:3070/signin/return"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "op": "app_return_address",
+              "ok": true,
+              "appId": "app_0A1B2C3D4E5F",
+              "returnAddress": "http://onty.localhost:3070/signin/return"
+            },
+            "certificate": "own",
+            "through": "helper"
+          }
+        },
+        {
+          "moment": "Asyx is asked",
+          "after": 1,
+          "change": {
+            "renewal.json": {
+              "json": {
+                "step": "aside",
+                "asking": {
+                  "until": 4102444800000,
+                  "pid": 1,
+                  "host": "another-computer",
+                  "by": "0123456789abcdef"
+                }
+              }
+            },
+            "new-private.pem.key": {
+              "key": "another"
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "app_return_address",
+                    "ok": true,
+                    "appId": "app_0A1B2C3D4E5F",
+                    "returnAddress": "http://onty.localhost:3070/signin/return"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "op": "app_return_address",
+              "ok": true,
+              "appId": "app_0A1B2C3D4E5F",
+              "returnAddress": "http://onty.localhost:3070/signin/return"
+            },
+            "certificate": "own",
+            "through": "helper"
+          }
+        },
+        {
+          "moment": "Asyx has answered",
+          "after": 2,
+          "change": {
+            "new-device.pem.crt": {
+              "certificate": "another"
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "app_return_address",
+                    "ok": true,
+                    "appId": "app_0A1B2C3D4E5F",
+                    "returnAddress": "http://onty.localhost:3070/signin/return"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "op": "app_return_address",
+              "ok": true,
+              "appId": "app_0A1B2C3D4E5F",
+              "returnAddress": "http://onty.localhost:3070/signin/return"
+            },
+            "certificate": "own",
+            "through": "helper"
+          }
+        },
+        {
+          "moment": "step 1: the key file is there and the certificate is not yet replaced",
+          "after": 3,
+          "change": {
+            "renewal.json": {
+              "json": {
+                "step": "moved",
+                "asking": {
+                  "until": 4102444800000,
+                  "pid": 1,
+                  "host": "another-computer",
+                  "by": "0123456789abcdef"
+                }
+              }
+            },
+            "old-enclave-key.ref": {
+              "key": "own"
+            },
+            "old-enclave-key.pub": {
+              "public": "own"
+            },
+            "old-device.pem.crt": {
+              "certificate": "own"
+            },
+            "private.pem.key": {
+              "key": "another"
+            }
+          },
+          "secondReading": {
+            "device.pem.crt": {
+              "certificate": "another"
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "app_return_address",
+                    "ok": true,
+                    "appId": "app_0A1B2C3D4E5F",
+                    "returnAddress": "http://onty.localhost:3070/signin/return"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "op": "app_return_address",
+              "ok": true,
+              "appId": "app_0A1B2C3D4E5F",
+              "returnAddress": "http://onty.localhost:3070/signin/return"
+            },
+            "certificate": "another",
+            "through": "file"
+          }
+        },
+        {
+          "moment": "step 2: the certificate is replaced and the reference is still there",
+          "after": 4,
+          "change": {},
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "app_return_address",
+                    "ok": true,
+                    "appId": "app_0A1B2C3D4E5F",
+                    "returnAddress": "http://onty.localhost:3070/signin/return"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "op": "app_return_address",
+              "ok": true,
+              "appId": "app_0A1B2C3D4E5F",
+              "returnAddress": "http://onty.localhost:3070/signin/return"
+            },
+            "certificate": "another",
+            "through": "file"
+          }
+        },
+        {
+          "moment": "step 3: the form is changed",
+          "after": 5,
+          "change": {
+            "app.json": {
+              "json": {
+                "appId": "app_0A1B2C3D4E5F",
+                "status": "active",
+                "name": "Home",
+                "acceptsAgents": true,
+                "ref": "onty-1",
+                "computerId": "cli_0123456789AB",
+                "createdAt": "2026-11-01T08:00:00.000Z",
+                "keyForm": 1
+              }
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "app_return_address",
+                    "ok": true,
+                    "appId": "app_0A1B2C3D4E5F",
+                    "returnAddress": "http://onty.localhost:3070/signin/return"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "op": "app_return_address",
+              "ok": true,
+              "appId": "app_0A1B2C3D4E5F",
+              "returnAddress": "http://onty.localhost:3070/signin/return"
+            },
+            "certificate": "another",
+            "through": "file"
+          }
+        },
+        {
+          "moment": "step 4: the reference and the public half are gone",
+          "after": 6,
+          "change": {
+            "enclave-key.ref": null,
+            "enclave-key.pub": null
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "app_return_address",
+                    "ok": true,
+                    "appId": "app_0A1B2C3D4E5F",
+                    "returnAddress": "http://onty.localhost:3070/signin/return"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "op": "app_return_address",
+              "ok": true,
+              "appId": "app_0A1B2C3D4E5F",
+              "returnAddress": "http://onty.localhost:3070/signin/return"
+            },
+            "certificate": "another",
+            "through": "file"
+          }
+        },
+        {
+          "moment": "put back, step 1: the reference and the public half are there, and the key file still is",
+          "after": 7,
+          "change": {
+            "enclave-key.ref": {
+              "key": "own"
+            },
+            "enclave-key.pub": {
+              "public": "own"
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "app_return_address",
+                    "ok": true,
+                    "appId": "app_0A1B2C3D4E5F",
+                    "returnAddress": "http://onty.localhost:3070/signin/return"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "op": "app_return_address",
+              "ok": true,
+              "appId": "app_0A1B2C3D4E5F",
+              "returnAddress": "http://onty.localhost:3070/signin/return"
+            },
+            "certificate": "another",
+            "through": "file"
+          }
+        },
+        {
+          "moment": "put back, step 2: the certificate is replaced and the key file is still there",
+          "after": 8,
+          "change": {
+            "device.pem.crt": {
+              "certificate": "own"
+            }
+          },
+          "secondReading": {
+            "app.json": {
+              "json": {
+                "appId": "app_0A1B2C3D4E5F",
+                "status": "active",
+                "name": "Home",
+                "acceptsAgents": true,
+                "ref": "onty-1",
+                "computerId": "cli_0123456789AB",
+                "createdAt": "2026-11-01T08:00:00.000Z",
+                "keyForm": 2
+              }
+            },
+            "private.pem.key": null
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "app_return_address",
+                    "ok": true,
+                    "appId": "app_0A1B2C3D4E5F",
+                    "returnAddress": "http://onty.localhost:3070/signin/return"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "op": "app_return_address",
+              "ok": true,
+              "appId": "app_0A1B2C3D4E5F",
+              "returnAddress": "http://onty.localhost:3070/signin/return"
+            },
+            "certificate": "own",
+            "through": "helper"
+          }
+        },
+        {
+          "moment": "put back, step 4: the key file is gone",
+          "after": 9,
+          "change": {
+            "private.pem.key": null
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "app_return_address",
+                    "ok": true,
+                    "appId": "app_0A1B2C3D4E5F",
+                    "returnAddress": "http://onty.localhost:3070/signin/return"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "op": "app_return_address",
+              "ok": true,
+              "appId": "app_0A1B2C3D4E5F",
+              "returnAddress": "http://onty.localhost:3070/signin/return"
+            },
+            "certificate": "own",
+            "through": "helper"
+          }
+        },
+        {
+          "moment": "the new pair is no longer kept",
+          "after": 10,
+          "change": {
+            "renewal.json": null,
+            "new-device.pem.crt": null,
+            "old-device.pem.crt": null,
+            "new-private.pem.key": null,
+            "old-enclave-key.ref": null,
+            "old-enclave-key.pub": null
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "app_return_address",
+                    "ok": true,
+                    "appId": "app_0A1B2C3D4E5F",
+                    "returnAddress": "http://onty.localhost:3070/signin/return"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "op": "app_return_address",
+              "ok": true,
+              "appId": "app_0A1B2C3D4E5F",
+              "returnAddress": "http://onty.localhost:3070/signin/return"
+            },
+            "certificate": "own",
+            "through": "helper"
+          }
+        },
+        {
+          "moment": "a later renewal: Asyx has answered",
+          "after": 11,
+          "change": {
+            "renewal.json": {
+              "json": {
+                "step": "aside",
+                "asking": {
+                  "until": 4102444800000,
+                  "pid": 1,
+                  "host": "another-computer",
+                  "by": "0123456789abcdef"
+                }
+              }
+            },
+            "new-private.pem.key": {
+              "key": "another"
+            },
+            "new-device.pem.crt": {
+              "certificate": "another"
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "app_return_address",
+                    "ok": true,
+                    "appId": "app_0A1B2C3D4E5F",
+                    "returnAddress": "http://onty.localhost:3070/signin/return"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "op": "app_return_address",
+              "ok": true,
+              "appId": "app_0A1B2C3D4E5F",
+              "returnAddress": "http://onty.localhost:3070/signin/return"
+            },
+            "certificate": "own",
+            "through": "helper"
+          }
+        },
+        {
+          "moment": "step 1: the key file is there and the certificate is not yet replaced",
+          "after": 12,
+          "change": {
+            "renewal.json": {
+              "json": {
+                "step": "moved",
+                "asking": {
+                  "until": 4102444800000,
+                  "pid": 1,
+                  "host": "another-computer",
+                  "by": "0123456789abcdef"
+                }
+              }
+            },
+            "old-enclave-key.ref": {
+              "key": "own"
+            },
+            "old-enclave-key.pub": {
+              "public": "own"
+            },
+            "old-device.pem.crt": {
+              "certificate": "own"
+            },
+            "private.pem.key": {
+              "key": "another"
+            }
+          },
+          "secondReading": {
+            "device.pem.crt": {
+              "certificate": "another"
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "app_return_address",
+                    "ok": true,
+                    "appId": "app_0A1B2C3D4E5F",
+                    "returnAddress": "http://onty.localhost:3070/signin/return"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "op": "app_return_address",
+              "ok": true,
+              "appId": "app_0A1B2C3D4E5F",
+              "returnAddress": "http://onty.localhost:3070/signin/return"
+            },
+            "certificate": "another",
+            "through": "file"
+          }
+        },
+        {
+          "moment": "step 2: the certificate is replaced and the reference is still there",
+          "after": 13,
+          "change": {},
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "app_return_address",
+                    "ok": true,
+                    "appId": "app_0A1B2C3D4E5F",
+                    "returnAddress": "http://onty.localhost:3070/signin/return"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "op": "app_return_address",
+              "ok": true,
+              "appId": "app_0A1B2C3D4E5F",
+              "returnAddress": "http://onty.localhost:3070/signin/return"
+            },
+            "certificate": "another",
+            "through": "file"
+          }
+        },
+        {
+          "moment": "step 3: the form is changed",
+          "after": 14,
+          "change": {
+            "app.json": {
+              "json": {
+                "appId": "app_0A1B2C3D4E5F",
+                "status": "active",
+                "name": "Home",
+                "acceptsAgents": true,
+                "ref": "onty-1",
+                "computerId": "cli_0123456789AB",
+                "createdAt": "2026-11-01T08:00:00.000Z",
+                "keyForm": 1
+              }
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "app_return_address",
+                    "ok": true,
+                    "appId": "app_0A1B2C3D4E5F",
+                    "returnAddress": "http://onty.localhost:3070/signin/return"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "op": "app_return_address",
+              "ok": true,
+              "appId": "app_0A1B2C3D4E5F",
+              "returnAddress": "http://onty.localhost:3070/signin/return"
+            },
+            "certificate": "another",
+            "through": "file"
+          }
+        },
+        {
+          "moment": "step 4: the reference and the public half are gone",
+          "after": 15,
+          "change": {
+            "enclave-key.ref": null,
+            "enclave-key.pub": null
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "app_return_address",
+                    "ok": true,
+                    "appId": "app_0A1B2C3D4E5F",
+                    "returnAddress": "http://onty.localhost:3070/signin/return"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "op": "app_return_address",
+              "ok": true,
+              "appId": "app_0A1B2C3D4E5F",
+              "returnAddress": "http://onty.localhost:3070/signin/return"
+            },
+            "certificate": "another",
+            "through": "file"
+          }
+        },
+        {
+          "moment": "after",
+          "after": 16,
+          "change": {
+            "renewal.json": null,
+            "new-device.pem.crt": null,
+            "old-device.pem.crt": null,
+            "new-private.pem.key": null,
+            "old-enclave-key.ref": null,
+            "old-enclave-key.pub": null
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "app_return_address",
+                    "ok": true,
+                    "appId": "app_0A1B2C3D4E5F",
+                    "returnAddress": "http://onty.localhost:3070/signin/return"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "op": "app_return_address",
+              "ok": true,
+              "appId": "app_0A1B2C3D4E5F",
+              "returnAddress": "http://onty.localhost:3070/signin/return"
+            },
+            "certificate": "another",
+            "through": "file"
+          }
+        }
+      ]
+    }
+  ]
+}

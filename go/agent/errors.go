@@ -25,6 +25,8 @@ const (
 	CodeKeyTryAgain      Code = "key_try_again"
 	CodeKeyRunSetup      Code = "key_run_setup"
 	CodeKeyReinstallAsyx Code = "key_reinstall_asyx"
+	// The app's folder says a form of its key that this module does not know: the program is to be built with a newer one.
+	CodeModuleTooOld Code = "module_too_old"
 )
 
 // Kind is the fixed reason of a refused ticket or token.

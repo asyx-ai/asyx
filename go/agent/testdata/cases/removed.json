@@ -1,0 +1,907 @@
+{
+  "about": "An agent in the removed place: what is answered, before its own folder is looked at and without a question to Asyx. removed: for each id the files of its folder there. An id that is in neither place, or whose own files are missing, is answered as in identity.json.",
+  "cases": [
+    {
+      "name": "app_removed is written there",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "change": "no folder",
+      "removed": {
+        "agent_0A1B2C3D4E5F": {
+          "agent.json": {
+            "json": {
+              "agentId": "agent_0A1B2C3D4E5F",
+              "status": "active",
+              "name": "Writer",
+              "appId": "app_0A1B2C3D4E5F",
+              "computerId": "cli_0123456789AB",
+              "createdAt": "2026-11-01T08:00:00.000Z"
+            }
+          },
+          "private.pem.key": {
+            "key": "own"
+          },
+          "device.pem.crt": {
+            "certificate": "own"
+          },
+          "AmazonRootCA1.pem": {
+            "root": "aws"
+          },
+          "manifest.json": {
+            "json": {
+              "endpoint": "asyx.example",
+              "region": "us-east-1"
+            }
+          },
+          "removed.json": {
+            "json": {
+              "code": "app_removed",
+              "at": "2026-11-30T09:00:00.000Z"
+            }
+          }
+        }
+      },
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "refused",
+          "reason": "app_removed",
+          "words": "The app this agent belongs to was removed, and the agent with it. asyx app list shows the apps of this computer."
+        }
+      }
+    },
+    {
+      "name": "agent_removed is written there",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "change": "no folder",
+      "removed": {
+        "agent_0A1B2C3D4E5F": {
+          "agent.json": {
+            "json": {
+              "agentId": "agent_0A1B2C3D4E5F",
+              "status": "active",
+              "name": "Writer",
+              "appId": "app_0A1B2C3D4E5F",
+              "computerId": "cli_0123456789AB",
+              "createdAt": "2026-11-01T08:00:00.000Z"
+            }
+          },
+          "private.pem.key": {
+            "key": "own"
+          },
+          "device.pem.crt": {
+            "certificate": "own"
+          },
+          "AmazonRootCA1.pem": {
+            "root": "aws"
+          },
+          "manifest.json": {
+            "json": {
+              "endpoint": "asyx.example",
+              "region": "us-east-1"
+            }
+          },
+          "removed.json": {
+            "json": {
+              "code": "agent_removed",
+              "at": "2026-11-30T09:00:00.000Z"
+            }
+          }
+        }
+      },
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "refused",
+          "reason": "agent_removed",
+          "words": "This agent was removed. Removing an agent is for good."
+        }
+      }
+    },
+    {
+      "name": "it is looked at before the agent's own folder, which is whole",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "change": {},
+      "removed": {
+        "agent_0A1B2C3D4E5F": {
+          "agent.json": {
+            "json": {
+              "agentId": "agent_0A1B2C3D4E5F",
+              "status": "active",
+              "name": "Writer",
+              "appId": "app_0A1B2C3D4E5F",
+              "computerId": "cli_0123456789AB",
+              "createdAt": "2026-11-01T08:00:00.000Z"
+            }
+          },
+          "private.pem.key": {
+            "key": "own"
+          },
+          "device.pem.crt": {
+            "certificate": "own"
+          },
+          "AmazonRootCA1.pem": {
+            "root": "aws"
+          },
+          "manifest.json": {
+            "json": {
+              "endpoint": "asyx.example",
+              "region": "us-east-1"
+            }
+          },
+          "removed.json": {
+            "json": {
+              "code": "app_removed",
+              "at": "2026-11-30T09:00:00.000Z"
+            }
+          }
+        }
+      },
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "refused",
+          "reason": "app_removed",
+          "words": "The app this agent belongs to was removed, and the agent with it. asyx app list shows the apps of this computer."
+        }
+      }
+    },
+    {
+      "name": "it is looked at before the agent's own folder, whose files are broken",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "change": {
+        "agent.json": null,
+        "private.pem.key": null
+      },
+      "removed": {
+        "agent_0A1B2C3D4E5F": {
+          "agent.json": {
+            "json": {
+              "agentId": "agent_0A1B2C3D4E5F",
+              "status": "active",
+              "name": "Writer",
+              "appId": "app_0A1B2C3D4E5F",
+              "computerId": "cli_0123456789AB",
+              "createdAt": "2026-11-01T08:00:00.000Z"
+            }
+          },
+          "private.pem.key": {
+            "key": "own"
+          },
+          "device.pem.crt": {
+            "certificate": "own"
+          },
+          "AmazonRootCA1.pem": {
+            "root": "aws"
+          },
+          "manifest.json": {
+            "json": {
+              "endpoint": "asyx.example",
+              "region": "us-east-1"
+            }
+          },
+          "removed.json": {
+            "json": {
+              "code": "app_removed",
+              "at": "2026-11-30T09:00:00.000Z"
+            }
+          }
+        }
+      },
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "refused",
+          "reason": "app_removed",
+          "words": "The app this agent belongs to was removed, and the agent with it. asyx app list shows the apps of this computer."
+        }
+      }
+    },
+    {
+      "name": "nothing but the code is there",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "change": "no folder",
+      "removed": {
+        "agent_0A1B2C3D4E5F": {
+          "removed.json": {
+            "json": {
+              "code": "app_removed"
+            }
+          }
+        }
+      },
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "refused",
+          "reason": "app_removed",
+          "words": "The app this agent belongs to was removed, and the agent with it. asyx app list shows the apps of this computer."
+        }
+      }
+    },
+    {
+      "name": "removed.json is missing",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "change": "no folder",
+      "removed": {
+        "agent_0A1B2C3D4E5F": {
+          "agent.json": {
+            "json": {
+              "agentId": "agent_0A1B2C3D4E5F",
+              "status": "active",
+              "name": "Writer",
+              "appId": "app_0A1B2C3D4E5F",
+              "computerId": "cli_0123456789AB",
+              "createdAt": "2026-11-01T08:00:00.000Z"
+            }
+          },
+          "private.pem.key": {
+            "key": "own"
+          },
+          "device.pem.crt": {
+            "certificate": "own"
+          },
+          "AmazonRootCA1.pem": {
+            "root": "aws"
+          },
+          "manifest.json": {
+            "json": {
+              "endpoint": "asyx.example",
+              "region": "us-east-1"
+            }
+          }
+        }
+      },
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "refused",
+          "reason": "agent_removed",
+          "words": "This agent was removed. Removing an agent is for good."
+        }
+      }
+    },
+    {
+      "name": "the folder is empty",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "change": "no folder",
+      "removed": {
+        "agent_0A1B2C3D4E5F": {}
+      },
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "refused",
+          "reason": "agent_removed",
+          "words": "This agent was removed. Removing an agent is for good."
+        }
+      }
+    },
+    {
+      "name": "removed.json is empty",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "change": "no folder",
+      "removed": {
+        "agent_0A1B2C3D4E5F": {
+          "agent.json": {
+            "json": {
+              "agentId": "agent_0A1B2C3D4E5F",
+              "status": "active",
+              "name": "Writer",
+              "appId": "app_0A1B2C3D4E5F",
+              "computerId": "cli_0123456789AB",
+              "createdAt": "2026-11-01T08:00:00.000Z"
+            }
+          },
+          "private.pem.key": {
+            "key": "own"
+          },
+          "device.pem.crt": {
+            "certificate": "own"
+          },
+          "AmazonRootCA1.pem": {
+            "root": "aws"
+          },
+          "manifest.json": {
+            "json": {
+              "endpoint": "asyx.example",
+              "region": "us-east-1"
+            }
+          },
+          "removed.json": {
+            "text": ""
+          }
+        }
+      },
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "refused",
+          "reason": "agent_removed",
+          "words": "This agent was removed. Removing an agent is for good."
+        }
+      }
+    },
+    {
+      "name": "removed.json is cut off",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "change": "no folder",
+      "removed": {
+        "agent_0A1B2C3D4E5F": {
+          "agent.json": {
+            "json": {
+              "agentId": "agent_0A1B2C3D4E5F",
+              "status": "active",
+              "name": "Writer",
+              "appId": "app_0A1B2C3D4E5F",
+              "computerId": "cli_0123456789AB",
+              "createdAt": "2026-11-01T08:00:00.000Z"
+            }
+          },
+          "private.pem.key": {
+            "key": "own"
+          },
+          "device.pem.crt": {
+            "certificate": "own"
+          },
+          "AmazonRootCA1.pem": {
+            "root": "aws"
+          },
+          "manifest.json": {
+            "json": {
+              "endpoint": "asyx.example",
+              "region": "us-east-1"
+            }
+          },
+          "removed.json": {
+            "text": "{\"code\":\"app_remo"
+          }
+        }
+      },
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "refused",
+          "reason": "agent_removed",
+          "words": "This agent was removed. Removing an agent is for good."
+        }
+      }
+    },
+    {
+      "name": "removed.json is no object",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "change": "no folder",
+      "removed": {
+        "agent_0A1B2C3D4E5F": {
+          "agent.json": {
+            "json": {
+              "agentId": "agent_0A1B2C3D4E5F",
+              "status": "active",
+              "name": "Writer",
+              "appId": "app_0A1B2C3D4E5F",
+              "computerId": "cli_0123456789AB",
+              "createdAt": "2026-11-01T08:00:00.000Z"
+            }
+          },
+          "private.pem.key": {
+            "key": "own"
+          },
+          "device.pem.crt": {
+            "certificate": "own"
+          },
+          "AmazonRootCA1.pem": {
+            "root": "aws"
+          },
+          "manifest.json": {
+            "json": {
+              "endpoint": "asyx.example",
+              "region": "us-east-1"
+            }
+          },
+          "removed.json": {
+            "text": "null"
+          }
+        }
+      },
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "refused",
+          "reason": "agent_removed",
+          "words": "This agent was removed. Removing an agent is for good."
+        }
+      }
+    },
+    {
+      "name": "removed.json names no code",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "change": "no folder",
+      "removed": {
+        "agent_0A1B2C3D4E5F": {
+          "agent.json": {
+            "json": {
+              "agentId": "agent_0A1B2C3D4E5F",
+              "status": "active",
+              "name": "Writer",
+              "appId": "app_0A1B2C3D4E5F",
+              "computerId": "cli_0123456789AB",
+              "createdAt": "2026-11-01T08:00:00.000Z"
+            }
+          },
+          "private.pem.key": {
+            "key": "own"
+          },
+          "device.pem.crt": {
+            "certificate": "own"
+          },
+          "AmazonRootCA1.pem": {
+            "root": "aws"
+          },
+          "manifest.json": {
+            "json": {
+              "endpoint": "asyx.example",
+              "region": "us-east-1"
+            }
+          },
+          "removed.json": {
+            "json": {
+              "at": "2026-11-30T09:00:00.000Z"
+            }
+          }
+        }
+      },
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "refused",
+          "reason": "agent_removed",
+          "words": "This agent was removed. Removing an agent is for good."
+        }
+      }
+    },
+    {
+      "name": "the code is no text",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "change": "no folder",
+      "removed": {
+        "agent_0A1B2C3D4E5F": {
+          "agent.json": {
+            "json": {
+              "agentId": "agent_0A1B2C3D4E5F",
+              "status": "active",
+              "name": "Writer",
+              "appId": "app_0A1B2C3D4E5F",
+              "computerId": "cli_0123456789AB",
+              "createdAt": "2026-11-01T08:00:00.000Z"
+            }
+          },
+          "private.pem.key": {
+            "key": "own"
+          },
+          "device.pem.crt": {
+            "certificate": "own"
+          },
+          "AmazonRootCA1.pem": {
+            "root": "aws"
+          },
+          "manifest.json": {
+            "json": {
+              "endpoint": "asyx.example",
+              "region": "us-east-1"
+            }
+          },
+          "removed.json": {
+            "json": {
+              "code": [
+                "app_removed"
+              ]
+            }
+          }
+        }
+      },
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "refused",
+          "reason": "agent_removed",
+          "words": "This agent was removed. Removing an agent is for good."
+        }
+      }
+    },
+    {
+      "name": "the code is another one",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "change": "no folder",
+      "removed": {
+        "agent_0A1B2C3D4E5F": {
+          "agent.json": {
+            "json": {
+              "agentId": "agent_0A1B2C3D4E5F",
+              "status": "active",
+              "name": "Writer",
+              "appId": "app_0A1B2C3D4E5F",
+              "computerId": "cli_0123456789AB",
+              "createdAt": "2026-11-01T08:00:00.000Z"
+            }
+          },
+          "private.pem.key": {
+            "key": "own"
+          },
+          "device.pem.crt": {
+            "certificate": "own"
+          },
+          "AmazonRootCA1.pem": {
+            "root": "aws"
+          },
+          "manifest.json": {
+            "json": {
+              "endpoint": "asyx.example",
+              "region": "us-east-1"
+            }
+          },
+          "removed.json": {
+            "json": {
+              "code": "agent_paused",
+              "at": "2026-11-30T09:00:00.000Z"
+            }
+          }
+        }
+      },
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "refused",
+          "reason": "agent_removed",
+          "words": "This agent was removed. Removing an agent is for good."
+        }
+      }
+    },
+    {
+      "name": "the code has other letters",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "change": "no folder",
+      "removed": {
+        "agent_0A1B2C3D4E5F": {
+          "agent.json": {
+            "json": {
+              "agentId": "agent_0A1B2C3D4E5F",
+              "status": "active",
+              "name": "Writer",
+              "appId": "app_0A1B2C3D4E5F",
+              "computerId": "cli_0123456789AB",
+              "createdAt": "2026-11-01T08:00:00.000Z"
+            }
+          },
+          "private.pem.key": {
+            "key": "own"
+          },
+          "device.pem.crt": {
+            "certificate": "own"
+          },
+          "AmazonRootCA1.pem": {
+            "root": "aws"
+          },
+          "manifest.json": {
+            "json": {
+              "endpoint": "asyx.example",
+              "region": "us-east-1"
+            }
+          },
+          "removed.json": {
+            "json": {
+              "Code": "app_removed",
+              "code": "APP_REMOVED"
+            }
+          }
+        }
+      },
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "refused",
+          "reason": "agent_removed",
+          "words": "This agent was removed. Removing an agent is for good."
+        }
+      }
+    },
+    {
+      "name": "in neither place, while another agent is in the removed place",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "change": "no folder",
+      "removed": {
+        "agent_FFFFFFFFFFFF": {
+          "agent.json": {
+            "json": {
+              "agentId": "agent_0A1B2C3D4E5F",
+              "status": "active",
+              "name": "Writer",
+              "appId": "app_0A1B2C3D4E5F",
+              "computerId": "cli_0123456789AB",
+              "createdAt": "2026-11-01T08:00:00.000Z"
+            }
+          },
+          "private.pem.key": {
+            "key": "own"
+          },
+          "device.pem.crt": {
+            "certificate": "own"
+          },
+          "AmazonRootCA1.pem": {
+            "root": "aws"
+          },
+          "manifest.json": {
+            "json": {
+              "endpoint": "asyx.example",
+              "region": "us-east-1"
+            }
+          },
+          "removed.json": {
+            "json": {
+              "code": "app_removed",
+              "at": "2026-11-30T09:00:00.000Z"
+            }
+          }
+        }
+      },
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "agent_not_here",
+          "words": "This agent is not on this computer."
+        }
+      }
+    },
+    {
+      "name": "its own files are missing, while another agent is in the removed place",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "change": {
+        "manifest.json": null
+      },
+      "removed": {
+        "agent_FFFFFFFFFFFF": {
+          "agent.json": {
+            "json": {
+              "agentId": "agent_0A1B2C3D4E5F",
+              "status": "active",
+              "name": "Writer",
+              "appId": "app_0A1B2C3D4E5F",
+              "computerId": "cli_0123456789AB",
+              "createdAt": "2026-11-01T08:00:00.000Z"
+            }
+          },
+          "private.pem.key": {
+            "key": "own"
+          },
+          "device.pem.crt": {
+            "certificate": "own"
+          },
+          "AmazonRootCA1.pem": {
+            "root": "aws"
+          },
+          "manifest.json": {
+            "json": {
+              "endpoint": "asyx.example",
+              "region": "us-east-1"
+            }
+          },
+          "removed.json": {
+            "json": {
+              "code": "app_removed",
+              "at": "2026-11-30T09:00:00.000Z"
+            }
+          }
+        }
+      },
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F"
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "agent_not_here",
+          "words": "Files of this agent's identity are missing or broken on this computer. Remove this agent in the Asyx console and create a new one."
+        }
+      }
+    },
+    {
+      "name": "an id of another form leads to nothing there",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "change": "no folder",
+      "removed": {
+        "agent_0A1B2C3D4E5F": {
+          "agent.json": {
+            "json": {
+              "agentId": "agent_0A1B2C3D4E5F",
+              "status": "active",
+              "name": "Writer",
+              "appId": "app_0A1B2C3D4E5F",
+              "computerId": "cli_0123456789AB",
+              "createdAt": "2026-11-01T08:00:00.000Z"
+            }
+          },
+          "private.pem.key": {
+            "key": "own"
+          },
+          "device.pem.crt": {
+            "certificate": "own"
+          },
+          "AmazonRootCA1.pem": {
+            "root": "aws"
+          },
+          "manifest.json": {
+            "json": {
+              "endpoint": "asyx.example",
+              "region": "us-east-1"
+            }
+          },
+          "removed.json": {
+            "json": {
+              "code": "app_removed",
+              "at": "2026-11-30T09:00:00.000Z"
+            }
+          }
+        }
+      },
+      "call": {
+        "agent_token": {
+          "id": "agent_0a1b2c3d4e5f"
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "agent_not_here",
+          "words": "This agent is not on this computer."
+        }
+      }
+    },
+    {
+      "name": "a usage of another shape is said first",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "change": "no folder",
+      "removed": {
+        "agent_0A1B2C3D4E5F": {
+          "agent.json": {
+            "json": {
+              "agentId": "agent_0A1B2C3D4E5F",
+              "status": "active",
+              "name": "Writer",
+              "appId": "app_0A1B2C3D4E5F",
+              "computerId": "cli_0123456789AB",
+              "createdAt": "2026-11-01T08:00:00.000Z"
+            }
+          },
+          "private.pem.key": {
+            "key": "own"
+          },
+          "device.pem.crt": {
+            "certificate": "own"
+          },
+          "AmazonRootCA1.pem": {
+            "root": "aws"
+          },
+          "manifest.json": {
+            "json": {
+              "endpoint": "asyx.example",
+              "region": "us-east-1"
+            }
+          },
+          "removed.json": {
+            "json": {
+              "code": "app_removed",
+              "at": "2026-11-30T09:00:00.000Z"
+            }
+          }
+        }
+      },
+      "call": {
+        "agent_token": {
+          "id": "agent_0A1B2C3D4E5F",
+          "usage": {
+            "format": 2,
+            "projects": [],
+            "database": 0
+          }
+        }
+      },
+      "connections": [],
+      "expect": {
+        "missing": "usage.format"
+      }
+    }
+  ]
+}

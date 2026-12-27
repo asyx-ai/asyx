@@ -1,5 +1,5 @@
 #!/bin/bash
-# The helper's tests: test.sh       the message form, the three operations and each refusal, with a chip of the tests' own
+# The helper's tests: test.sh       the message form, the four operations and each refusal, with a chip of the tests' own
 #                     test.sh chip  also one real run with this Mac's Secure Enclave (a key in a temporary folder, removed at the end)
 #                     test.sh build also the build of both kinds of Mac, twice, giving the same program once signatures are removed
 set -euo pipefail

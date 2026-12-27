@@ -1,12 +1,14 @@
 # The asyx key helper
 
 `asyx-keys` keeps an identity's key in the Mac's Secure Enclave. For an identity in the asyx folder (`~/.asyx`, or `ASYX_CONFIG_DIR`) it
-does three things and nothing else:
+does four things and nothing else:
 
 1. it makes a P-256 key in the chip, and writes the key's locked reference to `enclave-key.ref` beside the identity's certificate, with
    mode 0600;
 2. it signs a certificate request with that key;
-3. it opens TLS with that key to an AWS IoT endpoint, and to no other host.
+3. it opens TLS with that key to an AWS IoT endpoint, and to no other host;
+4. it signs a SHA-256 digest it is given with that key, with no prompt, in message form 2. An identity with no key in the chip is refused
+   with the code `no_key`.
 
 No command and no answer gives the bytes of a private key. The key never leaves the chip, and its reference works only on the Mac that
 made it. Libraries start the helper as a child program and talk to it in the message form of [FORM.md](FORM.md), which also names the
@@ -48,7 +50,7 @@ shasum -a 256 /tmp/asyx-keys/asyx-keys     # compare with helper.sha256Unsigned
 ## Test
 
 ```sh
-./test.sh          # the message form, the three operations and each refusal, with a chip of the tests' own
+./test.sh          # the message form, the four operations and each refusal, with a chip of the tests' own
 ./test.sh chip     # also one real run with this Mac's Secure Enclave and a local TLS server, no AWS
 ./test.sh build    # also two builds of both parts, which give the same program once signatures are removed
 ```

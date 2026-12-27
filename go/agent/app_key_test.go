@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -109,5 +110,63 @@ func TestAppKeyInChip(t *testing.T) {
 			t.Errorf("ExchangeSignInCode with the helper %+v: %v, not %s", k.does, err, k.code)
 		}
 		b.Close()
+	}
+}
+
+// TestAppKeyGoesToAFile: asyx brings an app's key from the chip to a file while a call runs, after the module has read the folder and
+// before the helper connects. The helper then finds no reference; the module looks again where the key is and asks with the file, once.
+func TestAppKeyGoesToAFile(t *testing.T) {
+	t.Setenv("ASYX_KEYS", "")
+	b, err := broker.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+	var whole struct{ Whole map[string]wholeIdentity }
+	readCases(t, "identity.json", &whole)
+	who := whole.Whole["onty"]
+	log := withHelper(t, b, helperDoes{})
+	homeDir := home(t, b, who, json.RawMessage(`{"private.pem.key": null, "enclave-key.ref": {"key": "own"}, "enclave-key.pub": {"public": "own"}}`))
+	dir := filepath.Join(homeDir, ".asyx", who.Folder)
+	b.Next = func() broker.Step {
+		return broker.Step{Answers: func(q broker.Question) []broker.Answer {
+			payload, _ := json.Marshal(map[string]any{"type": "identity_ack", "v": 1, "instanceId": q.Message["instanceId"], "data": map[string]any{"ok": true}})
+			return []broker.Answer{{Topic: own(q.ID) + "evt/ack", Payload: payload}}
+		}}
+	}
+	c := &Client{Home: homeDir, Dial: b.Dial, WaitForAgents: -1}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	read, err := c.identity(ctx, &onty, who.ID)
+	if err != nil || !read.key.chip {
+		t.Fatalf("the key is not in the chip: %v, %v", read, err)
+	}
+	certificate, key, err := b.Identity(who.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, text := range map[string]string{"private.pem.key": key, "device.pem.crt": certificate} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	os.Remove(filepath.Join(dir, "enclave-key.ref"))
+	os.Remove(filepath.Join(dir, "enclave-key.pub"))
+	said, err := c.askWith(ctx, &onty, read, "return_address", map[string]any{"requestId": "go-1"})
+	if err != nil || said["ok"] != true {
+		t.Fatalf("after the key went to a file: %v, %v", said, err)
+	}
+	seen, _, _ := b.Seen()
+	if len(seen) != 1 || connects(t, log) != 1 {
+		t.Errorf("%d connections reached the server and the helper was asked %d times, want one each", len(seen), connects(t, log))
+	}
+	// the helper's refusal stays what it is while the key is still in the chip
+	if err := os.WriteFile(filepath.Join(dir, "enclave-key.ref"), []byte(key), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	os.Remove(filepath.Join(dir, "private.pem.key"))
+	withHelper(t, b, helperDoes{Connect: "run_setup"})
+	if _, err := c.AskAsApp(ctx, who.ID, "return_address", nil); !isCode(err, CodeKeyRunSetup) {
+		t.Errorf("a key in the chip that does not work: %v, not key_run_setup", err)
 	}
 }

@@ -39,7 +39,7 @@ such app, name it: `createAgent({ slug: 'release-notes', app: 'app_AAAAAAAAAAAA'
 ## Make an app that accepts agents
 
 ```js
-import { createApp, listApps, askAsApp, removeApp } from '@asyx/agent';
+import { createApp, listApps, askAsApp, removeApp, renewApp } from '@asyx/agent';
 
 const onty = await createApp({ ref: 'my-onty', acceptsAgents: true }); // the command asyx app create --accepts-agents
 console.log(onty.id, onty.name, onty.agents); // agents: the ids of the agents that belong to it
@@ -50,7 +50,26 @@ await removeApp(onty.id); // the command asyx app remove: Asyx removes it, then 
 
 Onty is such an app. `ref` is the program's own id for its installation. The same `ref` on this computer gives the same app again
 and writes nothing new. Without `name` it takes the computer's name. The key and the certificate are kept in `~/.asyx/apps/<id>/`,
-where `asyx app create` keeps them too. After `unreachable` from `removeApp`, the folder stays: call it again.
+where `asyx app create` keeps them too.
+
+You, the developer, decide where the app's key is kept. The command takes the same choice as `--key file` or `--key chip`:
+
+```js
+await createApp({ ref: 'my-onty', acceptsAgents: true });              // the key is in a file, on every computer
+await createApp({ ref: 'my-other', acceptsAgents: true, key: 'chip' }); // in the Mac's Secure Enclave, and nowhere else
+await renewApp(id, { key: 'file' });                                   // moves the key of an app: a new key in the place named
+```
+
+- **A choice is followed or refused.** When the chip cannot be used, `chip_not_available` is thrown and nothing is changed. No file is used in its place.
+- **The choice stays with the app.** Without `key`, `renewApp`, `rekeyApp` and `asyx setup` keep every later key in the same place. `createApp` again
+  for the same `ref` moves no key: with the other choice it throws `key_in_other_place`.
+- **A program that is running needs no restart.** It uses the new key at its next call. A renewal that fails leaves a key that works, in the place where it was. Only when the network is lost just as the new key is first used can the call fail with the new key already in its place: the next call then asks Asyx which key counts and keeps that one.
+- **`asyx` cannot check your program, so check it first.** For a key in the chip it needs `@asyx/agent` 0.8.0 or later, or asyx's Go module v0.5.0 or later.
+
+When `removeApp` has removed an app, the folders of its agents on this computer move to `~/.asyx/old/agents/<agentId>/`, and
+`listAgents` no longer gives them. After `unreachable` every folder stays: call it again, as after `agents_not_moved`.
+An agent made before its app has no app in its file here: its folder stays until Asyx next answers
+`getToken`, `renewAgent` or `rekeyAgent` for it with `agent_removed` or `app_removed`.
 
 `askAsApp({ id, command, message })` asks Asyx one question as Onty, with Onty's own certificate: it connects, asks, takes
 the answer and leaves. An Onty has one connection, so ask from one process at a time. Loading the package connects nothing.
@@ -79,13 +98,16 @@ const { notAfter } = await renewAgent('agent_0A1B2C3D4E5F'); // the command asyx
 ```
 
 Nothing renews by itself. `renewAgent` and `renewApp` make a new key on this computer, get a certificate for it under the same id, and
-use it at once. From then on the certificate before it no longer works. A refusal is thrown and changes no file.
+use it at once. From then on the certificate before it no longer works. A refusal is thrown and changes no file,
+except that `agent_removed` and `app_removed` move the agent's folder, as [below](#get-an-agents-token).
 
 While it runs, `private.pem.key` and `device.pem.crt` hold a pair that works, and the other pair is beside them. Neither is removed before
 Asyx has said which one is current. In the moment the
 two files are replaced a program may read a key and a certificate that do not belong together: read both a second time then, as this
 package does. When a call was interrupted, the next call of the package, or the next `asyx` command for agents, finishes it or puts the
 files back.
+
+`renewApp` and `rekeyApp` take `key: 'file'` or `key: 'chip'`, as [above](#make-an-app-that-accepts-agents).
 
 `rekeyAgent` and `rekeyApp` are for an agent, or an Onty, whose key file is missing on this computer: calls that need the key throw
 `key_missing` then. The computer that created it asks, with its own certificate. The id stays the same, and an Onty keeps its agents. After
@@ -205,6 +227,10 @@ When Asyx gives no token, the error's `reason` is Asyx's fixed code and its `mes
 | `agent_removed`, `app_removed` | The agent, or its Onty, was removed | Never |
 | `identity_refused` | The certificate is not the agent's current one | Never |
 
+After `agent_removed` or `app_removed`, also from `renewAgent` and `rekeyAgent`, the agent's folder is in `~/.asyx/old/agents/<agentId>/`,
+with the reason and the time in its `removed.json`. Nothing is deleted, and nothing there is used again. Each later `getToken`,
+`renewAgent` or `rekeyAgent` for that agent is refused with the same `reason` at once, without asking Asyx, and `listAgents` no longer gives it.
+
 Once Asyx has stopped an agent (the agent is paused or removed, its Onty was removed, Agents are off, or the computer was removed), it turns
 the agent's certificate off. AWS then refuses the agent's connection before Asyx can answer, so `getToken` throws
 `agent_stopped`, without a `reason`, and its message sends the owner to the page Agents in the Asyx console. The fixed codes
@@ -243,6 +269,9 @@ The calls that ask Asyx, and `checkSignInTicket`, throw an `AsyxAgentError`. Its
 | `ref_on_other_computer` | This Onty has its identity on another computer, named in `computerName` |
 | `key_missing` | The key of Onty, or of the agent, is missing on this computer: `rekeyAgent` or `rekeyApp` gives it a new one. Or remove it in the Asyx console and create it again; removing Onty also removes its agents |
 | `key_here` | From `rekeyAgent` and `rekeyApp`: the key is on this computer, so nothing was changed; renew it instead |
+| `chip_not_available` | The app's key is to be in the Mac's chip, and the chip or the key helper cannot be used, or `ASYX_KEYS=file` is set. Nothing was changed; `key: 'file'` keeps it in a file |
+| `key_in_other_place` | From `createApp`: this `ref` has an app here, `appId`, whose key is in the other place; `renewApp` with `key` moves it |
+| `module_too_old` | The app's key is kept in a newer form than this package can read: upgrade it |
 | `app_stopped` | Asyx does not accept Onty's certificate now: Agents off, or the computer or the Onty was removed |
 | `agent_not_here` | That agent is not on this computer, or files of it are missing |
 | `agent_stopped` | Asyx does not accept the agent's certificate now: it is paused or removed, its Onty was removed, Agents are off, or the computer was removed |
@@ -252,6 +281,7 @@ The calls that ask Asyx, and `checkSignInTicket`, throw an `AsyxAgentError`. Its
 | `unreachable` | Asyx cannot be reached, or did not answer in time |
 | `bad_answer` | The answer does not fit the request; try again |
 | `folder_busy` | Another `asyx` command is writing in `~/.asyx`, or renewing the same certificate; try again |
+| `agents_not_moved` | From `removeApp`: Asyx removed the app, but the files of an agent of it could not be moved on this computer; call it again |
 | `refused` | Any other refusal; `reason` and `message` are Asyx's own |
 
 A `ticket_refused` also carries `kind`, a fixed code for the reason. A program compares `kind`; `message` is for people. The kinds of a ticket are `not_a_ticket`, `key_not_published`, `signature_wrong`, `issuer_wrong`, `not_for_a_person`, `other_onty`, `other_account`, `other_sign_in`, `life_wrong`, `from_the_future`, `ended` and `person_incomplete`. The contract names two more, `not_a_token` and `not_for_an_agent`, for the check of an agent's token, which `@asyx/agent` does not have. Any other code has no `kind`.

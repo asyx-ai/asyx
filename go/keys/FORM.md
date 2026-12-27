@@ -78,3 +78,36 @@ The helper makes no key in the chip while either of these is set. Then `make` is
 - `"keys": "files"` in `~/.asyx-runtime/settings.json`, the settings file of asyx (a file that cannot be read as JSON counts as not set)
 
 Tests, rehearsal and trial copies, and the trial of an asyx archive before it is signed set `ASYX_KEYS_IN_FILES=1`.
+
+## Message form 2
+
+Form 2 is form 1 with one more operation, `sign`, and one more refusal, `no_key`. Everything above holds in form 2 too, with `"form":2`
+in the message and in its answer. A message in form 1 is answered as before, and `sign` in form 1 is refused with `bad_message`.
+
+`hello` in form 2 answers with `forms` `[1,2]`. `hello` in form 1 answers with `[1]`, so a library that wants form 2 says `hello` in form 2:
+a helper that speaks only form 1 refuses it with `install_again`. This helper refuses form 3 and above in the same way. That refusal, and
+the refusal of a line it cannot read or of a message with no form, comes in form 1.
+
+| op | fields | the answer when it works |
+| --- | --- | --- |
+| `sign` | `identity`, `digest` | `signature` |
+
+Example:
+
+```
+→ {"form":2,"id":1,"op":"sign","identity":"certs/my-thing","digest":"47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU="}
+← {"form":2,"id":1,"ok":true,"signature":"MEUCIQ…"}
+```
+
+- `digest` is a SHA-256 digest: 32 bytes, in standard base64. The helper signs the digest as it is and does not hash it again. A digest of
+  another length, or one that is not base64, is refused with `bad_message`.
+- `signature` is an ECDSA signature by the identity's key in the chip, in DER (X9.62), in standard base64. The identity's public key checks
+  it.
+- `sign` shows no prompt, as every other operation.
+
+| code | say |
+| --- | --- |
+| `no_key` | This identity has no key in the chip. |
+
+`no_key` is the answer of `sign` for an identity whose folder has no `enclave-key.ref`. When the folder itself is not there, the answer is
+`not_in_asyx`.

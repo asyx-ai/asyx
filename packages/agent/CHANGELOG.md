@@ -2,6 +2,21 @@
 
 Every release of the `@asyx/agent` package, newest first. How to use it: [README](./README.md).
 
+## 0.10.0
+
+**An app's developer decides where its key is kept** — `createApp` takes `key: 'file'` or `key: 'chip'`. Without it the key is in a file, on every computer, and the key helper is not started. With `'chip'`, a chip that cannot be used is refused with `chip_not_available`, and no app is made. The choice is kept with the app. `renewApp(id, { key })` moves the key to the other place and leaves the app the same; without `key` it stays where it is. `rekeyApp` takes `key` too. `createApp` again with the other choice is refused with `key_in_other_place`. An app that an earlier version put in the chip stays there until its developer asks for a file. The command `asyx` takes the same choice, `--key`, from asyx 0.21.0 on.
+
+**A key in a newer form is said plainly** — an app whose folder says a form of its key that this package does not know is refused with `module_too_old`, before anything is asked or written: upgrade the package.
+
+**`newKeysForApps` moves no key** — its option `intoChip` is gone. A new key goes to the place its developer chose, and a key that works is left as it is.
+
+**A removed agent is no longer listed as made** — when `removeApp` has removed an app, the folders of its agents on this computer move to
+`~/.asyx/old/agents/<agentId>/`, and `listAgents` and `asyx agent list` no longer show them. The same happens to one agent when Asyx answers its
+token, `renewAgent` or `rekeyAgent` with `agent_removed` or `app_removed`. Each later `getToken`, `renewAgent` or `rekeyAgent` for that agent is refused
+with the same `reason` at once, without asking Asyx. Nothing is deleted: `removed.json` in the folder says the reason and the time. When a folder cannot be
+moved, `removeApp` throws `agents_not_moved`; call it again. An agent made before its app has no app in its file here: its folder stays until Asyx next answers
+one of those three calls with one of the two reasons.
+
 ## 0.9.0
 
 **A permanent name for every agent** — Asyx names each agent when it is made, for example `asyx-agt-329D-0A948F08E4CA`: `asyx-agt-`, the

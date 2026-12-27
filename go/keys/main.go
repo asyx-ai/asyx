@@ -1,7 +1,7 @@
 // The asyx key helper: for an identity in the asyx folder it makes a P-256 key in the Mac's Secure Enclave, signs a certificate request
-// with it, and opens TLS to AWS IoT with it. It does these three things and nothing else. Libraries start it as a child and talk to it
-// over its standard input and output in the message form of FORM.md. No answer carries the bytes of a private key: the key never leaves
-// the chip, and its locked reference stays in the identity's folder.
+// with it, opens TLS to AWS IoT with it, and signs a given SHA-256 digest with it. It does these four things and nothing else. Libraries
+// start it as a child and talk to it over its standard input and output in the message form of FORM.md. No answer carries the bytes of a
+// private key: the key never leaves the chip, and its locked reference stays in the identity's folder.
 package main
 
 import (
@@ -13,6 +13,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
 	"errors"
@@ -61,6 +62,7 @@ type request struct {
 	Name     string          `json:"name"`
 	Host     string          `json:"host"`
 	Port     int             `json:"port"`
+	Digest   json.RawMessage `json:"digest"` // read by sign alone, so that no other message is refused for it
 }
 
 const longestMessage = 64 << 10
@@ -103,7 +105,7 @@ func (h *helper) serve() (*tls.Conn, error) {
 			for errors.Is(err, bufio.ErrBufferFull) {
 				_, err = h.in.ReadSlice('\n')
 			}
-			h.refuse(nil, refusal{codeBadMessage, sayBadMessage, "the message is longer than 64 KiB"})
+			h.refuse(1, nil, refusal{codeBadMessage, sayBadMessage, "the message is longer than 64 KiB"})
 			continue
 		}
 		if len(strings.TrimSpace(string(line))) == 0 {
@@ -114,7 +116,7 @@ func (h *helper) serve() (*tls.Conn, error) {
 		}
 		var r request
 		if e := json.Unmarshal(line, &r); e != nil {
-			h.refuse(nil, refusal{codeBadMessage, sayBadMessage, e.Error()})
+			h.refuse(1, nil, refusal{codeBadMessage, sayBadMessage, e.Error()})
 		} else if conn := h.handle(r); conn != nil {
 			return conn, nil
 		}
@@ -124,13 +126,14 @@ func (h *helper) serve() (*tls.Conn, error) {
 	}
 }
 
+// handle answers a message in the message's own form. What is in no form the helper speaks is refused in form 1, which every library reads.
 func (h *helper) handle(r request) *tls.Conn {
 	switch {
 	case r.Form > form:
-		h.refuse(r.ID, tooOld(r.Form))
+		h.refuse(1, r.ID, tooOld(r.Form))
 		return nil
-	case r.Form != form:
-		h.refuse(r.ID, refusal{codeBadMessage, sayBadMessage, "no message form " + strconv.Itoa(r.Form)})
+	case r.Form < 1:
+		h.refuse(1, r.ID, refusal{codeBadMessage, sayBadMessage, "no message form " + strconv.Itoa(r.Form)})
 		return nil
 	}
 	switch r.Op {
@@ -139,35 +142,51 @@ func (h *helper) handle(r request) *tls.Conn {
 		if h.files || !h.chip.available() {
 			keys = "file"
 		}
-		h.send(r.ID, map[string]any{"forms": []int{form}, "version": version, "keys": keys})
+		forms := []int{} // up to the form that was asked in: a library of form 1 is told of form 1 alone
+		for f := 1; f <= r.Form; f++ {
+			forms = append(forms, f)
+		}
+		h.send(r.Form, r.ID, map[string]any{"forms": forms, "version": version, "keys": keys})
 	case "make":
 		if public, err := h.make(r.Identity); err != nil {
-			h.refuse(r.ID, err)
+			h.refuse(r.Form, r.ID, err)
 		} else {
-			h.send(r.ID, map[string]any{"public_key": public, "key_storage": "enclave"})
+			h.send(r.Form, r.ID, map[string]any{"public_key": public, "key_storage": "enclave"})
 		}
 	case "csr":
 		if csr, err := h.csr(r.Identity, r.Name); err != nil {
-			h.refuse(r.ID, err)
+			h.refuse(r.Form, r.ID, err)
 		} else {
-			h.send(r.ID, map[string]any{"csr": csr})
+			h.send(r.Form, r.ID, map[string]any{"csr": csr})
 		}
 	case "connect":
 		conn, err := h.connect(r.Identity, r.Host, r.Port)
 		if err != nil {
-			h.refuse(r.ID, err)
+			h.refuse(r.Form, r.ID, err)
 			return nil
 		}
-		h.send(r.ID, map[string]any{"connected": conn.ConnectionState().ServerName, "tls": tls.VersionName(conn.ConnectionState().Version)})
+		h.send(r.Form, r.ID, map[string]any{"connected": conn.ConnectionState().ServerName, "tls": tls.VersionName(conn.ConnectionState().Version)})
 		return conn
+	case "sign":
+		if r.Form < signForm {
+			h.refuse(r.Form, r.ID, noOperation(r.Op))
+		} else if signature, err := h.sign(r.Identity, r.Digest); err != nil {
+			h.refuse(r.Form, r.ID, err)
+		} else {
+			h.send(r.Form, r.ID, map[string]any{"signature": signature})
+		}
 	default:
-		h.refuse(r.ID, refusal{codeBadMessage, sayBadMessage, "no operation " + strconv.Quote(r.Op)})
+		h.refuse(r.Form, r.ID, noOperation(r.Op))
 	}
 	return nil
 }
 
-func (h *helper) send(id json.RawMessage, fields map[string]any) {
-	fields["form"], fields["ok"] = form, true
+func noOperation(op string) refusal {
+	return refusal{codeBadMessage, sayBadMessage, "no operation " + strconv.Quote(op)}
+}
+
+func (h *helper) send(in int, id json.RawMessage, fields map[string]any) {
+	fields["form"], fields["ok"] = in, true
 	if len(id) > 0 {
 		fields["id"] = id
 	}
@@ -175,12 +194,12 @@ func (h *helper) send(id json.RawMessage, fields map[string]any) {
 	_, _ = h.out.Write(append(b, '\n'))
 }
 
-func (h *helper) refuse(id json.RawMessage, err error) {
+func (h *helper) refuse(in int, id json.RawMessage, err error) {
 	var r refusal
 	if !errors.As(err, &r) {
 		r = refusal{codeRunSetup, sayRunSetup, err.Error()}
 	}
-	fields := map[string]any{"form": form, "ok": false, "code": r.code, "say": r.say}
+	fields := map[string]any{"form": in, "ok": false, "code": r.code, "say": r.say}
 	if len(id) > 0 {
 		fields["id"] = id
 	}
@@ -326,6 +345,34 @@ func (h *helper) csr(name, common string) (string, error) {
 		return "", firstOf(failed, err)
 	}
 	return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE REQUEST", Bytes: der})), nil
+}
+
+// sign signs a given SHA-256 digest with the identity's key: the digest comes in base64, the signature goes back as DER in base64.
+func (h *helper) sign(name string, given json.RawMessage) (string, error) {
+	var text string
+	if err := json.Unmarshal(given, &text); err != nil {
+		return "", refusal{codeBadMessage, sayBadMessage, "the digest is not a string"}
+	}
+	digest, err := base64.StdEncoding.DecodeString(text)
+	if err != nil || len(digest) != crypto.SHA256.Size() {
+		return "", refusal{codeBadMessage, sayBadMessage, "the digest is not 32 bytes in base64"}
+	}
+	dir, err := h.identity(name, false)
+	if err != nil {
+		return "", err
+	}
+	if _, err := os.Lstat(filepath.Join(dir, refFile)); os.IsNotExist(err) {
+		return "", refusal{codeNoKey, sayNoKey, ""}
+	}
+	key, err := h.key(dir)
+	if err != nil {
+		return "", err
+	}
+	signature, err := key.Sign(rand.Reader, digest, crypto.SHA256)
+	if err != nil {
+		return "", err
+	}
+	return base64.StdEncoding.EncodeToString(signature), nil
 }
 
 // watched keeps the chip's own refusal, which the TLS and x509 packages would otherwise wrap into an error of theirs.

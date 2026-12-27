@@ -8,6 +8,7 @@ const { readComputer } = require('./computer.js');
 const { makeKeyAndRequest, requestFor, hasKey, usableKeyIn, writeKey, fitsKeyIn, identityFiles, keyStorageOfKey } = require('./keys.js');
 const { openLink, askAgentsStatus, askOntyApproval, sleep } = require('./connection.js');
 const { AsyxAgentError, problem, refusalFrom } = require('./errors.js');
+const { checkForm } = require('./app-key.js');
 const TIMEOUT_MS = 90_000;
 const WAIT_FOR_AGENTS_MS = 20_000;
 const ANSWER_MS = 20_000;
@@ -79,6 +80,8 @@ function connectsAs(kind, id, home) {
     const found = keptHere(kind, home).find((o) => o.id === id && o.kept.status === 'active');
     if (!found)
         throw problem(kind.lacks.identity);
+    if (kind.keyChoice)
+        checkForm(id, found.dir);
     if (!hasKey(found.dir))
         throw problem(kind.lacks.key, { [kind.idField]: id });
     if (!['manifest.json', 'device.pem.crt', 'AmazonRootCA1.pem'].every((name) => usable(found.dir, name)))
@@ -89,6 +92,7 @@ function connectsAs(kind, id, home) {
 function takeKept(kind, home, computerId, asked, until, not) {
     return withFolderLock(() => {
         const fitting = keptHere(kind, home).filter(({ id, kept }) => !not.includes(id) && kept.computerId === computerId && kind.fits(kept, asked));
+        asked.inPlace?.(fitting);
         for (const { id, dir, kept } of fitting.sort((a, b) => (a.kept.status === 'active') - (b.kept.status === 'active'))) {
             try {
                 if (kept.status === 'pending' && taken(kept)) {
@@ -113,10 +117,13 @@ function takeKept(kind, home, computerId, asked, until, not) {
         return null;
     }, lockOf(home));
 }
-async function newRequest(kind, home, computerId, asked, until, seen) {
+async function newKey(kind, home, place) {
     const id = `${kind.word}_${randomBytes(6).toString('hex').toUpperCase()}`;
     const dir = path.join(kindDir(kind, home), id);
-    const { key, csrPem } = await makeKeyAndRequest(id, dir);
+    return { id, dir, ...(await makeKeyAndRequest(id, dir, place)) };
+}
+async function newRequest(kind, home, computerId, asked, until, seen) {
+    const { id, dir, key, csrPem } = asked.made?.shift() ?? await newKey(kind, home, asked.place);
     const kept = { [kind.idField]: id, status: 'pending', ...kind.keep(asked), computerId, requestId: kind.requestOf?.(asked) ?? `${kind.word}-${randomUUID()}`, asking: askedBy(until) };
     return withFolderLock(() => {
         if (kind.once && keptHere(kind, home).some((o) => !seen.includes(o.id) && o.kept.computerId === computerId && kind.fits(o.kept, asked)))
@@ -265,4 +272,4 @@ const createAgent = async ({ slug, app, requestId, ...options } = {}) => {
         throw new TypeError('createAgent: requestId is 1 to 80 of letters, digits, . : - _');
     return createIdentity(AGENT, { slug, app, ...(requestId === undefined ? {} : { requestId }) }, options);
 };
-module.exports = { AGENT, createAgent, createIdentity, connectsAs, keptHere, usable, hasKey, taken, askedBy, SAYS_NOTHING };
+module.exports = { AGENT, createAgent, createIdentity, newKey, connectsAs, keptHere, usable, hasKey, taken, askedBy, SAYS_NOTHING };

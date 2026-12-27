@@ -6,6 +6,7 @@ const { askOnce, within } = require('./connection.js');
 const { inTurn } = require('./turns.js');
 const { settle } = require('./renew.js');
 const { problem, refusalFrom } = require('./errors.js');
+const { forAgent, refuseIfRemoved } = require('./removed.js');
 const TIMEOUT_MS = 60_000;
 const WAIT_MS = 20_000;
 const PASSING = ['internal_error', 'create_in_progress'];
@@ -53,7 +54,7 @@ async function ask(agentId, { usage, home, transport, deadline, waitMs, onWait }
 }
 async function renew(key, agentId, options) {
     try {
-        const given = await ask(agentId, options);
+        const given = await forAgent(agentId, options.home, () => ask(agentId, options));
         const { usage: _, ...token } = given;
         held.set(key, token);
         return given;
@@ -70,6 +71,14 @@ async function renew(key, agentId, options) {
 async function getToken(agentId, { usage, home = os.homedir(), timeoutMs = TIMEOUT_MS, waitForAgentsMs = WAIT_MS, onWait, transport } = {}) {
     const sent = usage === undefined ? undefined : usageOf(usage);
     const key = JSON.stringify([home, agentId]);
+    const here = () => { try {
+        refuseIfRemoved(agentId, home);
+    }
+    catch (e) {
+        held.delete(key);
+        throw e;
+    } };
+    here();
     const before = (time) => { const t = held.get(key); return t && Date.now() < Date.parse(t[time]) ? { ...t } : null; };
     const now = before('renewAt');
     if (now)
@@ -83,6 +92,8 @@ async function getToken(agentId, { usage, home = os.homedir(), timeoutMs = TIMEO
     const r = await within(asking.get(key).given, deadline - Date.now());
     if (r.value)
         return { ...r.value };
+    if (!r.error)
+        here();
     const error = r.error || problem('no_answer_asked');
     const still = error.code === 'unreachable' ? before('expiresAt') : null;
     if (still)

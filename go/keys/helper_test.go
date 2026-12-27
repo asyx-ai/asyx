@@ -8,6 +8,7 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
@@ -21,7 +22,9 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -367,9 +370,9 @@ func TestMessageForms(t *testing.T) {
 	if a["id"] != float64(7) || len(a["forms"].([]any)) != 1 || a["forms"].([]any)[0] != float64(1) || a["keys"] != "enclave" {
 		t.Fatalf("hello: %v", a)
 	}
-	a = r.refused(`{"form":2,"id":8,"op":"hello"}`, codeInstallAgain)
-	if a["say"] != "This asyx key helper is too old for message form 2: install asyx again." || a["id"] != float64(8) {
-		t.Fatalf("form 2: %v", a)
+	a = r.refused(`{"form":3,"id":8,"op":"hello"}`, codeInstallAgain)
+	if a["say"] != "This asyx key helper is too old for message form 3: install asyx again." || a["id"] != float64(8) {
+		t.Fatalf("form 3: %v", a)
 	}
 	r.refused(`{"op":"hello"}`, codeBadMessage)
 	r.refused(`{"form":0,"op":"hello"}`, codeBadMessage)
@@ -558,4 +561,208 @@ func TestConnectOverTLS12(t *testing.T) {
 		t.Fatalf("version %x", v)
 	}
 	echo(t, conn)
+}
+
+// inForm2 sends one message line and gives the answer, which must be in form 2 as the message is.
+func (r *rig) inForm2(line string) map[string]any {
+	r.t.Helper()
+	r.out.Reset()
+	r.h.in = bufio.NewReader(strings.NewReader(line + "\n"))
+	if _, err := r.h.serve(); err != nil {
+		r.t.Fatal(err)
+	}
+	var a map[string]any
+	if err := json.Unmarshal(r.out.Bytes(), &a); err != nil {
+		r.t.Fatalf("not one answer line: %q", r.out.String())
+	}
+	if a["form"] != float64(2) {
+		r.t.Fatalf("answer without form 2: %v", a)
+	}
+	return a
+}
+
+func signLine(identity string, digest []byte) string {
+	return `{"form":2,"id":"s","op":"sign","identity":"` + identity + `","digest":"` + base64.StdEncoding.EncodeToString(digest) + `"}`
+}
+
+// madeKey makes the identity's key and gives its public half from the answer of make.
+func (r *rig) madeKey(identity string) *ecdsa.PublicKey {
+	r.t.Helper()
+	block, _ := pem.Decode([]byte(r.okay(`{"form":1,"op":"make","identity":"` + identity + `"}`)["public_key"].(string)))
+	key, err := x509.ParsePKIXPublicKey(block.Bytes)
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	return key.(*ecdsa.PublicKey)
+}
+
+// A signature over a digest of 32 bytes is by that identity's key and no other, over that digest and no other; the digest is signed as
+// it is given. Any other digest is a bad message, and the answer still has the message's id.
+func TestSignC1DigestOf32Bytes(t *testing.T) {
+	r := newRig(t)
+	a, b := r.madeKey("certs/a"), r.madeKey("b")
+	digest := sha256.Sum256([]byte("a value the caller has"))
+	got := r.inForm2(signLine("certs/a", digest[:]))
+	if got["ok"] != true || got["id"] != "s" || len(got) != 4 {
+		t.Fatalf("sign: %v", got)
+	}
+	signature, err := base64.StdEncoding.DecodeString(got["signature"].(string))
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := sha256.Sum256([]byte("another value"))
+	if !ecdsa.VerifyASN1(a, digest[:], signature) || ecdsa.VerifyASN1(b, digest[:], signature) || ecdsa.VerifyASN1(a, other[:], signature) {
+		t.Fatal("the signature is not by the identity's key over the digest")
+	}
+	bad := map[string]string{"no digest": `{"form":2,"id":"s","op":"sign","identity":"b"}`}
+	for _, n := range []int{0, 1, 20, 31, 33, 48, 64} {
+		bad[strconv.Itoa(n)+" bytes"] = signLine("b", make([]byte, n))
+	}
+	for what, value := range map[string]string{"hex": `"` + hex.EncodeToString(digest[:]) + `"`, "not base64": `"***"`, "a number": `5`, "null": `null`, "a list": `[1]`} {
+		bad[what] = `{"form":2,"id":"s","op":"sign","identity":"b","digest":` + value + `}`
+	}
+	for what, line := range bad {
+		got := r.inForm2(line)
+		if got["ok"] != false || got["code"] != codeBadMessage || got["say"] != sayBadMessage || got["id"] != "s" || got["signature"] != nil {
+			t.Fatalf("%s: %v", what, got)
+		}
+	}
+}
+
+// busyInSign is a chip that opens a key and then does not answer when it is asked to sign.
+type busyInSign struct{ *fakeChip }
+
+func (c busyInSign) open(blob []byte) (crypto.Signer, error) {
+	key, err := c.fakeChip.open(blob)
+	return busyKey{key}, err
+}
+
+type busyKey struct{ crypto.Signer }
+
+func (busyKey) Sign(io.Reader, []byte, crypto.SignerOpts) ([]byte, error) {
+	return nil, refusal{codeTryAgain, sayTryAgain, "not now"}
+}
+
+// An identity with no key in the chip has a code and a sentence of its own. An identity that is not there, a key that does not work and
+// a chip that does not answer have those they have for a certificate request.
+func TestSignC2NoKeyInChip(t *testing.T) {
+	r := newRig(t)
+	digest := make([]byte, 32)
+	write(t, filepath.Join(r.folder, "f", "private.pem.key"), []byte("a key kept in a file"))
+	got := r.inForm2(signLine("f", digest))
+	if got["ok"] != false || got["code"] != "no_key" || got["say"] != "This identity has no key in the chip." || got["id"] != "s" {
+		t.Fatalf("no key: %v", got)
+	}
+	if strings.Count(sayNoKey, ".") != 1 || !strings.HasSuffix(sayNoKey, ".") {
+		t.Fatalf("not one sentence: %q", sayNoKey)
+	}
+	if _, err := os.Stat(filepath.Join(r.folder, "f", refFile)); !os.IsNotExist(err) || r.chip.made != 0 {
+		t.Fatal("sign made a key")
+	}
+	for _, id := range []string{"missing", "../f", ""} {
+		if got := r.inForm2(signLine(id, digest)); got["code"] != codeNotInAsyx {
+			t.Fatalf("%q: %v", id, got)
+		}
+	}
+	r.madeKey("a")
+	r.chip.fail = refusal{codeTryAgain, sayTryAgain, "not now"}
+	if got := r.inForm2(signLine("a", digest)); got["code"] != codeTryAgain {
+		t.Fatalf("busy: %v", got)
+	}
+	r.chip.fail = nil
+	r.h.chip = busyInSign{r.chip}
+	if got := r.inForm2(signLine("a", digest)); got["code"] != codeTryAgain || got["say"] != sayTryAgain || got["signature"] != nil {
+		t.Fatalf("busy during the signature: %v", got)
+	}
+	r.h.chip = r.chip
+	write(t, filepath.Join(r.folder, "a", refFile), []byte("from another Mac"))
+	if got := r.inForm2(signLine("a", digest)); got["code"] != codeRunSetup {
+		t.Fatalf("another Mac's key: %v", got)
+	}
+}
+
+// make, csr and connect do in form 2 what they do in form 1, and a message of form 1 is not refused for a field that only sign reads.
+func TestSignC3OtherOperationsAsBefore(t *testing.T) {
+	r := newRig(t)
+	if a := r.inForm2(`{"form":2,"op":"make","identity":"a"}`); a["ok"] != true || a["key_storage"] != "enclave" || !strings.Contains(a["public_key"].(string), "PUBLIC KEY") {
+		t.Fatalf("make: %v", a)
+	}
+	if a := r.inForm2(`{"form":2,"op":"make","identity":"a"}`); a["code"] != codeKeyThere {
+		t.Fatalf("make again: %v", a)
+	}
+	csr := r.inForm2(`{"form":2,"op":"csr","identity":"a","name":"a"}`)
+	if csr["ok"] != true {
+		t.Fatalf("csr: %v", csr)
+	}
+	r.issue("a", csr["csr"].(string))
+	if a := r.inForm2(`{"form":2,"op":"connect","identity":"a","host":"localhost"}`); a["code"] != codeNotAWSIoT || len(r.dialed) != 0 {
+		t.Fatalf("another host: %v", a)
+	}
+	r.out.Reset()
+	r.h.in = bufio.NewReader(strings.NewReader(`{"form":2,"op":"connect","identity":"a","host":"` + iotHost + `"}` + "\n"))
+	conn, err := r.h.serve()
+	if err != nil || conn == nil {
+		t.Fatalf("connect: %v %s", err, r.out.String())
+	}
+	defer conn.Close()
+	if !strings.Contains(r.out.String(), `"form":2`) {
+		t.Fatalf("connect: %s", r.out.String())
+	}
+	echo(t, conn)
+	r.okay(`{"form":1,"op":"csr","identity":"a","name":"a","digest":5}`)
+	// a certificate request for an identity with no key keeps its own code
+	_ = os.Mkdir(filepath.Join(r.folder, "b"), 0o700)
+	r.refused(`{"form":1,"op":"csr","identity":"b","name":"b"}`, codeRunSetup)
+}
+
+// No answer of sign, given or refused, and nothing the helper logs holds the key's bytes.
+func TestSignC4NoKeyBytes(t *testing.T) {
+	r := newRig(t)
+	r.madeKey("a")
+	var said bytes.Buffer
+	for _, line := range []string{signLine("a", make([]byte, 32)), signLine("a", make([]byte, 31)), signLine("b", make([]byte, 32)),
+		`{"form":2,"op":"export","identity":"a"}`, `{"form":2,"op":"key","identity":"a"}`} {
+		r.inForm2(line)
+		said.Write(r.out.Bytes())
+	}
+	said.Write(r.log.Bytes())
+	blob := r.chip.blobs[0]
+	for _, b := range []string{string(blob), hex.EncodeToString(blob), base64.StdEncoding.EncodeToString(blob), base64.RawURLEncoding.EncodeToString(blob), "PRIVATE KEY"} {
+		if strings.Contains(said.String(), b) {
+			t.Fatal("an answer holds the key's bytes")
+		}
+	}
+}
+
+func TestSignC5Forms(t *testing.T) {
+	r := newRig(t)
+	if a := r.inForm2(`{"form":2,"id":1,"op":"hello"}`); a["ok"] != true || a["id"] != float64(1) || a["keys"] != "enclave" || !reflect.DeepEqual(a["forms"], []any{1.0, 2.0}) {
+		t.Fatalf("hello in form 2: %v", a)
+	}
+	if a := r.okay(`{"form":1,"op":"hello"}`); !reflect.DeepEqual(a["forms"], []any{1.0}) {
+		t.Fatalf("hello in form 1: %v", a)
+	}
+	r.madeKey("a")
+	r.refused(strings.Replace(signLine("a", make([]byte, 32)), `"form":2`, `"form":1`, 1), codeBadMessage)
+	for _, f := range []string{"3", "4", "99"} {
+		a := r.refused(strings.Replace(signLine("a", make([]byte, 32)), `"form":2`, `"form":`+f, 1), codeInstallAgain)
+		if a["say"] != "This asyx key helper is too old for message form "+f+": install asyx again." {
+			t.Fatalf("form %s: %v", f, a)
+		}
+	}
+	if a := r.inForm2(`{"form":2,"op":"export"}`); a["code"] != codeBadMessage {
+		t.Fatalf("an operation that is not there: %v", a)
+	}
+	form, _ := os.ReadFile("FORM.md")
+	for _, s := range []string{"## Message form 2", "| `sign` | `identity`, `digest` | `signature` |", "| `" + codeNoKey + "` | " + sayNoKey + " |", `"form":2`, "`[1,2]`"} {
+		if !strings.Contains(string(form), s) {
+			t.Fatalf("FORM.md does not name %q", s)
+		}
+	}
+	readme, _ := os.ReadFile("README.md")
+	for _, s := range []string{"signs a SHA-256 digest", "message form 2", "`" + codeNoKey + "`"} {
+		if !strings.Contains(string(readme), s) {
+			t.Fatalf("README.md does not name %q", s)
+		}
+	}
 }

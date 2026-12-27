@@ -5,6 +5,8 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -16,7 +18,11 @@ type kind struct {
 	folder, file                    string
 	id                              *regexp.Regexp
 	notHere, noKey, broken, stopped *Error
+	tooOld                          *Error // nil for an agent, whose folder says no form of its key
 }
+
+// highestForm is the highest form of an app's key, keyForm in its app.json, that this module can use: 1 is a file, 2 the Mac's chip.
+const highestForm = 2
 
 var onty = kind{
 	folder: "apps", file: "app.json", id: regexp.MustCompile(`^app_[0-9A-F]{12}$`),
@@ -24,6 +30,7 @@ var onty = kind{
 	noKey:   &Error{Code: CodeKeyMissing, Message: "Onty's key is missing on this computer, so its identity cannot be used here. Remove this Onty in the Asyx console and create it again. Removing it also removes its agents."},
 	broken:  &Error{Code: CodeAppNotHere, Message: "Files of this Onty's identity are missing or broken on this computer. Run asyx app create again with the same ref: it gives the same identity and puts them back."},
 	stopped: &Error{Code: CodeAppStopped, Message: "Asyx does not accept Onty's certificate now. Agents are off for this computer, or the computer or this Onty was removed. asyx status says how the computer stands, and asyx app list shows its apps."},
+	tooOld:  &Error{Code: CodeModuleTooOld, Message: "This app's key is kept in a newer form than this program can read: upgrade the program."},
 }
 
 var anAgent = kind{
@@ -32,6 +39,34 @@ var anAgent = kind{
 	noKey:   &Error{Code: CodeKeyMissing, Message: "This agent's key is missing on this computer, so its identity cannot be used here. Remove this agent in the Asyx console and create a new one."},
 	broken:  &Error{Code: CodeAgentNotHere, Message: "Files of this agent's identity are missing or broken on this computer. Remove this agent in the Asyx console and create a new one."},
 	stopped: &Error{Code: CodeAgentStopped, Message: "Asyx does not accept this agent's certificate now. The agent is paused or was removed, its Onty was removed, Agents are off for this computer, or the computer was removed. Open the page Agents in the Asyx console to see which."},
+}
+
+// removedSays has Asyx's codes for an agent that was removed, alone or with its app, and Asyx's words for each.
+var removedSays = map[string]string{
+	"agent_removed": "This agent was removed. Removing an agent is for good.",
+	"app_removed":   "The app this agent belongs to was removed, and the agent with it. asyx app list shows the apps of this computer.",
+}
+
+// removed gives the refusal of an agent that is in the removed place, where asyx and @asyx/agent move the folder of an agent that Asyx
+// removed; nil when it is not there. Of what is there only the code is read, and nothing is ever moved, written or used to sign.
+func (c *Client) removed(agentID string) *Error {
+	if !anAgent.id.MatchString(agentID) {
+		return nil
+	}
+	dir := filepath.Join(c.home(), ".asyx", "old", "agents", agentID)
+	// The folder first and then the code: it comes whole, in one rename. Reading a folder fails only after it was opened. One that may not
+	// be opened is there too when its code can be read.
+	_, err := os.ReadFile(dir)
+	failed, ok := errors.AsType[*fs.PathError](err)
+	text, unread := os.ReadFile(filepath.Join(dir, "removed.json"))
+	if ok && failed.Op == "open" && unread != nil {
+		return nil
+	}
+	code, _ := object(text)["code"].(string)
+	if removedSays[code] == "" {
+		code = "agent_removed"
+	}
+	return &Error{Code: CodeRefused, Reason: code, Message: removedSays[code]}
 }
 
 // identity is what an Onty or an agent connects with.
@@ -71,8 +106,13 @@ func (k *kind) read(dir, id string) (own *identity, fits bool, refusal *Error) {
 		content, _ := os.ReadFile(filepath.Join(dir, name)) // one that cannot be read is as one that is not there
 		return content
 	}
-	if object(file(k.file))["status"] != "active" {
+	about := object(file(k.file))
+	if about["status"] != "active" {
 		return nil, false, k.notHere
+	}
+	// before the key is looked for; which key is used, the files say
+	if form, _ := about["keyForm"].(float64); k.tooOld != nil && form > highestForm {
+		return nil, false, k.tooOld
 	}
 	key := readKey(dir, id)
 	if key == nil {

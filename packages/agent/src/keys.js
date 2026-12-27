@@ -6,6 +6,7 @@ const { spawn } = require('node:child_process');
 const { Duplex } = require('node:stream');
 const { webcrypto, createPrivateKey, createPublicKey, X509Certificate, generateKeyPairSync, sign, randomBytes } = require('node:crypto');
 const { writeSafely } = require('./folder.js');
+const { problem } = require('./errors.js');
 const ALGORITHM = { name: 'ECDSA', namedCurve: 'P-256', hash: 'SHA-256' };
 const KEY = 'private.pem.key';
 const CERT = 'device.pem.crt';
@@ -13,7 +14,7 @@ const CA = 'AmazonRootCA1.pem';
 const REF = 'enclave-key.ref';
 const PUB = 'enclave-key.pub';
 const IN_CHIP = /^(cli|agent|app)_/;
-const MADE_IN_CHIP = /^(agent|app)_/;
+const MADE_IN_CHIP = /^agent_/;
 const pem = (der, label) => `-----BEGIN ${label}-----\n${Buffer.from(der).toString('base64').match(/.{1,64}/g).join('\n')}\n-----END ${label}-----\n`;
 const read = (file) => { try {
     return fs.readFileSync(file, 'utf8');
@@ -77,7 +78,7 @@ function identityFiles(dir, which = '') {
     const certPath = path.join(dir, `${which}${CERT}`);
     if (placeIn(dir, which) === 'enclave')
         return { caPath, certPath, keyRef: path.join(dir, `${which}${REF}`) };
-    return { caPath, certPath, keyPath: which ? fileAt(dir, which) : keyFile(dir) };
+    return { caPath, certPath, keyPath: fileAt(dir, which) };
 }
 const identityWith = (own, which = '') => {
     const { keyPath, keyRef, certPath, ...rest } = own;
@@ -91,11 +92,18 @@ catch {
     return false;
 } };
 function keyIn(dir, which = '') {
-    if (placeIn(dir, which) === 'enclave') {
-        const ref = readBytes(path.join(dir, `${which}${REF}`));
-        return ref === null ? null : new Key(null, { ref, pub: read(path.join(dir, `${which}${PUB}`)) });
+    for (let again = false;; again = true) {
+        const place = placeIn(dir, which);
+        let key;
+        if (place === 'enclave') {
+            const ref = readBytes(path.join(dir, `${which}${REF}`));
+            key = ref === null ? null : new Key(null, { ref, pub: read(path.join(dir, `${which}${PUB}`)) });
+        }
+        else
+            key = asKey(read(fileAt(dir, which)));
+        if (key || again || placeIn(dir, which) === place)
+            return key;
     }
-    return asKey(read(which ? fileAt(dir, which) : keyFile(dir)));
 }
 const hasKey = (dir) => { try {
     publicOf(keyIn(dir));
@@ -127,19 +135,18 @@ function retire(dir, name, which) {
     else
         moveTo(file, oldPlace(dir));
 }
-function writeKey(dir, key, which = '') {
+function writeKey(dir, key, which = '') { putKey(dir, key, which); retireOther(dir, key, which); }
+function putKey(dir, key, which) {
     const chip = chipOf(key);
     if (chip) {
         writeSafely(path.join(dir, `${which}${REF}`), chip.ref);
         writeSafely(path.join(dir, `${which}${PUB}`), chip.pub);
-        retire(dir, KEY, which);
     }
-    else {
+    else
         writeSafely(fileAt(dir, which), pemOf(key));
-        retire(dir, REF, which);
-        retire(dir, PUB, which);
-    }
 }
+function retireOther(dir, key, which) { for (const name of chipOf(key) ? [KEY] : [REF, PUB])
+    retire(dir, name, which); }
 const filledKey = (key) => Boolean(pemOf(key)) || Boolean(chipOf(key)?.ref.length);
 const keyText = (key) => { const { pem: p, chip } = key instanceof Key ? openKey(key) : {}; return chip ? `chip:${chip.ref.toString('base64')}` : p ?? null; };
 const sameKey = (a, b) => keyText(a) === keyText(b);
@@ -157,19 +164,23 @@ function fits({ key, cert }) {
 }
 const fitsKeyIn = (dir, certificatePem) => fits({ key: keyIn(dir), cert: certificatePem });
 const pairIn = (dir, which = '') => ({ key: keyIn(dir, which), cert: read(path.join(dir, `${which}${CERT}`)) });
-function putPair(dir, { key, cert }, which = '') {
+function putPair(dir, { key, cert }, which = '', form = () => { }) {
     if (!sameKey(keyIn(dir, which), key))
-        writeKey(dir, key, which);
+        putKey(dir, key, which);
     const name = path.join(dir, `${which}${CERT}`);
     if (read(name) !== cert)
         writeSafely(name, cert);
+    form();
+    retireOther(dir, key, which);
 }
-function putCertThenKey(dir, { key, cert }) {
+function putCertThenKey(dir, { key, cert }, form = () => { }) {
     writeSafely(path.join(dir, CERT), cert);
+    form();
     writeKey(dir, key);
 }
 const putCert = (dir, cert, which) => writeSafely(path.join(dir, `${which}${CERT}`), cert);
 const kindIn = (dir, which) => (fs.existsSync(fileAt(dir, which)) ? 'file' : fs.existsSync(path.join(dir, `${which}${REF}`)) ? 'enclave' : null);
+const placeByFiles = (dir) => kindIn(dir, '') ?? (fs.existsSync(path.join(dir, PUB)) ? 'enclave' : kindIn(dir, 'new-'));
 function removeAside(dir) {
     const before = kindIn(dir, 'old-');
     const keepOld = before !== null && before !== kindIn(dir, '');
@@ -196,19 +207,21 @@ function removeAside(dir) {
             fs.rmSync(f, { recursive: true, force: true });
     }
 }
-async function readPair({ keyPath, certPath }) {
-    const once = () => ({ key: fs.readFileSync(keyPath), cert: fs.readFileSync(certPath) });
-    const pair = once();
-    if (fits({ key: new Key(pair.key), cert: pair.cert }))
-        return pair;
-    await secondReading.wait();
-    return once();
-}
-async function readChipPair({ keyRef, certPath }) {
-    const once = () => ({ ref: fs.readFileSync(keyRef), pub: read(keyRef.replace(/\.ref$/, '.pub')), cert: fs.readFileSync(certPath) });
-    const pair = once();
-    if (fits({ key: new Key(null, pair), cert: pair.cert }))
-        return pair;
+async function readPair({ certPath }) {
+    const dir = path.dirname(certPath);
+    const which = path.basename(certPath).slice(0, -CERT.length);
+    const once = () => {
+        const { keyPath, keyRef } = identityFiles(dir, which);
+        if (keyRef)
+            return { ref: fs.readFileSync(keyRef), pub: read(path.join(dir, `${which}${PUB}`)), cert: fs.readFileSync(certPath) };
+        return { key: fs.readFileSync(keyPath), cert: fs.readFileSync(certPath) };
+    };
+    try {
+        const pair = once();
+        if (fits({ key: pair.ref ? new Key(null, pair) : new Key(pair.key), cert: pair.cert }))
+            return pair;
+    }
+    catch { }
     await secondReading.wait();
     return once();
 }
@@ -217,7 +230,17 @@ async function request(id, keys) {
     const made = await Pkcs10CertificateRequestGenerator.create({ name: `CN=${id}, O=Asyx`, keys, signingAlgorithm: ALGORITHM }, webcrypto);
     return `${made.toString('pem').trim()}\n`;
 }
-async function makeKeyAndRequest(id, dir) {
+async function makeKeyAndRequest(id, dir, place) {
+    if (place === 'enclave') {
+        if (!usesHelper())
+            throw problem('chip_not_available');
+        try {
+            return await chipKeyAndRequest(id, dir);
+        }
+        catch (cause) {
+            throw problem('chip_not_available', { cause });
+        }
+    }
     if (dir && MADE_IN_CHIP.test(String(id)) && usesHelper()) {
         try {
             return await chipKeyAndRequest(id, dir);
@@ -247,11 +270,9 @@ function connectTls(identity) {
     return tls.connect({ ...AWS(identity.endpoint), ca: fs.readFileSync(identity.caPath), cert: fs.readFileSync(identity.certPath), key: fs.readFileSync(identity.keyPath) });
 }
 async function connectTlsWithPair(identity) {
-    if (identity.keyRef) {
-        const pair = await readChipPair(identity);
-        return () => viewConnection(identity, pair);
-    }
     const pair = await readPair(identity);
+    if (pair.ref)
+        return () => viewConnection(identity, pair);
     return () => tls.connect({ ...AWS(identity.endpoint), ca: fs.readFileSync(identity.caPath), cert: pair.cert, key: pair.key });
 }
 function viewConnection(identity, { ref, cert }) {
@@ -550,5 +571,5 @@ module.exports = {
     secondReading, fits, fitsKeyIn, pairIn, putPair, putCertThenKey, putCert, removeAside,
     makeKeyAndRequest, requestFor, connectTls, connectTlsWithPair, secureContextFor, standInTicketKey, standInCertificateFor,
     keyStorageOf, keysInFilesOnly, helperPath, helperConnection, connectionFor, KeyError, KEY_SAYS,
-    keyStorageOfKey, usesHelper, chipKeyWorks, setChipKeyAside,
+    keyStorageOfKey, usesHelper, chipKeyWorks, setChipKeyAside, placeByFiles,
 };
