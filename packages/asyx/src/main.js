@@ -41,9 +41,11 @@ Usage: asyx <command>
     app export <name>    Hand an app's credentials over (--out <path>, a pipe, or --print)
     app create --ref <id> --accepts-agents
                          Create an app that accepts agents, such as Onty (--name <name>; the same --ref gives the same app)
+                         --key file|chip: where its key is kept, in a file (what you get without it) or in the Mac's
+                         chip. asyx cannot check your program: with asyx's Go module it needs v0.5.0 or later for chip
     app list             The apps kept on this machine
-    app renew <id>       Give an app that accepts agents a new key and certificate
-    app rekey <id>       The same when that app's key file is missing on this computer
+    app renew <id>       Give an app that accepts agents a new key and certificate (--key file|chip moves its key)
+    app rekey <id>       The same when that app's key is missing on this computer (--key file|chip)
     app remove --app <id>
                          Give an app that accepts agents back to Asyx, with its agents
     agent create         Create an agent identity from this computer (--slug <slug>, --app <id>, --request-id <id>)

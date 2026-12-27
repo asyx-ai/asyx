@@ -2,6 +2,18 @@
 
 Every release of the `asyx` package, newest first. How to use the CLI: [README](./README.md).
 
+## What's new in 0.21.0
+
+**You decide where the key of your app is kept** — `asyx app create --accepts-agents` takes `--key file` or `--key chip`. Without it the key is in a file, on every computer, also on a Mac with a Secure Enclave. With `--key chip` it is made in the Mac's chip; when the chip cannot be used the command is refused with `chip_not_available`, and no app is made. The choice is kept with the app: `asyx app renew`, `asyx app rekey` and `asyx setup` keep every later key in the same place, and `asyx setup` no longer moves an app's key from a file to the chip.
+
+- **To move the key**, run `asyx app renew <id> --key chip`, or `--key file`. The app stays the same, and a running program uses the new key at its next call. `asyx app create` again with the other choice is refused with `key_in_other_place`.
+- **An app that asyx 0.19.0 or 0.20.0 put in the chip stays there** until its developer asks for a file, with `asyx app renew <id> --key file`.
+- **`--key` is there from asyx 0.21.0 on.** An older asyx refuses the option, so a program looks at `asyx --version` before it passes it.
+- **Check your program before you ask for the chip: asyx cannot.** A program with asyx's Go module needs v0.5.0 or later for a key in the chip.
+- **When a key in the chip no longer works and the chip is not available**, `asyx setup` finishes everything else and names the app, and `asyx app rekey <id> --key file` gives it a key in a file.
+
+**Agents of a removed app leave the list** — after `asyx app remove`, `asyx agent list` and `asyx status` no longer show the agents of that app as made. Their files on this computer move to `~/.asyx/old/agents/<agentId>/`; nothing is deleted. `asyx agent renew` and `asyx agent rekey` with the id of such an agent say at once that its app was removed. An agent made before its app stays in the list, marked removed when Asyx can be asked.
+
 ## What's new in 0.20.0
 
 **A permanent name for every agent** — Asyx names each agent when it is made, for example `asyx-agt-329D-0A948F08E4CA`: `asyx-agt-`, the first 4 characters of its computer's id after `cli_` and the 12 characters of its own id after `agent_`. The name is unique across all of Asyx, never changes and is never given to another agent. Agents made before get one too.

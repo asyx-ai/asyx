@@ -8,6 +8,7 @@ import { ensureKeyAndCsr } from '../lib/csr.js';
 import { loadOrCreateClientId } from '../lib/device.js';
 import { withKeyStorage } from '../lib/key-storage.js';
 import { chipKeys, chipKeyAndRequest, chipStaging, takeChipKey, setChipKeyAside, keysInFilesOnly, keyStorageOf, KEY_SAYS, recordHelper } from '../lib/keys.js';
+import { appsInChip } from './app.js';
 import { openTunnels, firstConnection } from '../lib/computer-key.js';
 import { parseSetupArgs, approvalUrl, checkName, describeAnswer, setupCode, EXIT } from '../lib/naming.js';
 const CONSOLE_URL = process.env.ASYX_CONSOLE_URL || 'https://www.asyx.ai/console/devices';
@@ -64,12 +65,12 @@ export async function runSetup(argv = [], deps = {}) {
         for (const line of agentKeyLines(done))
             say(line);
     };
-    const newAppKeys = async (intoChip) => {
-        if (!onMac || keysInFilesOnly())
+    const newAppKeys = async () => {
+        if (!onMac)
             return;
         let done;
         try {
-            done = await appKeysImpl({ home, intoChip });
+            done = keysInFilesOnly() ? appsInChip(home, clientId).map((a) => ({ id: a.appId, dir: a.dir, error: { code: 'chip_not_available' } })) : await appKeysImpl({ home });
         }
         catch (e) {
             say(`The keys of the apps that accept agents were not checked: ${e?.message || e}`);
@@ -77,7 +78,7 @@ export async function runSetup(argv = [], deps = {}) {
         }
         if (!done.length)
             return;
-        emit({ event: 'app_keys', apps: done.map((a) => (a.error ? { appId: a.id, error: a.error.code } : { appId: a.id, key_storage: keyStorageOf(a.dir) })) });
+        emit({ event: 'app_keys', apps: done.map((a) => (a.error ? { appId: a.id, error: a.error.code, ...(a.error.code === 'chip_not_available' ? { command: inAFile(a.id) } : {}) } : { appId: a.id, key_storage: keyStorageOf(a.dir) })) });
         for (const line of appKeyLines(done))
             say(line);
     };
@@ -222,7 +223,7 @@ export async function runSetup(argv = [], deps = {}) {
     }
     catch { }
     await newAgentKeys();
-    await newAppKeys(keyStorage === 'enclave');
+    await newAppKeys();
     if (issued.onty === 'approved' && !opts.onty) {
         say('Onty was approved for this computer. Installing it: asyx get onty');
         return getOnty(['onty', ...(opts.json ? ['--json'] : [])], { out: stdout, err: stderr });
@@ -234,8 +235,10 @@ export async function runSetup(argv = [], deps = {}) {
 export function agentKeyLines(done) {
     return done.map((a) => (a.error ? `Agent ${a.id} did not get a new key: ${a.error.message}` : `Agent ${a.id} has a new key, ${a.dir && keyStorageOf(a.dir) === 'enclave' ? "in this Mac's Secure Enclave" : 'in a file'}; its id is the same.`));
 }
+const inAFile = (appId) => `asyx app rekey ${appId} --key file`;
 export function appKeyLines(done) {
-    return done.map((a) => (a.error ? `App ${a.id} did not get a new key: ${a.error.message}` : `App ${a.id} has a new key, ${a.dir && keyStorageOf(a.dir) === 'enclave' ? "in this Mac's Secure Enclave" : 'in a file'}; its id is the same.`));
+    return done.map((a) => (a.error?.code === 'chip_not_available' ? `App ${a.id} did not get a new key: its key is kept in this Mac's chip, which cannot be used now. Run ${inAFile(a.id)} to give it one in a file, or asyx setup again when the chip works.`
+        : a.error ? `App ${a.id} did not get a new key: ${a.error.message}` : `App ${a.id} has a new key, ${a.dir && keyStorageOf(a.dir) === 'enclave' ? "in this Mac's Secure Enclave" : 'in a file'}; its id is the same.`));
 }
 async function writeCertificateFiles(clientId, issued, dir = path.join(os.homedir(), '.asyx', 'certs', clientId)) {
     const manifest = { clientId, endpoint: issued.endpoint, region: issued.region, issuedAt: Date.now(), hostname: issued.identity?.hostname || undefined };

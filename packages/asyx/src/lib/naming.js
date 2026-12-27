@@ -1,5 +1,6 @@
 import os from 'node:os';
 import { createHash } from 'node:crypto';
+import { nameSentence } from './refusal-sentences.js';
 export const ZONE = 'tunnel.asyx.ai';
 export const LABEL_RE = /^[a-z0-9](?:[a-z0-9-]{1,28}[a-z0-9])$/;
 export const NAMES_URL = process.env.ASYX_NAMES_URL || 'https://www.asyx.ai/www/names/check';
@@ -79,18 +80,10 @@ export async function checkName(label, { fetchImpl = fetch, url = NAMES_URL } = 
     }
     return res.json();
 }
-const REASONS = {
-    hostname_taken: 'is taken',
-    hostname_reserved: 'is reserved',
-    hostname_cooling_down: 'was released recently and is not available yet',
-    hostname_invalid: 'is not a valid name',
-};
 export function describeAnswer(a) {
     if (a.status === 'available')
         return `${a.hostname} is available`;
-    const name = a.hostname || a.label;
-    const s = a.suggestions?.length ? ` Try: ${a.suggestions.join(', ')}` : '';
-    return `${name} ${REASONS[a.status] || 'is not available'}.${s}`;
+    return nameSentence(a);
 }
 export const SETUP_CODE_ALPHABET = "ABCDEFGHJKMNPQRSTVWXYZ23456789";
 export function setupCode(ticket) {

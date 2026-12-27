@@ -102,10 +102,14 @@ const KINDS = {
     app: { field: 'appId', who: (id) => `The app ${id}`, same: 'Its id is the same and its agents still belong to it.', calls: { renew: 'renewApp', rekey: 'rekeyApp' } },
 };
 const stillRefused = (err) => ({ seconds }) => err(`Asyx does not accept the certificate at this moment: trying for ${seconds} more seconds…`);
+export const wrongKeyWord = ({ key }) => (key === undefined || key === 'file' || key === 'chip' ? undefined : '--key is file or chip');
 export async function cmdNewCertificate(word, what, usage, args, { home, transport, timeoutMs, waitForAgentsMs, out = console.log, err = console.error } = {}) {
-    const at = args.findIndex((a) => !a.startsWith('--'));
+    const valued = word === 'app' ? ['key'] : [];
+    const at = args.findIndex((a, i) => !a.startsWith('--') && !(i > 0 && valued.some((v) => args[i - 1] === `--${v}`)));
     const named = args[at];
-    const o = parse(args.filter((_, i) => i !== at));
+    const o = parse(args.filter((_, i) => i !== at), valued);
+    if (!o.error)
+        o.error = wrongKeyWord(o);
     if (!o.error && !named)
         o.error = `${what} needs the id: asyx ${word} list shows it`;
     if (o.error) {
@@ -117,11 +121,11 @@ export async function cmdNewCertificate(word, what, usage, args, { home, transpo
     const { [kind.calls[what]]: call } = await import('@asyx/agent');
     try {
         const id = word === 'agent' ? await agentNamed(named, { home, transport, timeoutMs, err }) : named;
-        const c = await call(id, { home, transport, timeoutMs, waitForAgentsMs, onWait: what === 'renew' ? stillRefused(err) : waiting(err) });
+        const c = await call(id, { ...(o.key === undefined ? {} : { key: o.key }), home, transport, timeoutMs, waitForAgentsMs, onWait: what === 'renew' ? stillRefused(err) : waiting(err) });
         if (o.json)
             out(JSON.stringify({ ok: true, [kind.field]: c.id, dir: c.dir, key_storage: keyStorageOf(c.dir), notBefore: c.notBefore, notAfter: c.notAfter }));
         else
-            out(`${kind.who(c.id)} has a new key, made on this computer, and a new ${certificateLine(c)}.\nThe certificate before it no longer works. ${kind.same}`);
+            out(`${kind.who(c.id)} has a new key, made on this computer, and a new ${certificateLine(c)}.\nThe certificate before it no longer works. ${kind.same}${o.key === undefined ? '' : `\nIts key is ${keyStorageOf(c.dir) === 'enclave' ? "in this Mac's Secure Enclave" : 'in a file'}, and stays there at each renewal.`}`);
         return EXIT.OK;
     }
     catch (e) {

@@ -1,4 +1,5 @@
 import { setReplacedReporter } from '#tunnel-core/mqtt/events/handlers.js';
+import { inUseSentence } from '../lib/refusal-sentences.js';
 export const EXIT_IN_USE = 75;
 export const tunnelOutput = { json: false, kindFlag: null, rerun: null };
 function clock(iso) {
@@ -11,22 +12,7 @@ function clock(iso) {
     return t.toDateString() === new Date().toDateString() ? hm : `${t.toLocaleDateString([], { day: 'numeric', month: 'short' })} ${hm}`;
 }
 export function inUseText(d = {}, { rerun = null } = {}) {
-    const kind = String(d.kind || 'this').toUpperCase();
-    const where = d.sameComputer ? 'this computer' : (d.machine ? `${d.machine}` : 'another connection');
-    const since = clock(d.since);
-    const serving = d.localPort ? ` (serving localhost:${d.localPort})` : '';
-    const addr = d.hostname || 'This address';
-    const lines = [
-        `${addr} already has a${kind === 'HTTP' ? 'n' : ''} ${kind} tunnel from ${where}${since ? ` since ${since}` : ''}${serving}.`,
-        `One address runs one ${kind} tunnel at a time.`,
-    ];
-    if (d.sameComputer)
-        lines.push('Stop that tunnel first, or add --replace to take over.');
-    else
-        lines.push('If you moved this address on purpose, add --replace to take over. If that computer just lost its network, the address frees up within a minute; add --wait to keep trying.');
-    if (rerun)
-        lines.push(`  ${rerun} --replace`);
-    return lines.join('\n');
+    return inUseSentence(d, { since: clock(d.since), rerun });
 }
 export function exitInUse(d = {}) {
     if (tunnelOutput.json) {

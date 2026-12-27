@@ -5,8 +5,8 @@ import { randomBytes } from 'node:crypto';
 import { EXIT, describeAnswer } from '../lib/naming.js';
 import { keepPrivate, setMode } from '../lib/private-modes.js';
 import { asyxFolder, withFolderLock, writeSafely } from '@asyx/agent/folder';
-import { KEY_WORDS, cmdNewCertificate, failed, parse as parseOptions, waiting } from './agent.js';
-import { credentialsFor, copyForExport, keyStorageOf, usesHelper } from '../lib/keys.js';
+import { KEY_WORDS, cmdNewCertificate, failed, parse as parseOptions, waiting, wrongKeyWord } from './agent.js';
+import { credentialsFor, copyForExport, keyStorageOf, keptInChip } from '../lib/keys.js';
 const LABEL_RE = /^[a-z0-9](?:[a-z0-9-]{1,28}[a-z0-9])$/;
 const CA_URL = 'https://www.amazontrust.com/repository/AmazonRootCA1.pem';
 export const appsDir = (home = os.homedir()) => path.join(home, '.asyx', 'apps');
@@ -27,6 +27,7 @@ function keptApps(home) {
 }
 export const localApps = (home) => keptApps(home).filter((a) => a.acceptsAgents !== true);
 const agentsApp = (idOrName, home) => keptApps(home).find((a) => a.acceptsAgents === true && (a.appId === idOrName || (a.name && a.name.toLowerCase() === String(idOrName).toLowerCase()))) || null;
+export const appsInChip = (home, computerId) => keptApps(home).filter((a) => a.acceptsAgents === true && a.status === 'active' && a.computerId === computerId && (a.keyForm === undefined ? keptInChip(a.dir) : a.keyForm === 2));
 export const findLocalApp = (name, home) => localApps(home).find((a) => a.name === name) || null;
 async function deviceCredentials() {
     const { loadAwsIotConfig } = await import('../lib/aws-iot-config.js');
@@ -347,7 +348,7 @@ export function appRefusalForTunnel(name, home = os.homedir()) {
         return `App ${app.name} was not fully created. Run asyx app create ${app.name} again.`;
     return null;
 }
-const AGENTS_USAGE = 'Usage: asyx app create --ref <id> --accepts-agents [--name <name>] [--json]\n       asyx app remove --app <id> [--json]\n       asyx app renew <id> [--json]\n       asyx app rekey <id> [--json]';
+const AGENTS_USAGE = 'Usage: asyx app create --ref <id> --accepts-agents [--name <name>] [--key file|chip] [--json]\n       asyx app remove --app <id> [--json]\n       asyx app renew <id> [--key file|chip] [--json]\n       asyx app rekey <id> [--key file|chip] [--json]';
 const APPS_PAGE = 'https://www.asyx.ai/console/apps';
 const EXPORT_REFUSED = (app) => `The app ${app.name ? `${app.name} (${app.appId})` : app.appId} accepts agents, so it cannot be exported: its key stays on the computer it was made on.`;
 async function agentsApps({ home, transport, timeoutMs }) {
@@ -362,9 +363,11 @@ async function agentsApps({ home, transport, timeoutMs }) {
     }
 }
 export async function cmdAppCreateAccepting(args, { home = os.homedir(), transport, timeoutMs, waitForAgentsMs, out = console.log, err = console.error } = {}) {
-    const o = parseOptions(args.filter((a) => a !== '--accepts-agents'), ['ref', 'name']);
+    const o = parseOptions(args.filter((a) => a !== '--accepts-agents'), ['ref', 'name', 'key']);
     if (!o.error && !o.ref)
         o.error = "--ref is needed: the program's own id for this installation";
+    if (!o.error)
+        o.error = wrongKeyWord(o);
     if (o.error) {
         err(`${o.error}\n${AGENTS_USAGE}`);
         return EXIT.USAGE;
@@ -372,12 +375,12 @@ export async function cmdAppCreateAccepting(args, { home = os.homedir(), transpo
     keepPrivate(home);
     const { createApp } = await import('@asyx/agent');
     try {
-        const app = await createApp({ ref: o.ref, name: o.name, acceptsAgents: true, home, transport, timeoutMs, waitForAgentsMs, onWait: waiting(err) });
+        const app = await createApp({ ref: o.ref, name: o.name, acceptsAgents: true, ...(o.key === undefined ? {} : { key: o.key }), home, transport, timeoutMs, waitForAgentsMs, onWait: waiting(err) });
         if (o.json)
             out(JSON.stringify({ ok: true, appId: app.id, ref: app.ref, name: app.name, computerId: app.computerId, dir: app.dir, key_storage: keyStorageOf(app.dir), agents: app.agents, repeated: app.repeated === true }));
         else {
             out(`${app.repeated ? 'This app was made already' : 'App created'}: ${app.name} (${app.id}). It accepts agents.\nIts key and certificate: ${app.dir} (only on this computer)`);
-            out(keyStorageOf(app.dir) === 'enclave' ? "Its key is in this Mac's Secure Enclave." : `Its key is in a file.${usesHelper() ? ' The next asyx setup tries the chip again.' : ''}`);
+            out(keyStorageOf(app.dir) === 'enclave' ? "Its key is in this Mac's Secure Enclave." : 'Its key is in a file.');
             if (app.agents.length)
                 out(`Agents that belong to it: ${app.agents.join(', ')}`);
         }
@@ -436,7 +439,7 @@ export default async function cmdApp(argv, opts) {
         return cmdAppRemove(rest, opts);
     if (sub === 'renew' || sub === 'rekey')
         return cmdNewCertificate('app', sub, AGENTS_USAGE, rest, opts);
-    (opts?.err || console.error)('Usage: asyx app create <name> | asyx app export <name> | asyx app list | asyx app forget <name> | asyx app remove --app <id> | asyx app renew <id> | asyx app rekey <id>');
+    (opts?.err || console.error)('Usage: asyx app create <name> | asyx app export <name> | asyx app list | asyx app forget <name> | asyx app remove --app <id> | asyx app renew <id> [--key file|chip] | asyx app rekey <id> [--key file|chip]');
     return EXIT.USAGE;
 }
 const json = (obj) => JSON.stringify(obj, null, 2) + '\n';

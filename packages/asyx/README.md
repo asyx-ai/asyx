@@ -76,9 +76,14 @@ asyx app remove --app app_AAAAAAAAAAAA           # gives the app back to Asyx, w
 - **`--ref` is the program's own id for its installation.** Run the command again with the same one and you get the same app, with `"repeated":true`, never a second one. On another computer of your account it is refused, and the answer names the computer that has it.
 - **Its name** is the computer's name; choose another with `--name`.
 - **Its key** is made on this computer and stays there, in `~/.asyx/apps/<id>/`, beside its certificate. Such an app cannot be exported.
+- **Its developer decides where the key is kept.** `--key file` keeps it in a file, and so does saying nothing, on every computer. `--key chip` makes it in the Mac's Secure Enclave, where it cannot be copied out. When the chip cannot be used, the command is refused with `chip_not_available` and no app is made.
+  - **Check your program first: `asyx` cannot.** A program with asyx's Go module needs v0.5.0 or later for a key in the chip, and one with `@asyx/agent` needs 0.8.0 or later.
+  - **The choice stays with the app.** `asyx app renew`, `asyx app rekey` and `asyx setup` keep every later key in the same place.
+  - **To move the key,** run `asyx app renew <id> --key chip`, or `--key file`. The app stays the same, a running program uses the new key at its next call, and when the renewal fails the key it had goes on working. Only when the network is lost just as the new key is first used can the command fail with the new key already in its place: the next command then asks Asyx which key counts and keeps that one. `asyx app create` again with the other choice moves nothing and is refused with `key_in_other_place`.
+  - **When the key in the chip no longer works and the chip is not available,** `asyx setup` names the app, and `asyx app rekey <id> --key file` gives it a key in a file.
 - **Your agents belong to it.** The agents already on this computer are tied to it when it is created, and each new one by `asyx agent create`. With more than one such app on the computer, say which one with `--app <id>`. `--request-id <id>` makes a create sent again give the same agent.
 - **No command makes an app with an address accept agents.** `--accepts-agents` always makes an app of its own.
-- **`asyx app remove`** is for an app that accepts agents. Asyx marks it removed with its agents, and its ref then makes a new app. When Asyx cannot be reached it says so at once and changes nothing. An app with an address is removed in the console.
+- **`asyx app remove`** is for an app that accepts agents. Asyx marks it removed with its agents, and its ref then makes a new app. The files of its agents on this computer move to `~/.asyx/old/agents/<agentId>/`, and `asyx agent list` no longer shows them; an agent made before the app stays in the list, marked removed when Asyx can be asked. When Asyx cannot be reached it says so at once and changes nothing. An app with an address is removed in the console.
 
 Each command takes `--json` and prints one line of JSON, in which a refusal has its code in `error`. They exit with 0 when done, also when repeated, 1 when refused and 2 for wrong options.
 
@@ -213,7 +218,7 @@ asyx setup
 
 - **On a Mac with a Secure Enclave,** `asyx setup` makes the computer's key in that chip. The key cannot be read or copied out of the Mac: `~/.asyx/certs/<clientId>/` keeps only a reference to it, `enclave-key.ref`, beside the certificate, readable by you only. Every connection made with it, tunnels and the making of agents and apps, goes through `asyx-keys`, the small helper that ships with asyx.
 - **A computer set up before** keeps its id, its agents, apps and addresses. Until it is done, asyx prints once per command `Run asyx setup once to protect this Mac's keys.` (never with `--json`, never while a tunnel is open). After the new key has connected, the old key file is moved to `~/.asyx/old/computer/`; nothing is deleted.
-- **Where the chip is missing or fails,** the key is made in a file as before, setup says so in one line, and the next `asyx setup` tries the chip again. Windows and Linux keep their keys in files. Apps' own keys stay in files.
+- **Where the chip is missing or fails,** the key is made in a file as before, setup says so in one line, and the next `asyx setup` tries the chip again. Windows and Linux keep their keys in files. The key of an app with an address stays in a file, and that of [an app that accepts agents](#an-app-that-accepts-agents) is where its developer chose.
 - **Agents' keys** are kept the same way: on a Mac with a Secure Enclave, `asyx agent create` makes the agent's key in the chip, and `~/.asyx/agents/<agentId>/` keeps its reference, `enclave-key.ref`, beside its certificate, readable by you only. both agent libraries, `@asyx/agent` and its Go counterpart, reach these keys only through the same helper, which they start themselves. An agent made before moves to the chip at its next renewal, under the same id; its old key file is moved to `~/.asyx/old/agent-keys/<agentId>/`, and nothing is deleted. Where the chip is missing or fails, the agent's key is made in a file, and the next renewal or `asyx setup` tries the chip again. On a Mac whose keys do not work, for example one restored or moved to another Mac, one `asyx setup` with one approval gives the computer and its agents new keys under the same ids.
 - **`asyx status`** says `Keys: in this Mac's Secure Enclave` or `Keys: in files`, and names where each agent's key is; every `--json` answer that makes or gives a key (`asyx setup`, `asyx status`, `asyx agent create`, `asyx app create`, renew and rekey) carries `key_storage`: `enclave` or `file`.
 - **When a key does not work,** asyx says which of three it is and makes no new key by itself: `key_try_again` (the chip does not answer now: try again), `key_run_setup` (run `asyx setup`), `key_reinstall_asyx` (the key helper is missing, does not start or is too old: install asyx again).
@@ -364,10 +369,10 @@ asyx agent list [--json]
 asyx agent rename <id|slug|name> (<slug> | --clear) [--json]   # your own short name for it
 asyx agent renew <id|slug|name> [--json]                  # a new key and certificate
 asyx agent rekey <id|slug|name> [--json]                  # when its key file is missing
-asyx app create --ref <id> --accepts-agents [--name <name>] [--json]   # an app that accepts agents, such as Onty
+asyx app create --ref <id> --accepts-agents [--name <name>] [--key file|chip] [--json]   # an app that accepts agents, such as Onty
 asyx app remove --app <id> [--json]
-asyx app renew <id> [--json]
-asyx app rekey <id> [--json]
+asyx app renew <id> [--key file|chip] [--json]
+asyx app rekey <id> [--key file|chip] [--json]
 asyx get onty [--version <v>] [--json]                    # download, check, and start Onty's installer
 asyx get onty --for-upgrade [--version <v>] [--json]      # for Onty's upgrade: unpack only
 asyx get onty --out <folder> [--version <v>] [--json]     # unpack into <folder> to read
@@ -390,12 +395,11 @@ asyx tunnel --minecraft --to <hostname> [--port <n>] [--name <alias>]
 
 ---
 
-## What's new in 0.20.0
+## What's new in 0.21.0
 
-- Every agent has a permanent name made by Asyx, for example `asyx-agt-329D-0A948F08E4CA`, unique across all of Asyx.
-- `asyx agent create --slug <slug>` gives an agent your own short name for it, in place of `--name`. `asyx agent rename <id|slug|name> <slug>` changes it, and `--clear` takes it away.
-- `asyx agent rename`, `asyx agent renew` and `asyx agent rekey` take an agent's slug or name as well as its id, and `asyx agent list` shows the names and slugs Asyx has now.
-- The answer to an agent's token request carries its name and slug.
+- The developer of an app that accepts agents decides where its key is kept: `asyx app create --accepts-agents` takes `--key file` or `--key chip`. Without it the key is in a file. `asyx app renew <id> --key chip` or `--key file` moves it, and the app stays the same.
+- `asyx setup` no longer moves an app's key to the chip. An app whose key is there already stays there until its developer asks for a file.
+- After `asyx app remove`, `asyx agent list` and `asyx status` no longer show the agents of that app as made. Their files move aside on this computer; nothing is deleted.
 
 Every release: [CHANGELOG.md](./CHANGELOG.md).
 

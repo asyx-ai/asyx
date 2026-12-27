@@ -29,6 +29,9 @@ function keyFile(dir) {
 export function keyStorageOf(dir) {
     return keyPlace(path.basename(dir), dir);
 }
+export function keptInChip(dir) {
+    return !fs.existsSync(path.join(dir, KEY)) && [REF, 'enclave-key.pub'].some((name) => fs.existsSync(path.join(dir, name)));
+}
 export function identityFiles(dir) {
     if (keyPlace(path.basename(dir), dir) === 'enclave')
         return { caPath: path.join(dir, CA), certPath: path.join(dir, CERT), keyRef: path.join(dir, REF) };

@@ -22,6 +22,7 @@ async function explainAppStop(error) {
 import { exitInUse, printWaiting, tunnelOutput } from './in-use-messages.js';
 import { createControlPlaneSession } from '#tunnel-core/control-plane/session.js';
 import { KEY_SAYS } from '../lib/keys.js';
+import { reopenRefused } from '../lib/refusal-sentences.js';
 function controlFatal({ reason }) {
     if (KEY_SAYS[reason])
         process.stderr.write(`❌ ${KEY_SAYS[reason]} (${reason})\n`);
@@ -493,7 +494,7 @@ function printRefusedReopen(r) {
     else if (r?.code === 'relay_address_refused')
         process.stderr.write(`${REFUSED_ADDRESS_MESSAGE} If it stops, start it again.\n`);
     else
-        process.stderr.write(`The tunnel's lease was closed and reopening it was refused (${r?.code || 'refused'}).\n`);
+        process.stderr.write(`${reopenRefused(r?.code)}\n`);
 }
 async function httpTunnel(localPort, secGroupSlug) {
     logger.info("cli.http.start", { localPort, secGroupSlug });
