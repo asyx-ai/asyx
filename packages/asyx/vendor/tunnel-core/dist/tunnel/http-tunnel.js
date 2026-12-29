@@ -2,11 +2,17 @@ import WebSocket from 'ws';
 import crypto from 'node:crypto';
 import { sendControlAndWaitAck, dispatchControlFrame, clearAllWaiters } from './ws-control.js';
 import { LocalPortSink } from './request-sink.js';
-import { HTTPWS_V2_TARGET_CHUNK_BYTES, HTTPWS_V2_MAX_CHUNK_BYTES, HTTP_BODY_CHUNK } from './httpws-constants.js';
+import { HTTPWS_V2_TARGET_CHUNK_BYTES, HTTPWS_V2_MAX_CHUNK_BYTES, HTTP_BODY_CHUNK, RESPONSE_ABORT_CAPABILITY, VISITOR_LEFT_CAPABILITY, PIECES_CAPABILITY, VISITOR_WEBSOCKET_CAPABILITY } from './httpws-constants.js';
+import { CLIENT_PING, FrameReader } from './ws-frames.js';
 const V2_THRESHOLD_BYTES = 8 * 1024 * 1024;
 const SEND_BOUND_BYTES = 1024 * 1024;
 const RESPONSE_PAUSE_BYTES = 256 * 1024;
 const RESPONSE_RESUME_BYTES = 64 * 1024;
+const GATHER_MS = 50;
+const TAKEN_REPORT_EVERY_BYTES = 128 * 1024;
+const TAKEN_REPORT_AFTER_MS = 100;
+const PROGRAM_PING_MS = 30000;
+const PROGRAM_CLOSE_WAIT_MS = 30000;
 const CONSUMED_REPORTS_CAPABILITY = 'consumed-reports';
 const CONSUMED_LIMIT_BYTES = 1024 * 1024;
 const CONSUMED_LIMIT_CEILING_BYTES = 8 * 1024 * 1024;
@@ -74,6 +80,7 @@ export const LOCAL_UNAVAILABLE_PAGE = '<!doctype html><html lang="en"><head><met
 export class HttpTunnel {
     constructor({ relayUrl, jwt, deviceId, requestId, localPort, log, coordinatorCore, coordinatorIngress, isControlPlaneConnected = () => true, waitForControlPlane = () => Promise.resolve(), getLastMqttError = () => null, getForceReconnect = () => null, controlPlaneTimeoutMs = 60000, secGroupSlug = null, instanceId = null, onFatal = null, onNotice = null, onLeaseClosed = null, requestSink = null, }) {
         this.requestSink = requestSink || new LocalPortSink(localPort);
+        this.headersTooLong = false;
         this.onFatal = onFatal;
         this.onLeaseClosed = onLeaseClosed;
         this.onNotice = onNotice;
@@ -114,6 +121,10 @@ export class HttpTunnel {
         this.reauthInFlight = null;
         this.httpWsVersion = null;
         this.activeV2Responses = new Map();
+        this._requests = new Map();
+        this._uploads = new Map();
+        this._programSockets = new Set();
+        this._offered = new Set();
         this._sendQueues = new Map();
         this._sendTurns = [];
         this.sendBoundBytes = SEND_BOUND_BYTES;
@@ -124,6 +135,8 @@ export class HttpTunnel {
     }
     _resetConsumed() {
         this._consumedReports = false;
+        this._offered = new Set();
+        this._answerWindow = 0;
         this._bodySent = 0;
         this._bodyReported = 0;
         this.consumedLimitBytes = this.consumedLimitMinBytes;
@@ -217,7 +230,7 @@ export class HttpTunnel {
     _queueResponseFrame(rid, data, { binary = false, last = false, origin = null, body = 0 } = {}) {
         let q = this._sendQueues.get(rid);
         if (!q) {
-            q = { frames: [], bytes: 0, origin: null, paused: false, inTurn: false };
+            q = { frames: [], bytes: 0, origin: null, paused: false, inTurn: false, sent: 0, taken: 0 };
             this._sendQueues.set(rid, q);
         }
         if (origin)
@@ -254,6 +267,11 @@ export class HttpTunnel {
                     q.inTurn = false;
                 continue;
             }
+            if (!this._fitsAnswerWindow(q)) {
+                this._sendTurns.shift();
+                q.inTurn = false;
+                continue;
+            }
             if (!this._fitsConsumedLimit(q.frames[0].body)) {
                 waitingForReport = true;
                 this._consumedHeld = true;
@@ -265,6 +283,8 @@ export class HttpTunnel {
             try {
                 ws.send(item.data, item.binary ? { binary: true } : {}, () => this._pumpSends());
                 this._bodySent += item.body;
+                if (item.binary)
+                    q.sent += item.body;
                 if (this._consumedReports && item.body > 0) {
                     const t = this._clock();
                     this._sendMarks.push({ cum: this._bodySent, t });
@@ -297,6 +317,23 @@ export class HttpTunnel {
                 this._pumpTimer.unref();
         }
     }
+    _fitsAnswerWindow(q) {
+        const { binary, body } = q.frames[0];
+        const untaken = q.sent - q.taken;
+        return !this._answerWindow || !binary || untaken === 0 || untaken + body <= this._answerWindow;
+    }
+    _handleTaken({ rid, bytes }) {
+        const q = this._sendQueues.get(rid);
+        const total = q ? Math.min(Number(bytes), q.sent) : 0;
+        if (!q || !(total > q.taken))
+            return;
+        q.taken = total;
+        if (!q.inTurn && q.frames.length > 0) {
+            q.inTurn = true;
+            this._sendTurns.push(rid);
+        }
+        this._pumpSends();
+    }
     _dropResponse(rid) {
         const q = this._sendQueues.get(rid);
         this._sendQueues.delete(rid);
@@ -305,12 +342,176 @@ export class HttpTunnel {
             q.origin.destroy();
     }
     _dropAllResponses() {
+        const all = this._offered.has(VISITOR_LEFT_CAPABILITY) ? this._requests : this.activeV2Responses;
+        for (const rid of [...all.keys()])
+            this._stopRequest(rid);
         for (const rid of [...this._sendQueues.keys()])
             this._dropResponse(rid);
         if (this._pumpTimer) {
             clearTimeout(this._pumpTimer);
             this._pumpTimer = null;
         }
+    }
+    _stopRequest(rid) {
+        const request = this._requests.get(rid);
+        this._requests.delete(rid);
+        this.activeV2Responses.delete(rid);
+        if (request) {
+            request.over = true;
+            this._forgetUpload(request);
+            request.res?.destroy?.();
+            request.req?.destroy?.();
+        }
+        this._dropResponse(rid);
+        this._pumpSends();
+    }
+    _handleRequestStart(msg) {
+        const { rid, method, path, headers } = msg;
+        const request = this.handleHttpRequest({ rid, m: method, u: path, h: headers }, { inPieces: true });
+        if (!request || request.over || !this._requests.has(rid))
+            return;
+        this._expectPieces(rid, request);
+    }
+    _expectPieces(rid, request) {
+        const upload = { rid, request, key: this._encodeRequestId(rid).toString('hex'), taken: 0, reported: 0, timer: null, pieces: [], writing: false, ended: false };
+        request.upload = upload;
+        this._uploads.set(upload.key, upload);
+    }
+    _openProgramSocket(rid, request, res, socket, head) {
+        socket.on('error', () => { });
+        if (request.over) {
+            socket.destroy();
+            return;
+        }
+        this._localReachable();
+        socket.setTimeout?.(0);
+        socket.setNoDelay?.(true);
+        const frames = new FrameReader();
+        const said = new FrameReader();
+        const pings = setInterval(() => {
+            if (frames.between && !frames.closed && !socket.destroyed && socket.writable)
+                socket.write(CLIENT_PING);
+        }, PROGRAM_PING_MS);
+        pings.unref?.();
+        let leaving = null;
+        request.req = {
+            get destroyed() { return socket.destroyed; },
+            write: (piece, taken) => { frames.read(piece); return socket.write(piece, taken); },
+            end: () => socket.end(),
+            destroy: () => socket.destroy()
+        };
+        request.visitorLeft = () => { leaving = setTimeout(() => this._stopRequest(rid), PROGRAM_CLOSE_WAIT_MS); leaving.unref?.(); };
+        this._programSockets.add(rid);
+        this._expectPieces(rid, request);
+        const headers = [];
+        for (let i = 0; i < res.rawHeaders.length; i += 2)
+            headers.push([res.rawHeaders[i], res.rawHeaders[i + 1]]);
+        this._queueResponseFrame(rid, JSON.stringify({ type: 'http_upgrade_accept', rid, headers }), { origin: socket });
+        const requestIdBuffer = this._encodeRequestId(rid);
+        const pass = (bytes) => {
+            if (request.over)
+                return;
+            this.lastActivityMs = Date.now();
+            said.read(bytes);
+            for (const piece of this._chunkPayload(bytes)) {
+                this._queueResponseFrame(rid, Buffer.concat([Buffer.from([HTTP_BODY_CHUNK]), requestIdBuffer, piece]), { binary: true, body: piece.length });
+            }
+        };
+        if (head.length > 0)
+            pass(head);
+        socket.on('data', pass);
+        let ended = false;
+        const end = () => {
+            ended = true;
+            if (request.over)
+                return;
+            this._queueResponseFrame(rid, JSON.stringify({ type: 'http_response_end', rid }), { last: true });
+            request.over = true;
+            this._requests.delete(rid);
+            this._forgetUpload(request);
+            socket.end();
+        };
+        socket.on('end', end);
+        socket.on('close', () => {
+            if (!ended && said.closed && said.between)
+                end();
+            clearInterval(pings);
+            clearTimeout(leaving);
+            this._programSockets.delete(rid);
+            if (!ended)
+                this._answerBrokeOff(rid, request);
+        });
+    }
+    _handleRequestPiece(frame) {
+        const upload = this._uploads.get(frame.toString('hex', 1, 9));
+        if (!upload)
+            return;
+        upload.pieces.push(frame.subarray(9));
+        this._writeToProgram(upload);
+    }
+    _handleRequestEnd(rid) {
+        const upload = this._requests.get(rid)?.upload;
+        if (!upload)
+            return;
+        upload.ended = true;
+        upload.request.visitorLeft?.();
+        this._writeToProgram(upload);
+    }
+    _writeToProgram(upload) {
+        const { req, over } = upload.request;
+        if (upload.writing || over)
+            return;
+        if (upload.pieces.length === 0) {
+            if (upload.ended && this._uploads.delete(upload.key))
+                req.end();
+            return;
+        }
+        const piece = upload.pieces.shift();
+        upload.writing = true;
+        const taken = () => {
+            this._noteTaken(upload, piece.length);
+            setImmediate(() => { upload.writing = false; this._writeToProgram(upload); });
+        };
+        if (req.destroyed)
+            taken();
+        else
+            req.write(piece, taken);
+    }
+    _noteTaken(upload, bytes) {
+        if (upload.request.over)
+            return;
+        upload.taken += bytes;
+        const report = () => {
+            clearTimeout(upload.timer);
+            upload.timer = null;
+            if (upload.request.over || this.ws?.readyState !== WebSocket.OPEN)
+                return;
+            upload.reported = upload.taken;
+            this.ws.send(JSON.stringify({ type: 'taken', rid: upload.rid, bytes: upload.taken }));
+        };
+        if (upload.taken - upload.reported >= TAKEN_REPORT_EVERY_BYTES)
+            report();
+        else if (!upload.timer)
+            upload.timer = setTimeout(report, TAKEN_REPORT_AFTER_MS);
+    }
+    _forgetUpload({ upload }) {
+        if (!upload)
+            return false;
+        clearTimeout(upload.timer);
+        upload.pieces.length = 0;
+        return this._uploads.delete(upload.key);
+    }
+    _answerBrokeOff(rid, request) {
+        if (request.over)
+            return;
+        if (!this._offered.has(RESPONSE_ABORT_CAPABILITY)) {
+            this._requests.delete(rid);
+            return;
+        }
+        this.log.warn('local_service.answer_broke_off', { requestId: rid });
+        this._stopRequest(rid);
+        if (this.ws?.readyState === WebSocket.OPEN)
+            this.ws.send(JSON.stringify({ type: 'http_response_abort', rid, reason: 'upstream_error' }));
     }
     _decodeJwtExp(token) {
         try {
@@ -619,6 +820,18 @@ export class HttpTunnel {
         this.log.warn({ port: this.localPort, code: err?.code }, 'local_service.unreachable');
         this._notice('local_service_unreachable', { port: this.localPort, errorCode: err?.code || null });
     }
+    _localAnswerFailed(err) {
+        if (err?.code !== 'HPE_HEADER_OVERFLOW') {
+            this._localUnreachable(err);
+            return;
+        }
+        this._localReachable();
+        if (this.headersTooLong)
+            return;
+        this.headersTooLong = true;
+        this.log.warn({ port: this.localPort, code: err.code }, 'local_service.answer_headers_too_long');
+        this._notice('local_answer_headers_too_long', { port: this.localPort });
+    }
     _localReachable() {
         if (!this.localServiceDown)
             return;
@@ -661,6 +874,8 @@ export class HttpTunnel {
                 }
                 catch (_) { }
                 this.ws = null;
+                for (const rid of [...this._programSockets])
+                    this._stopRequest(rid);
             }
             this._renewalMustReconnect = false;
             this._wsAuth = this.headers.Authorization;
@@ -686,6 +901,10 @@ export class HttpTunnel {
             this.ws.on('message', (data, isBinary) => {
                 this.lastActivityMs = Date.now();
                 this.lastInboundMs = this.lastActivityMs;
+                if (isBinary && data[0] === HTTP_BODY_CHUNK && this._offered.has(PIECES_CAPABILITY)) {
+                    this._handleRequestPiece((data));
+                    return;
+                }
                 if (!isBinary) {
                     try {
                         const msg = JSON.parse(data.toString());
@@ -706,6 +925,29 @@ export class HttpTunnel {
                         }
                         if (msg.type === 'consumed') {
                             this._handleConsumed(msg);
+                            return;
+                        }
+                        if (msg.type === 'http_request_abort') {
+                            if (this._offered.has(VISITOR_LEFT_CAPABILITY))
+                                this._stopRequest(msg.rid);
+                            return;
+                        }
+                        if (this._offered.has(PIECES_CAPABILITY)) {
+                            if (msg.type === 'http_request_start') {
+                                this._handleRequestStart(msg);
+                                return;
+                            }
+                            if (msg.type === 'http_request_end') {
+                                this._handleRequestEnd(msg.rid);
+                                return;
+                            }
+                            if (msg.type === 'taken') {
+                                this._handleTaken(msg);
+                                return;
+                            }
+                        }
+                        if (msg.type === 'http_upgrade_start' && this._offered.has(VISITOR_WEBSOCKET_CAPABILITY)) {
+                            this.handleHttpRequest({ rid: msg.rid, m: 'GET', u: msg.path, h: msg.headers }, { upgrade: { key: msg.key, version: msg.version } });
                             return;
                         }
                         if (msg.type === 'ping') {
@@ -1285,7 +1527,7 @@ export class HttpTunnel {
             this.ws.send(JSON.stringify(responseData));
         }
     }
-    handleHttpRequest(msg) {
+    handleHttpRequest(msg, { inPieces = false, upgrade = null } = {}) {
         this.lastActivityMs = Date.now();
         const { t, rid, m, u, h, b } = msg;
         const requestId = rid;
@@ -1298,12 +1540,27 @@ export class HttpTunnel {
         }
         const url = sanitized.path;
         const headers = sanitized.headers;
+        if (inPieces && headers['content-length'] === undefined)
+            headers['transfer-encoding'] = 'chunked';
+        if (upgrade) {
+            Object.assign(headers, { connection: 'Upgrade', upgrade: 'websocket', 'sec-websocket-key': String(upgrade.key) });
+            if (upgrade.version !== undefined)
+                headers['sec-websocket-version'] = String(upgrade.version);
+        }
         const options = { path: url, method, headers };
         let proxyReq;
         let localAnswered = false;
+        const request = { req: null, res: null, over: false, upload: null };
+        this._requests.set(requestId, request);
         try {
             proxyReq = this.requestSink.request(options, (proxyRes) => {
+                if (request.over) {
+                    proxyRes.destroy?.();
+                    return;
+                }
+                request.res = proxyRes;
                 localAnswered = true;
+                this.headersTooLong = false;
                 this._localReachable();
                 const contentLength = proxyRes.headers['content-length']
                     ? parseInt(proxyRes.headers['content-length'], 10)
@@ -1317,22 +1574,52 @@ export class HttpTunnel {
                 else {
                     this._handleV1Response(proxyRes, requestId);
                 }
+                let ended = false;
+                proxyRes.on('end', () => {
+                    ended = true;
+                    this._requests.delete(requestId);
+                    if (this._forgetUpload(request)) {
+                        request.over = true;
+                        request.req.destroy();
+                    }
+                });
+                proxyRes.on('close', () => {
+                    if (!ended)
+                        this._answerBrokeOff(requestId, request);
+                });
             });
+            request.req = proxyReq;
+            if (upgrade)
+                proxyReq.on('upgrade', (res, socket, head) => { localAnswered = true; this._openProgramSocket(requestId, request, res, socket, head); });
             proxyReq.on('error', (err) => {
+                if (request.over)
+                    return;
                 if (!localAnswered) {
-                    this._localUnreachable(err);
+                    this._requests.delete(requestId);
+                    this._forgetUpload(request);
+                }
+                if (localAnswered && request.upload) {
+                    this.log.debug('local_service.closed_during_upload', { requestId, code: err?.code });
+                    return;
+                }
+                if (!localAnswered) {
+                    this._localAnswerFailed(err);
                     this.sendLocalUnavailable(requestId);
                 }
                 else {
                     this.log.error({ err, requestId }, 'Proxy request error');
                 }
             });
+            if (inPieces)
+                return request;
             if (bodyBuffer && bodyBuffer.length > 0) {
                 proxyReq.write(bodyBuffer);
             }
             proxyReq.end();
+            return request;
         }
         catch (err) {
+            this._requests.delete(requestId);
             if (err && (err.code === 'ERR_INVALID_CHAR' || err.code === 'ERR_INVALID_HTTP_TOKEN')) {
                 this.sendTunnelError(requestId, 400);
                 return;
@@ -1370,6 +1657,7 @@ export class HttpTunnel {
         try {
             proxyReq = this.requestSink.request(options, (proxyRes) => {
                 localAnswered = true;
+                this.headersTooLong = false;
                 this._localReachable();
                 let responseBuffer = Buffer.from(`HTTP/1.1 ${proxyRes.statusCode} ${proxyRes.statusMessage}\r\n`);
                 for (const [key, value] of Object.entries(proxyRes.headers)) {
@@ -1385,7 +1673,7 @@ export class HttpTunnel {
             });
             proxyReq.on('error', (err) => {
                 if (!localAnswered) {
-                    this._localUnreachable(err);
+                    this._localAnswerFailed(err);
                     if (this.ws && this.ws.readyState === WebSocket.OPEN) {
                         const page = Buffer.from(LOCAL_UNAVAILABLE_PAGE, 'utf8');
                         this.ws.send(Buffer.concat([Buffer.from(`HTTP/1.1 502 Bad Gateway\r\ncontent-type: text/html; charset=utf-8\r\ncache-control: no-store\r\ncontent-length: ${page.length}\r\n\r\n`), page]));
@@ -1418,7 +1706,8 @@ export class HttpTunnel {
             protocols: {
                 httpWs: ['v2']
             },
-            capabilities: [CONSUMED_REPORTS_CAPABILITY]
+            capabilities: [CONSUMED_REPORTS_CAPABILITY],
+            offers: [RESPONSE_ABORT_CAPABILITY, VISITOR_LEFT_CAPABILITY, PIECES_CAPABILITY, VISITOR_WEBSOCKET_CAPABILITY]
         };
         this.ws.send(JSON.stringify(hello));
         this.log.debug('Hello frame sent', { protocols: hello.protocols });
@@ -1445,6 +1734,8 @@ export class HttpTunnel {
         }
         this.httpWsVersion = helloAck.protocols?.httpWs || null;
         this._consumedReports = Array.isArray(helloAck.capabilities) && helloAck.capabilities.includes(CONSUMED_REPORTS_CAPABILITY);
+        this._offered = new Set(Array.isArray(helloAck.offers) ? helloAck.offers : []);
+        this._answerWindow = this._offered.has(PIECES_CAPABILITY) ? Number(helloAck.answerWindow) || 0 : 0;
         this.log.info('Hello ack received', { httpWsVersion: this.httpWsVersion });
         if (this._consumedReports)
             this.log.debug('consumed_reports.on', { limitBytes: this.consumedLimitBytes });
@@ -1518,9 +1809,13 @@ export class HttpTunnel {
         }
         this._queueResponseFrame(requestId, JSON.stringify(responseStart), { origin: proxyRes });
         let buffer = Buffer.alloc(0);
+        let gatherTimer = null;
         const requestIdBuffer = this._encodeRequestId(requestId);
+        const request = this._requests.get(requestId);
         const flushBuffer = () => {
-            if (buffer.length === 0)
+            clearTimeout(gatherTimer);
+            gatherTimer = null;
+            if (buffer.length === 0 || request?.over)
                 return;
             const chunks = this._chunkPayload(buffer);
             for (const chunk of chunks) {
@@ -1534,6 +1829,9 @@ export class HttpTunnel {
             if (buffer.length >= HTTPWS_V2_TARGET_CHUNK_BYTES) {
                 flushBuffer();
             }
+            else if (!gatherTimer && buffer.length > 0) {
+                gatherTimer = setTimeout(flushBuffer, GATHER_MS);
+            }
         });
         proxyRes.on('end', () => {
             this.lastActivityMs = Date.now();
@@ -1545,6 +1843,7 @@ export class HttpTunnel {
             this._queueResponseFrame(requestId, JSON.stringify(responseEnd), { last: true });
             this.activeV2Responses.delete(requestId);
         });
+        proxyRes.on('close', flushBuffer);
         proxyRes.on('error', (error) => {
             this.log.error('Error in v2 response stream', { requestId, error: error.message });
             this.activeV2Responses.delete(requestId);

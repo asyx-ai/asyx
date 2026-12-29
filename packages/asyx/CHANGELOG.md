@@ -2,6 +2,36 @@
 
 Every release of the `asyx` package, newest first. How to use the CLI: [README](./README.md).
 
+## What's new in 0.22.0
+
+**Answers that come little by little** — a page that writes its answer piece by piece, such as the chat of an AI model or live
+events, now appears for the visitor as your app writes it.
+
+**Uploads of any size** — a visitor can upload a file of any size through a web tunnel. A big upload goes at the tunnel's speed and
+is never refused for its size.
+
+**Answers that break off, visitors who leave** — when your app breaks off in the middle of an answer, the visitor sees it at once.
+When a visitor leaves, your computer stops sending.
+
+**WebSockets** — your visitors' WebSockets now work through a web tunnel: the live refresh of a dev server such as Vite, chat pages
+and live updates. A WebSocket at exactly the path `/agent` can't be reached. With QuickPass, an open WebSocket ends with the
+visitor's visit, after about 10 minutes at most; loading the page again opens a new one.
+
+**Longer answer headers** — an answer of your app with headers of up to 32 KB now reaches the visitor; before, more than 16 KB
+gave the visitor a 502. Longer headers still do, and `asyx tunnel` now says that this is the reason.
+
+**Agents & Apps is coming soon.** Independent agents and apps of your own need this plan. What Onty uses works as before.
+
+**Independent agents** — `asyx agent create` without `--app` makes an independent agent: it belongs to no app, also on a computer with Onty, and counts in the plan Agents & Apps. The command says so, and says which of the agents of your plan it is, for example number 3 of 100. An independent agent can visit any app that was made with `--own`. `asyx agent create --app <id>` creates an agent for that app, such as Onty, as before. Creating an app changes no agent that is there already, and an agent created before keeps the app it has.
+
+**An app of your own that accepts agents** — `asyx app create --ref <id> --accepts-agents --own --name <name>` makes it. It needs the plan Agents & Apps and Agents on for this computer. `asyx app list` marks it as your own, and with `--json` it carries `"own":true`. Without `--own` the app is Onty's, as before.
+
+- No agent belongs to it, so `asyx app remove` removes the app alone.
+- A `--ref` keeps the kind of app it was first used for; for the other kind the command is refused with `app_other_kind`.
+- One account keeps at most 1,000 such apps and makes at most 100 in an hour; beyond that the refusal is `too_many_apps`.
+
+**The messages say what is true for your app** — asyx calls Onty "Onty" and an app of your own "app". The codes in `error` are the same, so scripts work as before.
+
 ## What's new in 0.21.0
 
 **You decide where the key of your app is kept** — `asyx app create --accepts-agents` takes `--key file` or `--key chip`. Without it the key is in a file, on every computer, also on a Mac with a Secure Enclave. With `--key chip` it is made in the Mac's chip; when the chip cannot be used the command is refused with `chip_not_available`, and no app is made. The choice is kept with the app: `asyx app renew`, `asyx app rekey` and `asyx setup` keep every later key in the same place, and `asyx setup` no longer moves an app's key from a file to the chip.

@@ -1,6 +1,6 @@
 {
   "name": "asyx",
-  "version": "0.21.0",
+  "version": "0.22.0",
   "description": "Give an AI agent its own Asyx identity, and share what it builds through HTTP, TCP and UDP tunnels",
   "license": "Apache-2.0",
   "repository": {
@@ -85,7 +85,7 @@
     "vendor/"
   ],
   "dependencies": {
-    "@asyx/agent": "0.10.0",
+    "@asyx/agent": "0.11.0",
     "@asyx/mqtt-broker-aws": "0.3.0",
     "@asyx/mqtt-client": "0.1.3",
     "@asyx/mqtt-core": "0.1.3",
@@ -122,6 +122,6 @@
     "#tunnel-core/*": "./vendor/tunnel-core/dist/*"
   },
   "optionalDependencies": {
-    "@asyx/keys-darwin-arm64": "0.21.0"
+    "@asyx/keys-darwin-arm64": "0.22.0"
   }
 }

@@ -49,6 +49,28 @@ The new key is made on this machine and never leaves it. The old certificate kee
 first request over the new one, then it is switched off. If `save` throws, nothing changes and the
 unused new certificate expires after about 10 minutes. `rotate()` without `save` refuses.
 
+## What's new in 0.2.9
+
+**Answers that come little by little** — a page that writes its answer piece by piece, such as the chat of an AI model or live
+events, now appears for the visitor as your app writes it.
+
+**Uploads of any size** — a visitor can upload a file of any size through a web tunnel. A big upload goes at the tunnel's speed and
+is never refused for its size.
+
+**Answers that break off, visitors who leave** — when your app breaks off in the middle of an answer, the visitor sees it at once.
+When a visitor leaves, your computer stops sending.
+
+**WebSockets** — your visitors' WebSockets now work through a web tunnel: the live refresh of a dev server such as Vite, chat pages
+and live updates. A WebSocket at exactly the path `/agent` can't be reached. With QuickPass, an open WebSocket ends with the
+visitor's visit, after about 10 minutes at most; loading the page again opens a new one.
+
+**Longer answer headers** — an answer of your app with headers of up to 32 KB now reaches the visitor; before, more than 16 KB
+gave the visitor a 502. Longer headers still do, and the tunnel emits the notice `local_answer_headers_too_long`.
+
+## What's new in 0.2.8
+
+**Key handling in one module** — every read of a key, every new key and every hand-over of a key to TLS moved into one module of the package. Nothing changes for you: the same calls take the same credentials and keep the same files.
+
 ## What's new in 0.2.7
 
 **The newest MQTT library** — it uses `@asyx/mqtt-core` 0.1.3, named by its exact version. Nothing else changes.

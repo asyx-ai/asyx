@@ -2,6 +2,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import { AMAZON_ROOTS } from './amazon-root-ca.js';
+import { keyFromDir, readExportedBundle, coreCredentials } from './keys.js';
 const require = createRequire(import.meta.url);
 export const VERSION = require('../package.json').version;
 const CLIENT_VERSION = `asyx-sdk@${VERSION}`;
@@ -73,7 +74,7 @@ export function credentialsFromEnv(env = process.env) {
     const v = (env.ASYX_CREDENTIALS || '').trim();
     if (!v)
         throw new CredentialsError('credentials_missing', 'ASYX_CREDENTIALS is not set. Set it to the output of asyx app export <name> (or a path to that file).');
-    const text = v.startsWith('{') ? v : readFileSync(v, 'utf8');
+    const text = v.startsWith('{') ? v : readExportedBundle(v);
     let j;
     try {
         j = JSON.parse(text);
@@ -88,7 +89,7 @@ export function credentialsFromDir(dir) {
         throw new CredentialsError('credentials_missing', `Missing ${p}.`); return readFileSync(p, 'utf8'); };
     const app = JSON.parse(read('app.json'));
     const manifest = JSON.parse(read('manifest.json'));
-    return normalizeCredentials({ identityId: app.appId, privateKeyPem: read('private.pem.key'), certificatePem: read('device.pem.crt'), endpoint: manifest.endpoint, caPem: existsSync(join(dir, 'AmazonRootCA1.pem')) ? read('AmazonRootCA1.pem') : undefined });
+    return normalizeCredentials({ identityId: app.appId, privateKeyPem: keyFromDir(dir, (p) => { throw new CredentialsError('credentials_missing', `Missing ${p}.`); }), certificatePem: read('device.pem.crt'), endpoint: manifest.endpoint, caPem: existsSync(join(dir, 'AmazonRootCA1.pem')) ? read('AmazonRootCA1.pem') : undefined });
 }
 const quiet = { debug() { }, info() { }, warn() { }, error() { } };
 const open = new Set();
@@ -170,7 +171,7 @@ export class Asyx {
         if ([...open].some((t) => t._identityId === c.identityId))
             throw new RotateError('close_tunnels_first', 'Close this identity\'s tunnels before rotate(), and reopen them after.');
         const { sendAppRotate, sendAppRotateConfirm, newKeyAndCsr } = await this._rotateModules();
-        const asCore = (k) => ({ endpoint: k.endpoint, clientId: k.identityId, ca: Buffer.from(k.caPem), cert: Buffer.from(k.certificatePem), key: Buffer.from(k.privateKeyPem) });
+        const asCore = coreCredentials;
         const { privateKeyPem, csrPem } = await newKeyAndCsr(c.identityId);
         let r;
         try {
@@ -210,7 +211,7 @@ export class Asyx {
         const c = this.credentials;
         setOpenFields(c.identityId, { clientVersion: CLIENT_VERSION, to: hostname || undefined, replace: o.replace === true });
         const handle = createHttpTunnel({
-            credentials: { endpoint: c.endpoint, clientId: c.identityId, ca: Buffer.from(c.caPem), cert: Buffer.from(c.certificatePem), key: Buffer.from(c.privateKeyPem) },
+            credentials: coreCredentials(c),
             localPort: port, secGroupSlug: o.secgroup || null, logger: this.logger, replace: o.replace === true,
         });
         let info;

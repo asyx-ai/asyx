@@ -10,6 +10,8 @@ An Asyx agent identity is an agent's own name and id, its own key, made and kept
 
 ## Give your agent an identity
 
+> **Agents & Apps is coming soon.** Independent agents and apps of your own need this plan.
+
 ```bash
 npm install -g asyx                  # 1. install (Node.js 18.17+)
 asyx setup                           # 2. set up this computer: you approve it in the browser
@@ -17,7 +19,7 @@ asyx agent create --slug my-agent    # 3. create the agent: prints its name and 
 asyx status                          # any time: is this computer approved, and are agents on for it?
 ```
 
-> **The Onty plan, which includes agents, is coming soon.** To ask for it, sign in and press **Join the waiting list** on the Onty card of your console's [Overview](https://www.asyx.ai/console/overview). `asyx agent create` works today for accounts that have the plan.
+> **The Onty plan, which includes agents, is coming soon.** To ask for it, sign in and press **Join the waiting list** on the Onty card of your console's [Overview](https://www.asyx.ai/console/overview). It is for Onty and the agents that belong to it.
 >
 > **Tunnels work on a free account today:** [register](https://www.asyx.ai/register) with your email, then [share what your agent built](#share-what-your-agent-built).
 
@@ -27,14 +29,16 @@ What each agent gets:
 - **A slug, if you want one.** Your own short name for the agent, given with `--slug`: 2 to 32 small letters, digits and hyphens, starting with a letter and not with `asyx-`, and used by no other agent of your account. Change it with `asyx agent rename` or in the console, whenever you like. Asyx sees the slug.
 - **Its own key.** It is made on this computer and stays there, in `~/.asyx/agents/<id>/`. Asyx receives a certificate request, which carries the public key and never the private one.
 - **Its own certificate.** Asyx issues it for that one agent, and it is kept beside the key.
+- **An app, when you name one.** Without one it is an independent agent: it belongs to no app, counts in the plan Agents & Apps, and the command says which of the agents of your plan it is. To create an agent for an app such as Onty, add `--app <id>`; `asyx app list` shows the id.
 
 What each command needs:
 
 | Command | What it needs |
 | --- | --- |
 | `asyx setup` | An Asyx account, and you to approve the computer in the browser |
-| `asyx agent create` | An approved computer, **Agents** turned on for it on the console's [Computers](https://www.asyx.ai/console/devices) page, and an Onty plan on the account. With the plan, a computer you approve has Agents on from the start while the plan has room, and the page shows the switch |
-| `asyx app create --accepts-agents` | The same as `asyx agent create`, and a place for an Onty in the plan |
+| `asyx agent create` | An approved computer, **Agents** turned on for it on the console's [Computers](https://www.asyx.ai/console/devices) page, and a plan on the account: Agents & Apps for an independent agent, an Onty plan for an agent of Onty. With the plan, a computer you approve has Agents on from the start while the plan has room, and the page shows the switch |
+| `asyx app create --accepts-agents --own` | An approved computer with Agents on, and the plan Agents & Apps |
+| `asyx app create --accepts-agents` | The same computer, and an Onty plan with a free place for an Onty |
 | `asyx app remove` | Asyx reached at once: it never waits |
 | `asyx agent renew`, `asyx app renew` | Agents on for the computer, and the key and certificate in their folder |
 | `asyx agent rekey`, `asyx app rekey` | The same as `asyx agent create`, on the computer that created the agent or the app |
@@ -57,33 +61,41 @@ asyx agent rekey agent_0A1B2C3D4E5F     # the same for an agent whose key file i
 ```
 
 - **Name the agent as you like.** Every command that takes an agent's id also takes its slug or its name. Asyx is asked which agent has it now; when it cannot be asked, the values kept on this computer are used and the command says so.
-- **Nothing renews by itself.** Renew when a key may have been copied, for example. The agent keeps its id, its name and its Onty.
+- **Nothing renews by itself.** Renew when a key may have been copied, for example. The agent keeps its id, its name and the app it belongs to.
 - **`renew`** makes the new key on this computer, gets a certificate for it and uses it at once. From then on the certificate before it no longer works. When Asyx refuses, nothing changes. When the command is interrupted, the next `asyx` command for agents finishes it or puts the files back.
 - **`rekey`** is for an agent whose key file is missing on this computer. This computer asks, with its own certificate.
 - **For an app that accepts agents**, such as Onty, use `asyx app renew <id>` and `asyx app rekey <id>`. Its agents still belong to it.
-- `asyx status` shows the dates too, for each agent and for Onty. With `--json` they are `notBefore` and `notAfter`, in `asyx status --json` under `certificates` when there are any.
+- `asyx status` shows the dates too, for each agent and each app that accepts agents. With `--json` they are `notBefore` and `notAfter`, in `asyx status --json` under `certificates` when there are any.
 
 ### An app that accepts agents
 
-Onty, which your agents work with, is an app that accepts agents. Onty makes it once for each installation, on a computer you have approved:
+> **Agents & Apps is coming soon.** Independent agents and apps of your own need this plan.
+
+An app of your own can accept agents: it gets an identity, any agent can visit it, and it can tell which agent it is. Make it once for each installation of your program, on a computer you have approved:
 
 ```bash
-asyx app create --ref my-onty --accepts-agents   # prints the app's name and id
+asyx app create --ref my-app --accepts-agents --own --name "My app"   # prints the app's name and id
 asyx app list                                    # every app on this computer, with whether it has an address and accepts agents
-asyx app remove --app app_AAAAAAAAAAAA           # gives the app back to Asyx, with its agents
+asyx app remove --app app_AAAAAAAAAAAA           # gives the app back to Asyx
 ```
 
 - **`--ref` is the program's own id for its installation.** Run the command again with the same one and you get the same app, with `"repeated":true`, never a second one. On another computer of your account it is refused, and the answer names the computer that has it.
-- **Its name** is the computer's name; choose another with `--name`.
+- **Your program does the rest** with [`@asyx/agent`](https://www.npmjs.com/package/@asyx/agent) or asyx's Go module: it shows the app's card and checks the token that an agent brings.
 - **Its key** is made on this computer and stays there, in `~/.asyx/apps/<id>/`, beside its certificate. Such an app cannot be exported.
 - **Its developer decides where the key is kept.** `--key file` keeps it in a file, and so does saying nothing, on every computer. `--key chip` makes it in the Mac's Secure Enclave, where it cannot be copied out. When the chip cannot be used, the command is refused with `chip_not_available` and no app is made.
   - **Check your program first: `asyx` cannot.** A program with asyx's Go module needs v0.5.0 or later for a key in the chip, and one with `@asyx/agent` needs 0.8.0 or later.
   - **The choice stays with the app.** `asyx app renew`, `asyx app rekey` and `asyx setup` keep every later key in the same place.
   - **To move the key,** run `asyx app renew <id> --key chip`, or `--key file`. The app stays the same, a running program uses the new key at its next call, and when the renewal fails the key it had goes on working. Only when the network is lost just as the new key is first used can the command fail with the new key already in its place: the next command then asks Asyx which key counts and keeps that one. `asyx app create` again with the other choice moves nothing and is refused with `key_in_other_place`.
   - **When the key in the chip no longer works and the chip is not available,** `asyx setup` names the app, and `asyx app rekey <id> --key file` gives it a key in a file.
-- **Your agents belong to it.** The agents already on this computer are tied to it when it is created, and each new one by `asyx agent create`. With more than one such app on the computer, say which one with `--app <id>`. `--request-id <id>` makes a create sent again give the same agent.
+- **An app of your own** is made with `--own` and a name of your choice, `--name`.
+  - It needs the plan Agents & Apps, and Agents on for this computer.
+  - No agent belongs to it. `asyx app remove` removes the app alone, and your agents stay as they are.
+  - What an app is never changes. The same `--ref` for the other kind of app is refused with `app_other_kind`.
+  - One account keeps at most 1,000 such apps and makes at most 100 in an hour. Write to support@asyx.ai if you need more.
+- **Onty is one example of such an app.** Without `--own` the command makes an Onty, which Onty does itself when it is installed. It needs an Onty plan, and takes the computer's name when you give none.
+- **Agents can belong to Onty.** `asyx agent create --app <id>` creates an agent for it, and `asyx app list` shows the id. Without `--app` the agent is an independent agent and belongs to no app. `--request-id <id>` makes a create sent again give the same agent.
 - **No command makes an app with an address accept agents.** `--accepts-agents` always makes an app of its own.
-- **`asyx app remove`** is for an app that accepts agents. Asyx marks it removed with its agents, and its ref then makes a new app. The files of its agents on this computer move to `~/.asyx/old/agents/<agentId>/`, and `asyx agent list` no longer shows them; an agent made before the app stays in the list, marked removed when Asyx can be asked. When Asyx cannot be reached it says so at once and changes nothing. An app with an address is removed in the console.
+- **`asyx app remove`** is for an app that accepts agents. Asyx marks it removed, with the agents that belong to it, and its ref then makes a new app. The files of its agents on this computer move to `~/.asyx/old/agents/<agentId>/`, and `asyx agent list` no longer shows them; an agent that an earlier Asyx gave to the app stays in the list, marked removed when Asyx can be asked. When Asyx cannot be reached it says so at once and changes nothing. An app with an address is removed in the console.
 
 Each command takes `--json` and prints one line of JSON, in which a refusal has its code in `error`. They exit with 0 when done, also when repeated, 1 when refused and 2 for wrong options.
 
@@ -107,7 +119,7 @@ With `--json` it prints one JSON line: `ok`, `version` and the installer's `stat
 
 On a Mac with Apple silicon, the install command does it all with the word `onty`: `curl -fsSL https://www.asyx.ai/install/asyx.sh | bash -s onty`. Before it writes anything it checks that Claude Code is installed and signed in, the free disk space for asyx and Onty, and the clock, and says what to do about anything missing in one sentence ending with a fixed code. Without git it says how to get Apple's tools and goes on. Then it installs `asyx`, runs `asyx setup --onty` and, once the computer is approved, `asyx get onty`. Run again after a stop, it keeps what is done and does the rest.
 
-**From your own code.** The library [`@asyx/agent`](https://www.npmjs.com/package/@asyx/agent) creates agent identities, and Onty's, from Node.js.
+**From your own code.** The library [`@asyx/agent`](https://www.npmjs.com/package/@asyx/agent) creates agents and apps that accept them from Node.js, sends an agent to an app, and checks who comes to yours.
 
 ---
 
@@ -370,6 +382,7 @@ asyx agent rename <id|slug|name> (<slug> | --clear) [--json]   # your own short 
 asyx agent renew <id|slug|name> [--json]                  # a new key and certificate
 asyx agent rekey <id|slug|name> [--json]                  # when its key file is missing
 asyx app create --ref <id> --accepts-agents [--name <name>] [--key file|chip] [--json]   # an app that accepts agents, such as Onty
+asyx app create --ref <id> --accepts-agents --own --name <name> [--key file|chip] [--json]   # an app of your own that accepts agents
 asyx app remove --app <id> [--json]
 asyx app renew <id> [--key file|chip] [--json]
 asyx app rekey <id> [--key file|chip] [--json]
@@ -395,11 +408,14 @@ asyx tunnel --minecraft --to <hostname> [--port <n>] [--name <alias>]
 
 ---
 
-## What's new in 0.21.0
+## What's new in 0.22.0
 
-- The developer of an app that accepts agents decides where its key is kept: `asyx app create --accepts-agents` takes `--key file` or `--key chip`. Without it the key is in a file. `asyx app renew <id> --key chip` or `--key file` moves it, and the app stays the same.
-- `asyx setup` no longer moves an app's key to the chip. An app whose key is there already stays there until its developer asks for a file.
-- After `asyx app remove`, `asyx agent list` and `asyx status` no longer show the agents of that app as made. Their files move aside on this computer; nothing is deleted.
+- Your visitors' WebSockets work through a web tunnel: the live refresh of a dev server such as Vite, chat pages and live updates.
+- An answer that your app writes little by little, such as the chat of an AI model, appears for the visitor as it is written.
+- A visitor can upload a file of any size. A big upload goes at the tunnel's speed and is never refused for its size.
+- When your app breaks off in the middle of an answer, the visitor sees it at once; when a visitor leaves, your computer stops sending.
+- An answer of your app with headers of up to 32 KB reaches the visitor.
+- `asyx agent create` without `--app` makes an independent agent, and `asyx app create --accepts-agents --own` an app of your own that agents can visit. Both need the plan Agents & Apps: see [Give your agent an identity](#give-your-agent-an-identity).
 
 Every release: [CHANGELOG.md](./CHANGELOG.md).
 
@@ -446,9 +462,9 @@ Levels: `error` | `warn` | `info` | `debug` (default `warn`).
 | Approval page says the code does not match | Type the code from the terminal that printed the link (codes change on every `asyx setup`) |
 | `asyx setup --hostname` exits with code 3 | The name is taken or reserved; pick one of the suggestions or run `asyx name check` |
 | "Agents are off for this computer" | Turn **Agents** on for it on the console's [Computers](https://www.asyx.ai/console/devices) page |
-| "Agents are not enabled for your account" | The account has no Onty plan, the plan that includes agents. It is coming soon: press **Join the waiting list** on the Onty card of your console's [Overview](https://www.asyx.ai/console/overview). Tunnels work without it |
-| "Onty's key is missing on this computer" | The files in `~/.asyx/apps/` are gone. Remove that Onty under Apps in the Asyx console and run `asyx app create --accepts-agents` again with the same `--ref`; removing it also removes its agents |
-| "More than one app on this computer accepts agents" | Run `asyx agent create` with `--app <id>`; `asyx app list` shows the ids |
+| "Agents are not enabled for your account" | The account has no Onty plan, the plan for Onty and its agents. It is coming soon: press **Join the waiting list** on the Onty card of your console's [Overview](https://www.asyx.ai/console/overview). Tunnels work without it |
+| "Onty's key is missing on this computer", or "This app's key is missing on this computer" | The files in `~/.asyx/apps/` are gone. For an app of your own, run `asyx app rekey <id>`: it gives the app a new key. For Onty, remove that Onty under Apps in the Asyx console and run `asyx app create --accepts-agents` again with the same `--ref`; removing it also removes its agents |
+| "This is an independent agent and belongs to no app." | A token is for one app. Your program names the app and its address: `visitApp` of [`@asyx/agent`](https://www.npmjs.com/package/@asyx/agent) does it. To have an agent that belongs to an app such as Onty, create one with `asyx agent create --app <id>` |
 | Windows PowerShell: "running scripts is disabled on this system" | Run `asyx.cmd` instead of `asyx` (or use Command Prompt), or allow local scripts once: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` |
 | Tunnel stops right after starting with `jwt_expired_before_refresh` | Your computer's clock is wrong; turn on automatic time and try again |
 | Tunnel URL 502 / unreachable | Dev server not running on the same port |

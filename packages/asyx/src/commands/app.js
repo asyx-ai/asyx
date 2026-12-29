@@ -27,6 +27,15 @@ function keptApps(home) {
 }
 export const localApps = (home) => keptApps(home).filter((a) => a.acceptsAgents !== true);
 const agentsApp = (idOrName, home) => keptApps(home).find((a) => a.acceptsAgents === true && (a.appId === idOrName || (a.name && a.name.toLowerCase() === String(idOrName).toLowerCase()))) || null;
+export const appsForAgents = (home, computerId) => keptApps(home).filter((a) => a.acceptsAgents === true && a.own !== true && a.status === 'active' && a.computerId === computerId);
+export const thisApp = (own) => (own ? 'This app' : 'This Onty');
+export const isOwnApp = (home, appId) => keptApps(home).some((a) => a.appId === appId && a.own === true);
+export const isIndependent = (dir) => { try {
+    return !JSON.parse(fs.readFileSync(path.join(dir, 'agent.json'), 'utf8')).appId;
+}
+catch {
+    return false;
+} };
 export const appsInChip = (home, computerId) => keptApps(home).filter((a) => a.acceptsAgents === true && a.status === 'active' && a.computerId === computerId && (a.keyForm === undefined ? keptInChip(a.dir) : a.keyForm === 2));
 export const findLocalApp = (name, home) => localApps(home).find((a) => a.name === name) || null;
 async function deviceCredentials() {
@@ -302,7 +311,7 @@ export async function cmdAppList(args, { home = os.homedir(), status = defaultSt
     for (const a of apps)
         out(`${a.name}  ${a.hostname || '-'}  ${a.appId}  ${a.status}`);
     for (const a of accepting)
-        out(`${a.name ?? '-'}  accepts agents  ${a.appId}  ${a.state === 'made' ? 'made' : 'not finished'}  ${KEY_WORDS[a.key_storage]}`);
+        out(`${a.name ?? '-'}  accepts agents${a.own ? ', your own' : ''}  ${a.appId}  ${a.state === 'made' ? 'made' : 'not finished'}  ${KEY_WORDS[a.key_storage]}`);
     if (apps.length && !rec.checked)
         out(rec.reason === 'no_device' ? '(states as last known here: this computer is not set up, so the service was not asked)' : `(states as last known here: the service could not be asked${rec.reason && rec.reason !== 'unreachable' ? ` (${rec.reason})` : ''})`);
     return EXIT.OK;
@@ -348,7 +357,7 @@ export function appRefusalForTunnel(name, home = os.homedir()) {
         return `App ${app.name} was not fully created. Run asyx app create ${app.name} again.`;
     return null;
 }
-const AGENTS_USAGE = 'Usage: asyx app create --ref <id> --accepts-agents [--name <name>] [--key file|chip] [--json]\n       asyx app remove --app <id> [--json]\n       asyx app renew <id> [--key file|chip] [--json]\n       asyx app rekey <id> [--key file|chip] [--json]';
+const AGENTS_USAGE = 'Usage: asyx app create --ref <id> --accepts-agents [--name <name>] [--key file|chip] [--json]\n       asyx app create --ref <id> --accepts-agents --own --name <name> [--key file|chip] [--json]\n       asyx app remove --app <id> [--json]\n       asyx app renew <id> [--key file|chip] [--json]\n       asyx app rekey <id> [--key file|chip] [--json]';
 const APPS_PAGE = 'https://www.asyx.ai/console/apps';
 const EXPORT_REFUSED = (app) => `The app ${app.name ? `${app.name} (${app.appId})` : app.appId} accepts agents, so it cannot be exported: its key stays on the computer it was made on.`;
 async function agentsApps({ home, transport, timeoutMs }) {
@@ -356,16 +365,19 @@ async function agentsApps({ home, transport, timeoutMs }) {
         return [];
     const { listApps } = await import('@asyx/agent');
     try {
-        return (await listApps({ home, transport, timeoutMs })).map(({ id, name, ref, state, hasAddress, acceptsAgents }) => ({ appId: id, name, ref, state, hasAddress, acceptsAgents, key_storage: keyStorageOf(path.join(appsDir(home), id)) }));
+        return (await listApps({ home, transport, timeoutMs })).map(({ id, name, ref, state, hasAddress, acceptsAgents, own }) => ({ appId: id, name, ref, state, hasAddress, acceptsAgents, ...(own ? { own } : {}), key_storage: keyStorageOf(path.join(appsDir(home), id)) }));
     }
     catch {
         return [];
     }
 }
 export async function cmdAppCreateAccepting(args, { home = os.homedir(), transport, timeoutMs, waitForAgentsMs, out = console.log, err = console.error } = {}) {
-    const o = parseOptions(args.filter((a) => a !== '--accepts-agents'), ['ref', 'name', 'key']);
+    const own = args.includes('--own');
+    const o = parseOptions(args.filter((a) => a !== '--accepts-agents' && a !== '--own'), ['ref', 'name', 'key']);
     if (!o.error && !o.ref)
         o.error = "--ref is needed: the program's own id for this installation";
+    if (!o.error && own && !o.name?.trim())
+        o.error = '--own needs --name: the name of your app';
     if (!o.error)
         o.error = wrongKeyWord(o);
     if (o.error) {
@@ -375,11 +387,11 @@ export async function cmdAppCreateAccepting(args, { home = os.homedir(), transpo
     keepPrivate(home);
     const { createApp } = await import('@asyx/agent');
     try {
-        const app = await createApp({ ref: o.ref, name: o.name, acceptsAgents: true, ...(o.key === undefined ? {} : { key: o.key }), home, transport, timeoutMs, waitForAgentsMs, onWait: waiting(err) });
+        const app = await createApp({ ref: o.ref, name: o.name, acceptsAgents: true, ...(own ? { own: true } : {}), ...(o.key === undefined ? {} : { key: o.key }), home, transport, timeoutMs, waitForAgentsMs, onWait: waiting(err) });
         if (o.json)
-            out(JSON.stringify({ ok: true, appId: app.id, ref: app.ref, name: app.name, computerId: app.computerId, dir: app.dir, key_storage: keyStorageOf(app.dir), agents: app.agents, repeated: app.repeated === true }));
+            out(JSON.stringify({ ok: true, appId: app.id, ref: app.ref, name: app.name, ...(app.own ? { own: true } : {}), computerId: app.computerId, dir: app.dir, key_storage: keyStorageOf(app.dir), agents: app.agents, repeated: app.repeated === true }));
         else {
-            out(`${app.repeated ? 'This app was made already' : 'App created'}: ${app.name} (${app.id}). It accepts agents.\nIts key and certificate: ${app.dir} (only on this computer)`);
+            out(`${app.repeated ? `${thisApp(app.own)} was made already` : 'App created'}: ${app.name} (${app.id}). ${app.own ? 'It is an app of your own that accepts agents.' : 'It accepts agents.'}\nIts key and certificate: ${app.dir} (only on this computer)`);
             out(keyStorageOf(app.dir) === 'enclave' ? "Its key is in this Mac's Secure Enclave." : 'Its key is in a file.');
             if (app.agents.length)
                 out(`Agents that belong to it: ${app.agents.join(', ')}`);
@@ -414,9 +426,9 @@ export async function cmdAppRemove(args, { home = os.homedir(), transport, timeo
     try {
         const r = await removeApp(o.app, { home, transport, ...(timeoutMs ? { timeoutMs } : {}) });
         if (o.json)
-            out(JSON.stringify({ ok: true, appId: r.id, name: r.name, state: 'removed', agentsRemoved: r.agentsRemoved ?? 0, ...(keyStorage ? { key_storage: keyStorage } : {}) }));
+            out(JSON.stringify({ ok: true, appId: r.id, name: r.name, ...(r.own ? { own: true } : {}), state: 'removed', agentsRemoved: r.agentsRemoved ?? 0, ...(keyStorage ? { key_storage: keyStorage } : {}) }));
         else
-            out(`The app ${r.name ? `${r.name} (${r.id})` : r.id} was removed, with ${r.agentsRemoved === 1 ? 'its 1 agent' : `its ${r.agentsRemoved ?? 0} agents`}. Its key and certificate are removed from this computer.`);
+            out(`The app ${r.name ? `${r.name} (${r.id})` : r.id} was removed${r.own ? '. No agent belonged to it' : `, with ${r.agentsRemoved === 1 ? 'its 1 agent' : `its ${r.agentsRemoved ?? 0} agents`}`}. Its key and certificate are removed from this computer.`);
         return EXIT.OK;
     }
     catch (e) {

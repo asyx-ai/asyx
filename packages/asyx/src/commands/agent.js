@@ -51,6 +51,25 @@ async function agentNamed(word, { home, transport, timeoutMs, err }) {
         err(`Asyx could not be asked: ${word} was looked up in the values kept on this computer, which may be old. It is ${id}.`);
     return id;
 }
+async function belongsToNone(computerId, home) {
+    let apps;
+    try {
+        apps = (await import('./app.js')).appsForAgents(home, computerId);
+    }
+    catch {
+        apps = null;
+    }
+    const how = apps?.length === 1 ? `An agent for Onty is made with --app:\n  asyx agent create --app ${apps[0].appId}`
+        : `An agent for Onty is made with --app <id>${apps?.length === 0 ? '.' : ': asyx app list shows the ids.'}`;
+    return `It belongs to no app. ${how}`;
+}
+function independentInWords({ appId, place }) {
+    if (appId)
+        return '';
+    if (!place)
+        return ' It is an independent agent and belongs to the plan Agents & Apps.';
+    return ` It is an independent agent and belongs to the plan ${place.plan}: number ${place.number}${place.of === 'unlimited' ? '' : ` of ${place.of}`}.`;
+}
 export async function cmdAgentCreate(args, { home, transport, timeoutMs, waitForAgentsMs, out = console.log, err = console.error } = {}) {
     const o = parse(args, ['slug', 'app', 'request-id']);
     const requestId = o['request-id'];
@@ -67,7 +86,7 @@ export async function cmdAgentCreate(args, { home, transport, timeoutMs, waitFor
         if (o.json)
             out(JSON.stringify({ ok: true, agentId: agent.id, ...(agent.appId ? { appId: agent.appId } : {}), name: agent.name, slug: agent.slug, computerId: agent.computerId, dir: agent.dir, key_storage: keyStorageOf(agent.dir), ...(requestId !== undefined ? { repeated: agent.repeated === true } : {}) }));
         else
-            out(`${calledInWords(agent)} ${agent.repeated ? 'was made already' : 'created'} (${agent.id}).\nIts key and certificate: ${agent.dir} (only on this computer)${agent.appId ? `\nIt belongs to the app ${agent.appId}.` : ''}`);
+            out(`${calledInWords(agent)} ${agent.repeated ? 'was made already' : 'created'} (${agent.id}).${independentInWords(agent)}\nIts key and certificate: ${agent.dir} (only on this computer)\n${agent.appId ? `It belongs to the app ${agent.appId}.` : await belongsToNone(agent.computerId, home)}`);
         return EXIT.OK;
     }
     catch (e) {
@@ -98,8 +117,8 @@ export async function cmdAgentList(args, { home, transport, timeoutMs, out = con
     return EXIT.OK;
 }
 const KINDS = {
-    agent: { field: 'agentId', who: (id) => id, same: 'Its id, its name and its Onty are the same.', calls: { renew: 'renewAgent', rekey: 'rekeyAgent' } },
-    app: { field: 'appId', who: (id) => `The app ${id}`, same: 'Its id is the same and its agents still belong to it.', calls: { renew: 'renewApp', rekey: 'rekeyApp' } },
+    agent: { field: 'agentId', who: (id) => id, same: 'Its id, its name and its Onty are the same.', alone: 'Its id and its name are the same.', calls: { renew: 'renewAgent', rekey: 'rekeyAgent' } },
+    app: { field: 'appId', who: (id) => `The app ${id}`, same: 'Its id is the same and its agents still belong to it.', alone: 'Its id is the same.', calls: { renew: 'renewApp', rekey: 'rekeyApp' } },
 };
 const stillRefused = (err) => ({ seconds }) => err(`Asyx does not accept the certificate at this moment: trying for ${seconds} more seconds…`);
 export const wrongKeyWord = ({ key }) => (key === undefined || key === 'file' || key === 'chip' ? undefined : '--key is file or chip');
@@ -124,12 +143,15 @@ export async function cmdNewCertificate(word, what, usage, args, { home, transpo
         const c = await call(id, { ...(o.key === undefined ? {} : { key: o.key }), home, transport, timeoutMs, waitForAgentsMs, onWait: what === 'renew' ? stillRefused(err) : waiting(err) });
         if (o.json)
             out(JSON.stringify({ ok: true, [kind.field]: c.id, dir: c.dir, key_storage: keyStorageOf(c.dir), notBefore: c.notBefore, notAfter: c.notAfter }));
-        else
-            out(`${kind.who(c.id)} has a new key, made on this computer, and a new ${certificateLine(c)}.\nThe certificate before it no longer works. ${kind.same}${o.key === undefined ? '' : `\nIts key is ${keyStorageOf(c.dir) === 'enclave' ? "in this Mac's Secure Enclave" : 'in a file'}, and stays there at each renewal.`}`);
+        else {
+            const { isOwnApp, isIndependent } = await import('./app.js');
+            const same = (word === 'app' ? isOwnApp(home, c.id) : isIndependent(c.dir)) ? kind.alone : kind.same;
+            out(`${kind.who(c.id)} has a new key, made on this computer, and a new ${certificateLine(c)}.\nThe certificate before it no longer works. ${same}${o.key === undefined ? '' : `\nIts key is ${keyStorageOf(c.dir) === 'enclave' ? "in this Mac's Secure Enclave" : 'in a file'}, and stays there at each renewal.`}`);
+        }
         return EXIT.OK;
     }
     catch (e) {
-        return failed(word === 'app' ? appKeyRefusal(e) : e, o.json, { out, err });
+        return failed(word === 'app' ? await appKeyRefusal(e, home, named) : e, o.json, { out, err });
     }
 }
 export async function cmdAgentRename(args, { home, transport, timeoutMs, waitForAgentsMs, out = console.log, err = console.error } = {}) {
@@ -157,10 +179,11 @@ export async function cmdAgentRename(args, { home, transport, timeoutMs, waitFor
         return failed(e, o.json, { out, err });
     }
 }
-function appKeyRefusal(e) {
+async function appKeyRefusal(e, home, id) {
     if (e?.code !== 'key_run_setup' || e.appKeyHere !== true)
         return e;
-    return Object.assign(new Error("This app's key does not work on this Mac. Run asyx setup: it gives the app a new key under the same id."), { code: 'app_not_here', reason: 'key_run_setup' });
+    const { isOwnApp, thisApp } = await import('./app.js');
+    return Object.assign(new Error(`${thisApp(isOwnApp(home, id))}'s key does not work on this Mac. Run asyx setup: it gives the app a new key under the same id.`), { code: 'app_not_here', reason: 'key_run_setup' });
 }
 const WORDS = { yes: 'yes', no: 'no', unknown: 'not known' };
 export const KEY_WORDS = { enclave: "key in this Mac's Secure Enclave", file: 'key in a file' };

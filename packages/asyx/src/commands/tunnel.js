@@ -547,6 +547,8 @@ async function httpTunnel(localPort, secGroupSlug) {
             process.stdout.write(`⚠️  Nothing is answering on localhost:${port}. The tunnel stays up; visitors see a "not reachable" page until your app is back.\n`);
         else if (code === 'local_service_back')
             process.stdout.write(`✅ Your app on localhost:${port} is answering again.\n`);
+        else if (code === 'local_answer_headers_too_long')
+            process.stdout.write(`⚠️  Your app on localhost:${port} answered, but the answer's headers are too long (asyx takes up to 32 KB). Visitors see a "not reachable" page for such an answer.\n`);
     });
     handle.on('closed', ({ error }) => {
         if (!error)

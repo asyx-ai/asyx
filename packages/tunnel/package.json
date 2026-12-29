@@ -1,6 +1,6 @@
 {
   "name": "@asyx/tunnel",
-  "version": "0.2.7",
+  "version": "0.2.9",
   "description": "Open an Asyx HTTP tunnel from a Node.js app with the app's own identity (asyx app create).",
   "type": "module",
   "main": "src/index.js",
@@ -26,7 +26,7 @@
     "node": ">=18.17"
   },
   "scripts": {
-    "test": "node --experimental-vm-modules node_modules/.bin/jest --runInBand",
+    "test": "NODE_OPTIONS=--experimental-vm-modules jest --runInBand",
     "prepack": "node scripts/prepack.mjs",
     "postpack": "node scripts/postpack.mjs",
     "release:smoke": "node scripts/release-smoke.mjs",
