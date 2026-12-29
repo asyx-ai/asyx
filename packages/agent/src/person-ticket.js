@@ -15,6 +15,9 @@ const WHY = Object.freeze({
     not_for_a_person: 'not for a person',
     not_for_an_agent: 'not for an agent',
     other_onty: 'for another Onty',
+    other_address: 'for another address',
+    address_not_named: 'it names an address, and this app has named none',
+    address_missing: 'it names no address',
     other_account: 'for another account',
     other_sign_in: 'for another sign-in',
     life_wrong: 'its life is not two minutes',
@@ -22,6 +25,7 @@ const WHY = Object.freeze({
     ended: 'it has ended',
     person_incomplete: 'it does not say who signed in, how and when',
 });
+const TOKEN_WHY = Object.freeze({ ...WHY, other_onty: 'for another app' });
 function keyNumberOf(ticket) {
     const pieces = String(ticket).split('.');
     try {
@@ -80,4 +84,4 @@ function checkPersonTicket(ticket, { keys, appId, account, request }, { nowSec =
         return no('person_incomplete');
     return { ok: true, person: { id: c.sub, email: c.email, account: c.account, how: c.amr[0], signedInAt: c.auth_time }, use: { request: c.request, jti: c.jti, until: c.exp + aheadSec } };
 }
-module.exports = { ISSUER, LIFE_SEC, WHY, checkPersonTicket, keyNumberOf };
+module.exports = { ISSUER, LIFE_SEC, WHY, TOKEN_WHY, checkPersonTicket, keyNumberOf };

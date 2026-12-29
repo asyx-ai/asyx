@@ -18,6 +18,7 @@ const SEND_AGAIN = ['create_in_progress', 'internal_error'];
 const SAYS_NOTHING = ['agents_off', 'no_onty_plan', 'no_plan', 'not_an_active_computer', 'identity_refused', 'unknown_command', ...SEND_AGAIN];
 const BUSY = 'busy';
 const slugIn = (data) => (typeof data.slug === 'string' ? data.slug : null);
+const placeIn = ({ place: p }) => (Number.isInteger(p?.number) && (Number.isInteger(p.of) || p.of === 'unlimited') && typeof p.plan === 'string' ? { place: { number: p.number, of: p.of, plan: p.plan } } : {});
 const same = (a, b) => (a ?? null) === (b ?? null);
 const AGENT = Object.freeze({
     folder: 'agents', word: 'agent', idField: 'agentId', op: 'create', gone: 'agent_removed', saysNothing: SAYS_NOTHING, noAnswer: 'no_answer',
@@ -26,7 +27,7 @@ const AGENT = Object.freeze({
     fits: (kept, asked) => (asked.requestId !== undefined ? kept.requestId === asked.requestId : kept.status === 'pending' && same(kept.slug, asked.slug) && same(kept.app, asked.app)),
     requestOf: (asked) => asked.requestId,
     stored: (data, kept) => ({ slug: slugIn(data), ...(typeof data.appId === 'string' ? { appId: data.appId } : {}), ...(kept.requestId ? { requestId: kept.requestId } : {}) }),
-    given: (data, stored) => ({ ...(typeof data.name === 'string' ? { name: data.name } : {}), slug: slugIn(data), ...(stored.appId ? { appId: stored.appId } : {}) }),
+    given: (data, stored) => ({ ...(typeof data.name === 'string' ? { name: data.name } : {}), slug: slugIn(data), ...(stored.appId ? { appId: stored.appId } : placeIn(data)) }),
     lacks: { identity: 'agent_not_here', key: 'agent_key_missing', files: 'agent_files_missing', nothing: 'agent_key_here' }, stopped: 'agent_stopped',
 });
 const kindDir = (kind, home) => path.join(asyxFolder(home), kind.folder);
@@ -183,7 +184,7 @@ function store(kind, home, computer, request, data) {
         fs.rmSync(csrOf(kind, request.dir), { force: true });
         if (kind.once)
             for (const o of keptHere(kind, home))
-                if (o.id !== request.id && o.kept.computerId === computer.id && kind.fits(o.kept, stored))
+                if (o.id !== request.id && o.kept.computerId === computer.id && (kind.replaces ?? kind.fits)(o.kept, stored))
                     fs.rmSync(o.dir, { recursive: true, force: true });
         return made(stored);
     }, lockOf(home));
@@ -201,6 +202,8 @@ async function createIdentity(kind, asked, { home = os.homedir(), timeoutMs = TI
         if (known !== undefined)
             return known;
         known = null;
+        if (kind.asksOntyPlan === false)
+            return null;
         const { data } = await askAgentsStatus(computer, { transport, deadline });
         if (data?.ok !== true)
             return null;

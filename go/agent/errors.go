@@ -20,6 +20,10 @@ const (
 	CodeNoPlan          Code = "no_plan"
 	CodeVersionTooOld   Code = "version_too_old"
 	CodeRefused         Code = "refused"
+	// From VisitApp: the app cannot be reached; its address shows no card of an app that accepts agents; its card names another address.
+	CodeAppUnreachable Code = "app_unreachable"
+	CodeNoCard         Code = "no_card"
+	CodeOtherAddress   Code = "other_address"
 	// The three answers when an agent's key in the Mac's chip does not work (helper.go): the chip does not answer now, the key
 	// does not work on this Mac (run asyx setup), the asyx key helper is missing, does not start or is too old (install asyx again).
 	CodeKeyTryAgain      Code = "key_try_again"
@@ -34,14 +38,19 @@ type Kind string
 
 // The kinds of a refused ticket or token. A program compares Kind; Message is for people.
 const (
-	KindNotATicket       Kind = "not_a_ticket"
-	KindNotAToken        Kind = "not_a_token"
-	KindKeyNotPublished  Kind = "key_not_published"
-	KindSignatureWrong   Kind = "signature_wrong"
-	KindIssuerWrong      Kind = "issuer_wrong"
-	KindNotForAPerson    Kind = "not_for_a_person"
-	KindNotForAnAgent    Kind = "not_for_an_agent"
-	KindOtherOnty        Kind = "other_onty"
+	KindNotATicket      Kind = "not_a_ticket"
+	KindNotAToken       Kind = "not_a_token"
+	KindKeyNotPublished Kind = "key_not_published"
+	KindSignatureWrong  Kind = "signature_wrong"
+	KindIssuerWrong     Kind = "issuer_wrong"
+	KindNotForAPerson   Kind = "not_for_a_person"
+	KindNotForAnAgent   Kind = "not_for_an_agent"
+	KindOtherOnty       Kind = "other_onty"
+	// The address an agent called, in its token: another one; one though the app has named none; none though the app has named one.
+	KindOtherAddress    Kind = "other_address"
+	KindAddressNotNamed Kind = "address_not_named"
+	KindAddressMissing  Kind = "address_missing"
+
 	KindOtherAccount     Kind = "other_account"
 	KindOtherSignIn      Kind = "other_sign_in"
 	KindLifeWrong        Kind = "life_wrong"
@@ -68,6 +77,9 @@ var (
 	noAnswer        = &Error{Code: CodeUnreachable, Message: "Asyx did not answer in time. Try again."}
 	noAnswerSignIn  = &Error{Code: CodeUnreachable, Message: "Asyx did not answer in time. Start the sign-in again."}
 	badAnswer       = &Error{Code: CodeBadAnswer, Message: "Asyx gave an answer that does not fit the request. Try again."}
+	appUnreachable  = &Error{Code: CodeAppUnreachable, Message: "This app cannot be reached, or it did not answer in time. Check its address and try again."}
+	noCard          = &Error{Code: CodeNoCard, Message: "This address shows no card of an app that accepts agents, so no token was asked for."}
+	otherAddress    = &Error{Code: CodeOtherAddress, Message: "The card at this address names another address, so no token was asked for."}
 	keysUnreachable = &Error{Code: CodeKeysUnreachable, Message: "Asyx's public keys cannot be read now, so the ticket was not checked. Check the network connection and try again in a moment."}
 )
 

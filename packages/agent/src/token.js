@@ -32,18 +32,19 @@ function usageOf(usage) {
         wrong('usage.database', 'to be a size in whole MB');
     return { format, projects: [...projects], database };
 }
-async function ask(agentId, { usage, home, transport, deadline, waitMs, onWait }) {
+async function ask(agentId, { usage, visit, home, transport, deadline, waitMs, onWait }) {
     connectsAs(AGENT, agentId, home);
+    const to = visit && { app: await visit.appId(), door: visit.address };
     const data = await inTurn(home, agentId, { deadline, noAnswer: 'no_answer_asked' }, async () => {
         await settle(AGENT, { home, transport, deadline }, agentId);
-        return askOnce(connectsAs(AGENT, agentId, home), 'token', { requestId: `agent-${randomUUID()}`, ...(usage && { usage }) }, { transport, deadline, waitMs, onWait, stopped: AGENT.stopped });
+        return askOnce(connectsAs(AGENT, agentId, home), 'token', { requestId: `agent-${randomUUID()}`, ...(usage && { usage }), ...to }, { transport, deadline, waitMs, onWait, stopped: AGENT.stopped });
     });
     if (!data)
         throw problem('no_answer_asked');
     if (data.ok !== true)
         throw refusalFrom(data);
     const whole = FIELDS.every((f) => typeof data[f] === 'string' && data[f]) && data.agentId === agentId && Number.isFinite(Date.parse(data.expiresAt)) && Number.isFinite(Date.parse(data.renewAt));
-    if (!whole)
+    if (!whole || (to && (data.appId !== to.app || data.door !== to.door)))
         throw problem('bad_answer');
     const given = Object.fromEntries(FIELDS.map((f) => [f, data[f]]));
     if (typeof data.name === 'string')
@@ -56,6 +57,9 @@ async function renew(key, agentId, options) {
     try {
         const given = await forAgent(agentId, options.home, () => ask(agentId, options));
         const { usage: _, ...token } = given;
+        for (const [k, t] of held)
+            if (Date.now() >= Date.parse(t.expiresAt))
+                held.delete(k);
         held.set(key, token);
         return given;
     }
@@ -68,9 +72,18 @@ async function renew(key, agentId, options) {
         asking.delete(key);
     }
 }
-async function getToken(agentId, { usage, home = os.homedir(), timeoutMs = TIMEOUT_MS, waitForAgentsMs = WAIT_MS, onWait, transport } = {}) {
-    const sent = usage === undefined ? undefined : usageOf(usage);
-    const key = JSON.stringify([home, agentId]);
+async function getToken(agentId, { usage, ...options } = {}) {
+    return heldOrAsked(agentId, { ...options, usage: usage === undefined ? undefined : usageOf(usage) });
+}
+const visitKey = (home, agentId, address) => JSON.stringify([home, agentId, address]);
+const visitToken = (agentId, address, appId, options) => heldOrAsked(agentId, { ...options, usage: undefined, visit: { address, appId } });
+function forgetVisit(agentId, address, home, token) {
+    const key = visitKey(home, agentId, address);
+    if (held.get(key)?.token === token)
+        held.delete(key);
+}
+async function heldOrAsked(agentId, { usage: sent, visit, home = os.homedir(), timeoutMs = TIMEOUT_MS, waitForAgentsMs = WAIT_MS, onWait, transport }) {
+    const key = visit ? visitKey(home, agentId, visit.address) : JSON.stringify([home, agentId]);
     const here = () => { try {
         refuseIfRemoved(agentId, home);
     }
@@ -88,7 +101,7 @@ async function getToken(agentId, { usage, home = os.homedir(), timeoutMs = TIMEO
     if (last && Date.now() >= last.deadline)
         await within(last.given, deadline - Date.now());
     if (!asking.has(key))
-        asking.set(key, { deadline, given: renew(key, agentId, { usage: sent, home, transport, deadline, waitMs: waitForAgentsMs, onWait }) });
+        asking.set(key, { deadline, given: renew(key, agentId, { usage: sent, visit, home, transport, deadline, waitMs: waitForAgentsMs, onWait }) });
     const r = await within(asking.get(key).given, deadline - Date.now());
     if (r.value)
         return { ...r.value };
@@ -100,4 +113,4 @@ async function getToken(agentId, { usage, home = os.homedir(), timeoutMs = TIMEO
         return still;
     throw error;
 }
-module.exports = { getToken };
+module.exports = { TIMEOUT_MS, getToken, visitToken, forgetVisit };

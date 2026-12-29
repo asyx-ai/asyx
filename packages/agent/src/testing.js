@@ -1,15 +1,19 @@
 'use strict';
 const fs = require('node:fs');
-const { randomBytes, randomUUID } = require('node:crypto');
+const { randomBytes, randomUUID, X509Certificate } = require('node:crypto');
+const { addressOf } = require('./address.js');
 const { ISSUER, LIFE_SEC } = require('./person-ticket.js');
 const { standInTicketKey, standInCertificateFor } = require('./keys.js');
 const REFUSALS = Object.freeze({
     bad_request: 'The request has no valid request id.',
     bad_ref: 'The request does not say which app it is for: its ref has 1 to 80 letters, digits, dots, colons, hyphens or underscores.',
-    app_exists: 'This app already exists on this computer, made with another key. Nothing was changed. To make it again, remove it with asyx app remove or in the Asyx console.',
+    app_exists: 'This {app} already exists on this computer, made with another key. Nothing was changed. To make it again, remove it with asyx app remove or in the Asyx console.',
     app_id_taken: 'That app id is already used, so nothing was made. Run the same asyx app create again; it makes a new id.',
+    bad_own: "The request's own is true for an app of your own, or left out for Onty's. Nothing was made.",
+    app_name_needed: 'An app of your own needs a name. Give it one with --name.',
+    app_has_no_agents: 'This is an app of your own, and no agent belongs to it. Create the agent without --app: it is then an independent agent.',
+    no_agents_apps_plan: "This account has no Agents & Apps plan. The console's Plans page shows how to get one.",
     app_not_here: 'This app is not on this computer. An agent belongs to an app of its own computer; asyx app list shows them.',
-    app_needed: 'More than one app on this computer accepts agents. Say which one the agent belongs to, with --app <id>; asyx app list shows them.',
     use_app_create: 'Onty is now an app that accepts agents: run asyx app create --ref <ref> --accepts-agents.',
     no_plan: 'Your account has no plan that includes Onty.',
     computers_only: 'Only a computer can create an agent.',
@@ -26,7 +30,7 @@ const TOKEN_REFUSALS = Object.freeze({
     not_an_active_computer: "This agent's computer is not approved on your Asyx account. Run asyx setup.",
     agent_paused: 'This agent is paused. Resume it in the Asyx console.',
     agent_removed: 'This agent was removed. Removing an agent is for good.',
-    no_onty: 'This agent belongs to no Onty, so there is no token for it.',
+    no_onty: 'This is an independent agent and belongs to no app. To get a token, name the app it is for and the address of that app.',
     app_removed: 'The app this agent belongs to was removed, and the agent with it. asyx app list shows the apps of this computer.',
     create_in_progress: 'This agent is still being created. Ask again in a moment.',
     identity_refused: "The certificate that sent this request is not this agent's current certificate.",
@@ -41,6 +45,7 @@ const SIGN_IN_REFUSALS = Object.freeze({
     bad_request_value: "The sign-in's request value must be 22 to 128 letters, digits, - or _. No sign-in was started.",
     too_many_sign_ins: `Asyx starts at most ${SIGN_INS_PER_HOUR} sign-ins in an hour for one Onty. No sign-in was started.`,
     code_not_valid: 'This sign-in code does not work: it was used, it has ended, or it was not made for a sign-in that this Onty started. Start the sign-in again.',
+    not_onty: 'Only Onty signs people in through Asyx, and this is an app of your own. Nothing was changed.',
     onty_removed: 'This Onty was removed.',
     create_in_progress: 'This Onty is still being created. Start the sign-in again in a moment.',
     no_onty_plan: REFUSALS.no_onty_plan,
@@ -50,13 +55,13 @@ const SIGN_IN_REFUSALS = Object.freeze({
 });
 const RENEWAL_MS = 600_000;
 const RENEW_REFUSALS = Object.freeze({
-    identity_refused: 'The certificate that sent this request is not the current one of this agent or Onty. Nothing was changed.',
+    identity_refused: 'The certificate that sent this request is not the current one of this {app}. Nothing was changed.',
     bad_request: REFUSALS.bad_request,
-    csr_invalid: 'The certificate request must name exactly one thing: the id of the agent or Onty it is for. Nothing was changed.',
-    bad_id: 'The request does not say which agent or Onty the new key is for. Nothing was changed.',
-    not_on_this_computer: 'This agent or Onty was not made on this computer. Nothing was changed.',
+    csr_invalid: 'The certificate request must name exactly one thing: the id of the {app} it is for. Nothing was changed.',
+    bad_id: 'The request does not say which agent or app the new key is for. Nothing was changed.',
+    not_on_this_computer: 'This {app} was not made on this computer. Nothing was changed.',
     agent_removed: 'This agent was removed. Removing an agent is for good.',
-    onty_removed: 'This Onty was removed.',
+    onty_removed: 'This {app} was removed.',
     agent_paused: 'This agent is paused. Resume it in the Asyx console.',
     agents_off: TOKEN_REFUSALS.agents_off,
     no_onty_plan: REFUSALS.no_onty_plan,
@@ -69,6 +74,17 @@ const STOP_THE_CERTIFICATE = ['agents_off', 'not_an_active_computer', 'agent_pau
 const keptFull = (plan, limit) => (limit === 0 ? `Your Onty plan, ${plan}, does not include agents.` : `Your plan, ${plan}, keeps at most ${limit} ${limit === 1 ? 'agent' : 'agents'}. Remove one in the Asyx console.`);
 const activeFull = (plan, limit) => (limit === 0 ? `Your Onty plan, ${plan}, does not include active agents.`
     : limit === 1 ? `The 1 active agent of your plan, ${plan}, is in use. Pause it in the Asyx console.` : `All ${limit} active agents of your plan, ${plan}, are in use. Pause one in the Asyx console.`);
+const VISIT_REFUSALS = Object.freeze({
+    bad_app: 'The request does not name the app to visit by its id. No token was given.',
+    bad_door: 'The request does not name the address of the app as Asyx takes it: https, or http on this computer itself, the host in small letters, a port only when it is another than the usual one, and nothing after it. No token was given.',
+    app_not_found: 'No app that accepts agents has this id. No token was given.',
+    app_not_active: 'This app does not work now, so there is no token for it.',
+    app_takes_no_visits: 'Apps of this kind take no visits from agents yet. No token was given.',
+    too_many_visits: 'This agent asked for tokens for 100 different apps in the last hour, and Asyx takes no more than that in an hour. No token was given. Try again later.',
+});
+const INDEPENDENT_AGENTS = 100;
+const VISIT_MINUTES = 5;
+const VISIT_RENEW_MINUTES = 4;
 const APPS_PAGE = 'https://www.asyx.ai/console/apps';
 const appsFull = (plan, limit, held) => {
     const who = held.map((s) => `"${s.name}" on the computer ${s.computerId}`);
@@ -79,6 +95,8 @@ const appsFull = (plan, limit, held) => {
 };
 const permanentName = (computerId, agentId) => `asyx-agt-${computerId.slice(4, 8)}-${agentId.slice(6)}`;
 const goodSlug = (slug) => typeof slug === 'string' && /^[a-z][a-z0-9-]{1,31}$/.test(slug) && !slug.startsWith('asyx-');
+const wordOf = (made, id = '') => (made?.agentId || id.startsWith('agent_') ? 'agent' : made && !made.own ? 'Onty' : 'app');
+const inWords = (sentence, word) => sentence.replaceAll('{app}', word);
 const refusal = (error, more = {}) => ({ ok: false, error, message: REFUSALS[error] || error, ...more });
 function nameOf({ name }) {
     if (name === undefined || name === null)
@@ -129,7 +147,7 @@ function createStandIn(settings = {}) {
         return { code, state };
     }
     const asyx = {
-        reachable: true, approved: true, agents: true, plan: { name: 'Stand-in', agents: 10 }, answer: null, statusQuestion: true, approvalQuestion: true,
+        reachable: true, approved: true, agents: true, plan: { name: 'Stand-in', agents: 10 }, agentsAndApps: true, answer: null, statusQuestion: true, approvalQuestion: true,
         tokenHours: { lasts: 12, renewAfter: 6 }, tokenRefusal: null, usageRefused: false, certificatesStopped: false,
         signInRefusal: null, person: { email: 'owner@example.com', how: 'passkey' },
         ...settings,
@@ -284,11 +302,11 @@ function createStandIn(settings = {}) {
                 if (!agent) {
                     const ontys = asyx.appsMade.filter((s) => !s.removed && s.computerId === computer.id);
                     const given = (message.app ?? null) !== null;
-                    const onty = given ? ontys.find((s) => s.appId === message.app) : ontys[0];
+                    const onty = given ? ontys.find((s) => s.appId === message.app) : undefined;
                     if (given && !onty)
                         return refusal('app_not_here');
-                    if (!given && ontys.length > 1)
-                        return refusal('app_needed', { ontys: ontys.map(({ appId, name }) => ({ appId, name })) });
+                    if (onty?.own)
+                        return refusal('app_has_no_agents');
                     const limit = asyx.plan.agents;
                     if (limit !== null && standing.length >= limit)
                         return refusal('agents_limit_reached', { limit, plan: asyx.plan.name, message: keptFull(asyx.plan.name, limit) });
@@ -303,7 +321,9 @@ function createStandIn(settings = {}) {
                     asyx.agentsMade.push(agent);
                 }
                 const { requestId, paused: _, removed: __, ...made } = agent;
-                return { ok: true, ...made, endpoint: 'your-endpoint.iot.region.amazonaws.com', ...(repeated ? { repeated: true } : {}) };
+                const independent = asyx.agentsMade.filter((a) => !a.appId && !gone(a));
+                const place = agent.appId ? {} : { place: { number: independent.indexOf(agent) + 1, of: INDEPENDENT_AGENTS, plan: 'Agents & Apps' } };
+                return { ok: true, ...made, ...place, endpoint: 'your-endpoint.iot.region.amazonaws.com', ...(repeated ? { repeated: true } : {}) };
             }
             function slugTaken(slug, but) { return asyx.agentsMade.some((a) => a !== but && a.slug === slug && !isGone(a)); }
             function renameAnswer({ agentId, slug, clear }) {
@@ -332,7 +352,7 @@ function createStandIn(settings = {}) {
             }
             function answerFor(id, more) { return { ok: true, ...(id.startsWith('agent_') ? { agentId: id } : { appId: id }), ...more }; }
             function isGone(made) { return made.removed || asyx.appsMade.some((s) => s.removed && s.appId === made.appId); }
-            function renewalRefused(code) { return refusal(code, { message: RENEW_REFUSALS[code] }); }
+            function renewalRefused(code, id = computer.id) { return refusal(code, { message: inWords(RENEW_REFUSALS[code], wordOf(madeWith(id), id)) }); }
             async function renewAnswer(op, { requestId, csrPem }) {
                 const made = madeWith(computer.id);
                 if (!made)
@@ -369,20 +389,21 @@ function createStandIn(settings = {}) {
                     return renewalRefused('bad_id');
                 const c = await requested(csrPem, id);
                 if (!c)
-                    return renewalRefused('csr_invalid');
+                    return renewalRefused('csr_invalid', id);
                 const made = madeWith(id);
                 if (made?.computerId !== computer.id)
-                    return renewalRefused('not_on_this_computer');
+                    return renewalRefused('not_on_this_computer', id);
                 if (isGone(made))
-                    return renewalRefused(id.startsWith('agent_') ? 'agent_removed' : 'onty_removed');
+                    return renewalRefused(id.startsWith('agent_') ? 'agent_removed' : 'onty_removed', id);
                 if (newKeys.get(id) !== c.publicKey) {
                     newKeys.set(id, c.publicKey);
                     replaceCertificate(made, c);
                 }
                 return answerFor(id, { certificatePem: made.certificatePem, endpoint: 'your-endpoint.iot.region.amazonaws.com' });
             }
-            function tokenAnswer({ usage } = {}) {
-                const no = (code) => refusal(code, { message: TOKEN_REFUSALS[code] });
+            function tokenAnswer({ usage, app = null, door = null } = {}) {
+                const no = (code) => refusal(code, { message: TOKEN_REFUSALS[code] ?? VISIT_REFUSALS[code], ...(code === 'too_many_visits' ? { limit: 100 } : {}) });
+                const visit = app !== null || door !== null;
                 const agent = asyx.agentsMade.find((a) => a.agentId === computer.id);
                 const onty = agent && asyx.appsMade.find((s) => s.appId === agent.appId);
                 if (asyx.tokenRefusal)
@@ -399,14 +420,31 @@ function createStandIn(settings = {}) {
                     return no('agents_off');
                 if (agent.paused)
                     return no('agent_paused');
-                if (!onty)
+                if (!onty && !visit)
                     return no('no_onty');
+                let to = onty;
+                if (visit) {
+                    if (typeof app !== 'string' || !/^app_[0-9A-F]{12}$/.test(app))
+                        return no('bad_app');
+                    if (addressOf(door) === null || addressOf(door) !== door)
+                        return no('bad_door');
+                    to = asyx.appsMade.find((s) => s.appId === app);
+                    if (!to)
+                        return no('app_not_found');
+                    if (to.removed)
+                        return no('app_not_active');
+                    if (!to.own)
+                        return no('app_takes_no_visits');
+                }
                 const iat = Math.floor(Date.now() / 1000);
                 const { lasts, renewAfter } = asyx.tokenHours;
-                const claims = { iss: 'https://agents.asyx.ai', aud: onty.appId, sub: agent.agentId, use: 'agent', account: STAND_IN_ACCOUNT, computer: agent.computerId, iat, exp: iat + lasts * 3600, jti: randomUUID() };
-                const token = [{ alg: 'RS256', typ: 'JWT', kid: 'stand-in' }, claims, 'stand-in'].map((p) => Buffer.from(JSON.stringify(p)).toString('base64url')).join('.');
+                const [life, renew] = visit ? [VISIT_MINUTES * 60, VISIT_RENEW_MINUTES * 60] : [lasts * 3600, renewAfter * 3600];
+                const { kty, crv, x, y } = new X509Certificate(agent.certificatePem).publicKey.export({ format: 'jwk' });
+                const claims = { iss: ISSUER, aud: to.appId, ...(visit ? { door } : {}), sub: agent.agentId, use: 'agent', account: STAND_IN_ACCOUNT, computer: agent.computerId,
+                    name: permanentName(agent.computerId, agent.agentId), ...(onty ? { home: onty.appId } : {}), same_account: true, ...(agent.slug ? { slug: agent.slug } : {}), cnf: { jwk: { kty, crv, x, y } }, iat, exp: iat + life, jti: randomUUID() };
+                const body = [{ alg: 'RS256', typ: 'JWT', kid: STAND_IN_KEY }, claims].map((p) => Buffer.from(JSON.stringify(p)).toString('base64url')).join('.');
                 const at = (s) => new Date(s * 1000).toISOString();
-                return { ok: true, agentId: agent.agentId, appId: onty.appId, token, expiresAt: at(claims.exp), renewAt: at(iat + renewAfter * 3600), name: agent.name, slug: agent.slug ?? null, ...(usage === undefined ? {} : { usage: asyx.usageRefused ? 'refused' : 'taken' }) };
+                return { ok: true, agentId: agent.agentId, appId: to.appId, token: `${body}.${standInTicketKey.sign(body)}`, expiresAt: at(claims.exp), renewAt: at(iat + renew), name: agent.name, slug: agent.slug ?? null, ...(visit ? { door } : {}), ...(usage === undefined ? {} : { usage: visit || asyx.usageRefused ? 'refused' : 'taken' }) };
             }
             function signInAnswer(op, { requestId, requestValue, code }) {
                 const no = (error) => refusal(error, { message: SIGN_IN_REFUSALS[error] });
@@ -419,6 +457,8 @@ function createStandIn(settings = {}) {
                     return no('identity_refused');
                 if (!requestId)
                     return no('bad_request');
+                if (onty.own)
+                    return no('not_onty');
                 if (onty.removed)
                     return no('onty_removed');
                 if (!asyx.approved)
@@ -455,16 +495,22 @@ function createStandIn(settings = {}) {
                 const app = asyx.appsMade.find((s) => s.appId === message.appId && s.computerId === computer.id);
                 if (!app)
                     return refusal('app_not_here', { message: 'This app is not on this computer, so nothing was removed. asyx app list shows the apps of this computer.' });
+                const own = app.own ? { own: true } : {};
                 if (app.removed)
-                    return { ok: true, appId: app.appId, name: app.name, state: 'removed', unchanged: true };
+                    return { ok: true, appId: app.appId, name: app.name, ...own, state: 'removed', unchanged: true };
                 app.removed = true;
                 const agents = asyx.agentsMade.filter((a) => a.appId === app.appId && !a.removed);
                 for (const a of agents)
                     a.removed = true;
-                return { ok: true, appId: app.appId, name: app.name, state: 'removed', agentsRemoved: agents.length };
+                return { ok: true, appId: app.appId, name: app.name, ...own, state: 'removed', agentsRemoved: agents.length };
             }
             async function appAnswer(message) {
-                if (!asyx.plan)
+                if (![undefined, null, true, false].includes(message.own))
+                    return refusal('bad_own');
+                const own = message.own === true;
+                if (own && !asyx.agentsAndApps)
+                    return refusal('no_plan', { kind: 'agents', message: REFUSALS.no_agents_apps_plan });
+                if (!own && !asyx.plan)
                     return refusal('plan_refused', { reason: 'no_plan', message: REFUSALS.no_plan });
                 if (!message.requestId)
                     return refusal('bad_request');
@@ -473,29 +519,32 @@ function createStandIn(settings = {}) {
                 const name = nameOf(message);
                 if (name === null)
                     return refusal('invalid_name', { message: "An app's name has 1 to 64 characters and no line breaks or control characters." });
+                if (own && name === undefined)
+                    return refusal('app_name_needed');
                 const { id, publicKey, certificatePem } = await certificateFor(message.csrPem);
                 const standing = asyx.appsMade.filter((s) => !s.removed);
                 let onty = standing.find((s) => s.ref === message.ref);
+                if (onty && Boolean(onty.own) !== own) {
+                    return refusal('app_other_kind', { appId: onty.appId, name: onty.name, message: `This ref belongs to ${onty.own ? 'an app of your own' : 'an Onty'} already, "${onty.name}" (${onty.appId}), and what an app is never changes. Nothing was changed. Use another ref.` });
+                }
                 if (onty && onty.computerId !== computer.id) {
                     return refusal('ref_on_other_computer', { computerId: onty.computerId, computerName: onty.computerId,
-                        message: `This Onty already has its identity on another computer of your account, ${onty.computerId}. Nothing was changed. To use it here, remove it on that computer first, in the Asyx console.` });
+                        message: `This ${wordOf(onty)} already has its identity on another computer of your account, ${onty.computerId}. Nothing was changed. To use it here, remove it on that computer first, in the Asyx console.` });
                 }
                 if (onty && (onty.appId !== id || onty.publicKey !== publicKey))
-                    return refusal('app_exists', { appId: onty.appId, name: onty.name });
+                    return refusal('app_exists', { appId: onty.appId, name: onty.name, message: inWords(REFUSALS.app_exists, wordOf(onty)) });
                 const repeated = Boolean(onty);
                 if (!onty) {
-                    const limit = asyx.plan.apps ?? null;
-                    if (limit !== null && standing.length >= limit) {
-                        return refusal('plan_refused', { reason: 'apps_limit_reached', limit, plan: asyx.plan.name, message: appsFull(asyx.plan.name, limit, standing), ontys: standing.map((s) => ({ appId: s.appId, name: s.name, computerId: s.computerId, computer: s.computerId })) });
+                    const limit = asyx.plan?.apps ?? null;
+                    const ontys = standing.filter((s) => !s.own);
+                    if (!own && limit !== null && ontys.length >= limit) {
+                        return refusal('plan_refused', { reason: 'apps_limit_reached', limit, plan: asyx.plan.name, message: appsFull(asyx.plan.name, limit, ontys), ontys: ontys.map((s) => ({ appId: s.appId, name: s.name, computerId: s.computerId, computer: s.computerId })) });
                     }
                     if (asyx.appsMade.some((s) => s.appId === id))
                         return refusal('app_id_taken');
-                    onty = { appId: id, acceptsAgents: true, ref: message.ref, name: name ?? computer.id, computerId: computer.id, publicKey, certificatePem };
+                    onty = { appId: id, acceptsAgents: true, ...(own ? { own: true } : {}), ref: message.ref, name: name ?? computer.id, computerId: computer.id, publicKey, certificatePem };
                     asyx.appsMade.push(onty);
                 }
-                for (const a of asyx.agentsMade)
-                    if (a.computerId === computer.id && !a.appId && !a.removed)
-                        a.appId = onty.appId;
                 const { publicKey: _, removed: __, ...made } = onty;
                 return { ok: true, ...made, endpoint: 'your-endpoint.iot.region.amazonaws.com', agents: asyx.agentsMade.filter((a) => a.appId === onty.appId && !a.removed).map((a) => a.agentId).sort(), ...(repeated ? { repeated: true } : {}) };
             }

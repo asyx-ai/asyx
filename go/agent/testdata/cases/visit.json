@@ -1,0 +1,2860 @@
+{
+  "about": "An agent visits an app: the card it reads, the token it asks for, and the request it sends with it.",
+  "cases": [
+    {
+      "name": "it reads the card, asks Asyx for a token for that app and that address, and sends the request with it",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "visit": {
+          "id": "agent_0A1B2C3D4E5F",
+          "url": "https://orders.example/orders"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "app": {
+            "card": {
+              "status": 200,
+              "json": {
+                "app": "app_0A1B2C3D4E5F",
+                "address": "https://orders.example"
+              }
+            },
+            "answer": {
+              "status": 200,
+              "text": "welcome"
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": true,
+                    "agentId": "agent_0A1B2C3D4E5F",
+                    "appId": "app_0A1B2C3D4E5F",
+                    "token": "token one",
+                    "expiresAt": "2026-12-01T12:05:00.000Z",
+                    "renewAt": "2026-12-01T12:04:00.000Z",
+                    "name": "asyx-agt-0123-0A1B2C3D4E5F",
+                    "slug": null,
+                    "door": "https://orders.example"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "status": 200,
+              "body": "welcome"
+            },
+            "sent": [
+              {
+                "topic": "asyx/agents/clients/agent_0A1B2C3D4E5F/cmd/identity/token",
+                "message": {
+                  "type": "identity_token",
+                  "v": 1,
+                  "app": "app_0A1B2C3D4E5F",
+                  "door": "https://orders.example"
+                }
+              }
+            ],
+            "asked": [
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/.well-known/asyx-app"
+              },
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/orders",
+                "authorization": "Bearer token one"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "the request goes out as it was given: its method, its path with the query, its headers and its body",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "visit": {
+          "id": "agent_0A1B2C3D4E5F",
+          "url": "https://orders.example/orders?new=1#top",
+          "method": "POST",
+          "headers": {
+            "content-type": "application/json"
+          },
+          "body": "{\"n\":1}"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "app": {
+            "card": {
+              "status": 200,
+              "json": {
+                "app": "app_0A1B2C3D4E5F",
+                "address": "https://orders.example"
+              }
+            },
+            "answer": {
+              "status": 200,
+              "text": "welcome"
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": true,
+                    "agentId": "agent_0A1B2C3D4E5F",
+                    "appId": "app_0A1B2C3D4E5F",
+                    "token": "token one",
+                    "expiresAt": "2026-12-01T12:05:00.000Z",
+                    "renewAt": "2026-12-01T12:04:00.000Z",
+                    "name": "asyx-agt-0123-0A1B2C3D4E5F",
+                    "slug": null,
+                    "door": "https://orders.example"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "status": 200,
+              "body": "welcome"
+            },
+            "asked": [
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/.well-known/asyx-app"
+              },
+              {
+                "method": "POST",
+                "address": "https://orders.example",
+                "path": "/orders?new=1",
+                "authorization": "Bearer token one",
+                "body": "{\"n\":1}",
+                "type": "application/json"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a body of a DELETE arrives whole",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "visit": {
+          "id": "agent_0A1B2C3D4E5F",
+          "url": "https://orders.example/orders",
+          "method": "DELETE",
+          "headers": {
+            "content-type": "application/json"
+          },
+          "body": "{\"n\":1}"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "app": {
+            "card": {
+              "status": 200,
+              "json": {
+                "app": "app_0A1B2C3D4E5F",
+                "address": "https://orders.example"
+              }
+            },
+            "answer": {
+              "status": 200,
+              "text": "welcome"
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": true,
+                    "agentId": "agent_0A1B2C3D4E5F",
+                    "appId": "app_0A1B2C3D4E5F",
+                    "token": "token one",
+                    "expiresAt": "2026-12-01T12:05:00.000Z",
+                    "renewAt": "2026-12-01T12:04:00.000Z",
+                    "name": "asyx-agt-0123-0A1B2C3D4E5F",
+                    "slug": null,
+                    "door": "https://orders.example"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "status": 200,
+              "body": "welcome"
+            },
+            "asked": [
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/.well-known/asyx-app"
+              },
+              {
+                "method": "DELETE",
+                "address": "https://orders.example",
+                "path": "/orders",
+                "authorization": "Bearer token one",
+                "body": "{\"n\":1}",
+                "type": "application/json"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a wrong call, and nothing goes out: a header whose name is none",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "visit": {
+          "id": "agent_0A1B2C3D4E5F",
+          "url": "https://orders.example/orders",
+          "headers": {
+            "a name": "x"
+          }
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "app": {
+            "card": {
+              "status": 200,
+              "json": {
+                "app": "app_0A1B2C3D4E5F",
+                "address": "https://orders.example"
+              }
+            },
+            "answer": {
+              "status": 200,
+              "text": "welcome"
+            }
+          },
+          "connections": [],
+          "expect": {
+            "missing": "headers",
+            "asked": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "a wrong call, and nothing goes out: a header with a line break",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "visit": {
+          "id": "agent_0A1B2C3D4E5F",
+          "url": "https://orders.example/orders",
+          "headers": {
+            "x-order": "a\r\nb: c"
+          }
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "app": {
+            "card": {
+              "status": 200,
+              "json": {
+                "app": "app_0A1B2C3D4E5F",
+                "address": "https://orders.example"
+              }
+            },
+            "answer": {
+              "status": 200,
+              "text": "welcome"
+            }
+          },
+          "connections": [],
+          "expect": {
+            "missing": "headers",
+            "asked": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "a wrong call, and nothing goes out: a method that is none",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "visit": {
+          "id": "agent_0A1B2C3D4E5F",
+          "url": "https://orders.example/orders",
+          "method": "GE T"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "app": {
+            "card": {
+              "status": 200,
+              "json": {
+                "app": "app_0A1B2C3D4E5F",
+                "address": "https://orders.example"
+              }
+            },
+            "answer": {
+              "status": 200,
+              "text": "welcome"
+            }
+          },
+          "connections": [],
+          "expect": {
+            "missing": "method",
+            "asked": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "no path is the first page",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "visit": {
+          "id": "agent_0A1B2C3D4E5F",
+          "url": "https://orders.example"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "app": {
+            "card": {
+              "status": 200,
+              "json": {
+                "app": "app_0A1B2C3D4E5F",
+                "address": "https://orders.example"
+              }
+            },
+            "answer": {
+              "status": 200,
+              "text": "welcome"
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": true,
+                    "agentId": "agent_0A1B2C3D4E5F",
+                    "appId": "app_0A1B2C3D4E5F",
+                    "token": "token one",
+                    "expiresAt": "2026-12-01T12:05:00.000Z",
+                    "renewAt": "2026-12-01T12:04:00.000Z",
+                    "name": "asyx-agt-0123-0A1B2C3D4E5F",
+                    "slug": null,
+                    "door": "https://orders.example"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "status": 200,
+              "body": "welcome"
+            },
+            "asked": [
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/.well-known/asyx-app"
+              },
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/",
+                "authorization": "Bearer token one"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "the address in another writing, in the call and on the card, is the same: Asyx gets its one form",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "visit": {
+          "id": "agent_0A1B2C3D4E5F",
+          "url": "HTTPS://Orders.Example/orders"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "app": {
+            "card": {
+              "status": 200,
+              "json": {
+                "app": "app_0A1B2C3D4E5F",
+                "address": "https://ORDERS.example:443/"
+              }
+            },
+            "answer": {
+              "status": 200,
+              "text": "welcome"
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": true,
+                    "agentId": "agent_0A1B2C3D4E5F",
+                    "appId": "app_0A1B2C3D4E5F",
+                    "token": "token one",
+                    "expiresAt": "2026-12-01T12:05:00.000Z",
+                    "renewAt": "2026-12-01T12:04:00.000Z",
+                    "name": "asyx-agt-0123-0A1B2C3D4E5F",
+                    "slug": null,
+                    "door": "https://orders.example"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "status": 200,
+              "body": "welcome"
+            },
+            "sent": [
+              {
+                "topic": "asyx/agents/clients/agent_0A1B2C3D4E5F/cmd/identity/token",
+                "message": {
+                  "type": "identity_token",
+                  "v": 1,
+                  "app": "app_0A1B2C3D4E5F",
+                  "door": "https://orders.example"
+                }
+              }
+            ],
+            "asked": [
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/.well-known/asyx-app"
+              },
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/orders",
+                "authorization": "Bearer token one"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "an app on this computer over http",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "visit": {
+          "id": "agent_0A1B2C3D4E5F",
+          "url": "http://orders.localhost:3000/orders"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "app": {
+            "card": {
+              "status": 200,
+              "json": {
+                "app": "app_0A1B2C3D4E5F",
+                "address": "http://orders.localhost:3000"
+              }
+            },
+            "answer": {
+              "status": 200,
+              "text": "welcome"
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": true,
+                    "agentId": "agent_0A1B2C3D4E5F",
+                    "appId": "app_0A1B2C3D4E5F",
+                    "token": "token one",
+                    "expiresAt": "2026-12-01T12:05:00.000Z",
+                    "renewAt": "2026-12-01T12:04:00.000Z",
+                    "name": "asyx-agt-0123-0A1B2C3D4E5F",
+                    "slug": null,
+                    "door": "http://orders.localhost:3000"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "status": 200,
+              "body": "welcome"
+            },
+            "sent": [
+              {
+                "topic": "asyx/agents/clients/agent_0A1B2C3D4E5F/cmd/identity/token",
+                "message": {
+                  "type": "identity_token",
+                  "v": 1,
+                  "app": "app_0A1B2C3D4E5F",
+                  "door": "http://orders.localhost:3000"
+                }
+              }
+            ],
+            "asked": [
+              {
+                "method": "GET",
+                "address": "http://orders.localhost:3000",
+                "path": "/.well-known/asyx-app"
+              },
+              {
+                "method": "GET",
+                "address": "http://orders.localhost:3000",
+                "path": "/orders",
+                "authorization": "Bearer token one"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "the card names another address: it stops and asks for no token",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "visit": {
+          "id": "agent_0A1B2C3D4E5F",
+          "url": "https://orders.example/orders"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "app": {
+            "card": {
+              "status": 200,
+              "json": {
+                "app": "app_0A1B2C3D4E5F",
+                "address": "https://real.example"
+              }
+            },
+            "answer": {
+              "status": 200,
+              "text": "welcome"
+            }
+          },
+          "connections": [],
+          "expect": {
+            "refusal": {
+              "code": "other_address",
+              "words": "The card at this address names another address, so no token was asked for."
+            },
+            "asked": [
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/.well-known/asyx-app"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "the card names another port: it stops and asks for no token",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "visit": {
+          "id": "agent_0A1B2C3D4E5F",
+          "url": "https://orders.example/orders"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "app": {
+            "card": {
+              "status": 200,
+              "json": {
+                "app": "app_0A1B2C3D4E5F",
+                "address": "https://orders.example:8443"
+              }
+            },
+            "answer": {
+              "status": 200,
+              "text": "welcome"
+            }
+          },
+          "connections": [],
+          "expect": {
+            "refusal": {
+              "code": "other_address",
+              "words": "The card at this address names another address, so no token was asked for."
+            },
+            "asked": [
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/.well-known/asyx-app"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "no card: nothing is there",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "visit": {
+          "id": "agent_0A1B2C3D4E5F",
+          "url": "https://orders.example/orders"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "app": {
+            "card": {
+              "status": 404,
+              "text": "not found"
+            },
+            "answer": {
+              "status": 200,
+              "text": "welcome"
+            }
+          },
+          "connections": [],
+          "expect": {
+            "refusal": {
+              "code": "no_card",
+              "words": "This address shows no card of an app that accepts agents, so no token was asked for."
+            },
+            "asked": [
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/.well-known/asyx-app"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "no card: it leads to another address, which is not followed",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "visit": {
+          "id": "agent_0A1B2C3D4E5F",
+          "url": "https://orders.example/orders"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "app": {
+            "card": {
+              "status": 302,
+              "location": "https://evil.example/.well-known/asyx-app"
+            },
+            "answer": {
+              "status": 200,
+              "text": "welcome"
+            }
+          },
+          "connections": [],
+          "expect": {
+            "refusal": {
+              "code": "no_card",
+              "words": "This address shows no card of an app that accepts agents, so no token was asked for."
+            },
+            "asked": [
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/.well-known/asyx-app"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "no card: it leads to another place of the same address, which is not followed",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "visit": {
+          "id": "agent_0A1B2C3D4E5F",
+          "url": "https://orders.example/orders"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "app": {
+            "card": {
+              "status": 301,
+              "location": "https://orders.example/card"
+            },
+            "answer": {
+              "status": 200,
+              "text": "welcome"
+            }
+          },
+          "connections": [],
+          "expect": {
+            "refusal": {
+              "code": "no_card",
+              "words": "This address shows no card of an app that accepts agents, so no token was asked for."
+            },
+            "asked": [
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/.well-known/asyx-app"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "no card: no JSON",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "visit": {
+          "id": "agent_0A1B2C3D4E5F",
+          "url": "https://orders.example/orders"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "app": {
+            "card": {
+              "status": 200,
+              "text": "<html></html>"
+            },
+            "answer": {
+              "status": 200,
+              "text": "welcome"
+            }
+          },
+          "connections": [],
+          "expect": {
+            "refusal": {
+              "code": "no_card",
+              "words": "This address shows no card of an app that accepts agents, so no token was asked for."
+            },
+            "asked": [
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/.well-known/asyx-app"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "no card: a list",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "visit": {
+          "id": "agent_0A1B2C3D4E5F",
+          "url": "https://orders.example/orders"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "app": {
+            "card": {
+              "status": 200,
+              "json": [
+                {
+                  "app": "app_0A1B2C3D4E5F",
+                  "address": "https://orders.example"
+                }
+              ]
+            },
+            "answer": {
+              "status": 200,
+              "text": "welcome"
+            }
+          },
+          "connections": [],
+          "expect": {
+            "refusal": {
+              "code": "no_card",
+              "words": "This address shows no card of an app that accepts agents, so no token was asked for."
+            },
+            "asked": [
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/.well-known/asyx-app"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "no card: more than 10,000 bytes",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "visit": {
+          "id": "agent_0A1B2C3D4E5F",
+          "url": "https://orders.example/orders"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "app": {
+            "card": {
+              "status": 200,
+              "json": {
+                "app": "app_0A1B2C3D4E5F",
+                "address": "https://orders.example"
+              },
+              "paddedTo": 10000
+            },
+            "answer": {
+              "status": 200,
+              "text": "welcome"
+            }
+          },
+          "connections": [],
+          "expect": {
+            "refusal": {
+              "code": "no_card",
+              "words": "This address shows no card of an app that accepts agents, so no token was asked for."
+            },
+            "asked": [
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/.well-known/asyx-app"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "no card: no id",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "visit": {
+          "id": "agent_0A1B2C3D4E5F",
+          "url": "https://orders.example/orders"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "app": {
+            "card": {
+              "status": 200,
+              "json": {
+                "app": null,
+                "address": "https://orders.example"
+              }
+            },
+            "answer": {
+              "status": 200,
+              "text": "welcome"
+            }
+          },
+          "connections": [],
+          "expect": {
+            "refusal": {
+              "code": "no_card",
+              "words": "This address shows no card of an app that accepts agents, so no token was asked for."
+            },
+            "asked": [
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/.well-known/asyx-app"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "no card: an id of another form",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "visit": {
+          "id": "agent_0A1B2C3D4E5F",
+          "url": "https://orders.example/orders"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "app": {
+            "card": {
+              "status": 200,
+              "json": {
+                "app": "app_0a1b2c3d4e5f",
+                "address": "https://orders.example"
+              }
+            },
+            "answer": {
+              "status": 200,
+              "text": "welcome"
+            }
+          },
+          "connections": [],
+          "expect": {
+            "refusal": {
+              "code": "no_card",
+              "words": "This address shows no card of an app that accepts agents, so no token was asked for."
+            },
+            "asked": [
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/.well-known/asyx-app"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "no card: the id of an agent",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "visit": {
+          "id": "agent_0A1B2C3D4E5F",
+          "url": "https://orders.example/orders"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "app": {
+            "card": {
+              "status": 200,
+              "json": {
+                "app": "agent_0A1B2C3D4E5F",
+                "address": "https://orders.example"
+              }
+            },
+            "answer": {
+              "status": 200,
+              "text": "welcome"
+            }
+          },
+          "connections": [],
+          "expect": {
+            "refusal": {
+              "code": "no_card",
+              "words": "This address shows no card of an app that accepts agents, so no token was asked for."
+            },
+            "asked": [
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/.well-known/asyx-app"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "no card: no address",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "visit": {
+          "id": "agent_0A1B2C3D4E5F",
+          "url": "https://orders.example/orders"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "app": {
+            "card": {
+              "status": 200,
+              "json": {
+                "app": "app_0A1B2C3D4E5F",
+                "address": null
+              }
+            },
+            "answer": {
+              "status": 200,
+              "text": "welcome"
+            }
+          },
+          "connections": [],
+          "expect": {
+            "refusal": {
+              "code": "no_card",
+              "words": "This address shows no card of an app that accepts agents, so no token was asked for."
+            },
+            "asked": [
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/.well-known/asyx-app"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "no card: an address that is none",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "visit": {
+          "id": "agent_0A1B2C3D4E5F",
+          "url": "https://orders.example/orders"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "app": {
+            "card": {
+              "status": 200,
+              "json": {
+                "app": "app_0A1B2C3D4E5F",
+                "address": "orders.example"
+              }
+            },
+            "answer": {
+              "status": 200,
+              "text": "welcome"
+            }
+          },
+          "connections": [],
+          "expect": {
+            "refusal": {
+              "code": "no_card",
+              "words": "This address shows no card of an app that accepts agents, so no token was asked for."
+            },
+            "asked": [
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/.well-known/asyx-app"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "the app cannot be reached for its card",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "visit": {
+          "id": "agent_0A1B2C3D4E5F",
+          "url": "https://orders.example/orders"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "app": {
+            "card": {
+              "closes": true
+            },
+            "answer": {
+              "status": 200,
+              "text": "welcome"
+            }
+          },
+          "connections": [],
+          "expect": {
+            "refusal": {
+              "code": "app_unreachable",
+              "words": "This app cannot be reached, or it did not answer in time. Check its address and try again."
+            },
+            "asked": [
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/.well-known/asyx-app"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "the app closes the connection instead of answering the request",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "visit": {
+          "id": "agent_0A1B2C3D4E5F",
+          "url": "https://orders.example/orders"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "app": {
+            "card": {
+              "status": 200,
+              "json": {
+                "app": "app_0A1B2C3D4E5F",
+                "address": "https://orders.example"
+              }
+            },
+            "answer": {
+              "closes": true
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": true,
+                    "agentId": "agent_0A1B2C3D4E5F",
+                    "appId": "app_0A1B2C3D4E5F",
+                    "token": "token one",
+                    "expiresAt": "2026-12-01T12:05:00.000Z",
+                    "renewAt": "2026-12-01T12:04:00.000Z",
+                    "name": "asyx-agt-0123-0A1B2C3D4E5F",
+                    "slug": null,
+                    "door": "https://orders.example"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "refusal": {
+              "code": "app_unreachable",
+              "words": "This app cannot be reached, or it did not answer in time. Check its address and try again."
+            },
+            "asked": [
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/.well-known/asyx-app"
+              },
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/orders",
+                "authorization": "Bearer token one"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Asyx refuses with bad_app: nothing goes to the app",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "visit": {
+          "id": "agent_0A1B2C3D4E5F",
+          "url": "https://orders.example/orders"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "app": {
+            "card": {
+              "status": 200,
+              "json": {
+                "app": "app_0A1B2C3D4E5F",
+                "address": "https://orders.example"
+              }
+            },
+            "answer": {
+              "status": 200,
+              "text": "welcome"
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": false,
+                    "error": "bad_app",
+                    "message": "The request does not name the app to visit by its id. No token was given."
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "refusal": {
+              "code": "refused",
+              "reason": "bad_app",
+              "words": "The request does not name the app to visit by its id. No token was given."
+            },
+            "asked": [
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/.well-known/asyx-app"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Asyx refuses with bad_door: nothing goes to the app",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "visit": {
+          "id": "agent_0A1B2C3D4E5F",
+          "url": "https://orders.example/orders"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "app": {
+            "card": {
+              "status": 200,
+              "json": {
+                "app": "app_0A1B2C3D4E5F",
+                "address": "https://orders.example"
+              }
+            },
+            "answer": {
+              "status": 200,
+              "text": "welcome"
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": false,
+                    "error": "bad_door",
+                    "message": "The request does not name the address of the app as Asyx takes it: https, or http on this computer itself, the host in small letters, a port only when it is another than the usual one, and nothing after it. No token was given."
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "refusal": {
+              "code": "refused",
+              "reason": "bad_door",
+              "words": "The request does not name the address of the app as Asyx takes it: https, or http on this computer itself, the host in small letters, a port only when it is another than the usual one, and nothing after it. No token was given."
+            },
+            "asked": [
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/.well-known/asyx-app"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Asyx refuses with app_not_found: nothing goes to the app",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "visit": {
+          "id": "agent_0A1B2C3D4E5F",
+          "url": "https://orders.example/orders"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "app": {
+            "card": {
+              "status": 200,
+              "json": {
+                "app": "app_0A1B2C3D4E5F",
+                "address": "https://orders.example"
+              }
+            },
+            "answer": {
+              "status": 200,
+              "text": "welcome"
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": false,
+                    "error": "app_not_found",
+                    "message": "No app that accepts agents has this id. No token was given."
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "refusal": {
+              "code": "refused",
+              "reason": "app_not_found",
+              "words": "No app that accepts agents has this id. No token was given."
+            },
+            "asked": [
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/.well-known/asyx-app"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Asyx refuses with app_not_active: nothing goes to the app",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "visit": {
+          "id": "agent_0A1B2C3D4E5F",
+          "url": "https://orders.example/orders"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "app": {
+            "card": {
+              "status": 200,
+              "json": {
+                "app": "app_0A1B2C3D4E5F",
+                "address": "https://orders.example"
+              }
+            },
+            "answer": {
+              "status": 200,
+              "text": "welcome"
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": false,
+                    "error": "app_not_active",
+                    "message": "This app does not work now, so there is no token for it."
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "refusal": {
+              "code": "refused",
+              "reason": "app_not_active",
+              "words": "This app does not work now, so there is no token for it."
+            },
+            "asked": [
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/.well-known/asyx-app"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Asyx refuses with app_takes_no_visits: nothing goes to the app",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "visit": {
+          "id": "agent_0A1B2C3D4E5F",
+          "url": "https://orders.example/orders"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "app": {
+            "card": {
+              "status": 200,
+              "json": {
+                "app": "app_0A1B2C3D4E5F",
+                "address": "https://orders.example"
+              }
+            },
+            "answer": {
+              "status": 200,
+              "text": "welcome"
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": false,
+                    "error": "app_takes_no_visits",
+                    "message": "Apps of this kind take no visits from agents yet. No token was given."
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "refusal": {
+              "code": "refused",
+              "reason": "app_takes_no_visits",
+              "words": "Apps of this kind take no visits from agents yet. No token was given."
+            },
+            "asked": [
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/.well-known/asyx-app"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Asyx refuses with too_many_visits: nothing goes to the app",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "visit": {
+          "id": "agent_0A1B2C3D4E5F",
+          "url": "https://orders.example/orders"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "app": {
+            "card": {
+              "status": 200,
+              "json": {
+                "app": "app_0A1B2C3D4E5F",
+                "address": "https://orders.example"
+              }
+            },
+            "answer": {
+              "status": 200,
+              "text": "welcome"
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": false,
+                    "error": "too_many_visits",
+                    "message": "This agent asked for tokens for 100 different apps in the last hour, and Asyx takes no more than that in an hour. No token was given. Try again later.",
+                    "limit": 100
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "refusal": {
+              "code": "refused",
+              "reason": "too_many_visits",
+              "words": "This agent asked for tokens for 100 different apps in the last hour, and Asyx takes no more than that in an hour. No token was given. Try again later."
+            },
+            "asked": [
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/.well-known/asyx-app"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Asyx refuses with agent_paused: nothing goes to the app",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "visit": {
+          "id": "agent_0A1B2C3D4E5F",
+          "url": "https://orders.example/orders"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "app": {
+            "card": {
+              "status": 200,
+              "json": {
+                "app": "app_0A1B2C3D4E5F",
+                "address": "https://orders.example"
+              }
+            },
+            "answer": {
+              "status": 200,
+              "text": "welcome"
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": false,
+                    "error": "agent_paused",
+                    "message": "This agent is paused. Resume it in the Asyx console."
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "refusal": {
+              "code": "refused",
+              "reason": "agent_paused",
+              "words": "This agent is paused. Resume it in the Asyx console."
+            },
+            "asked": [
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/.well-known/asyx-app"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Asyx refuses with internal_error: nothing goes to the app",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "visit": {
+          "id": "agent_0A1B2C3D4E5F",
+          "url": "https://orders.example/orders"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "app": {
+            "card": {
+              "status": 200,
+              "json": {
+                "app": "app_0A1B2C3D4E5F",
+                "address": "https://orders.example"
+              }
+            },
+            "answer": {
+              "status": 200,
+              "text": "welcome"
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": false,
+                    "error": "internal_error",
+                    "message": "Something went wrong at Asyx. Ask again in a moment."
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "refusal": {
+              "code": "refused",
+              "reason": "internal_error",
+              "words": "Something went wrong at Asyx. Ask again in a moment."
+            },
+            "asked": [
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/.well-known/asyx-app"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "an Asyx from before visits gives the token of the agent's own app: it goes nowhere",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "visit": {
+          "id": "agent_0A1B2C3D4E5F",
+          "url": "https://orders.example/orders"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "app": {
+            "card": {
+              "status": 200,
+              "json": {
+                "app": "app_0A1B2C3D4E5F",
+                "address": "https://orders.example"
+              }
+            },
+            "answer": {
+              "status": 200,
+              "text": "welcome"
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": true,
+                    "agentId": "agent_0A1B2C3D4E5F",
+                    "appId": "app_0A1B2C3D4E5F",
+                    "token": "token of its own app",
+                    "expiresAt": "2026-12-01T12:05:00.000Z",
+                    "renewAt": "2026-12-01T12:04:00.000Z",
+                    "name": "asyx-agt-0123-0A1B2C3D4E5F",
+                    "slug": null
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "refusal": {
+              "code": "bad_answer",
+              "words": "Asyx gave an answer that does not fit the request. Try again."
+            },
+            "asked": [
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/.well-known/asyx-app"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "an answer for another address",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "visit": {
+          "id": "agent_0A1B2C3D4E5F",
+          "url": "https://orders.example/orders"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "app": {
+            "card": {
+              "status": 200,
+              "json": {
+                "app": "app_0A1B2C3D4E5F",
+                "address": "https://orders.example"
+              }
+            },
+            "answer": {
+              "status": 200,
+              "text": "welcome"
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": true,
+                    "agentId": "agent_0A1B2C3D4E5F",
+                    "appId": "app_0A1B2C3D4E5F",
+                    "token": "token one",
+                    "expiresAt": "2026-12-01T12:05:00.000Z",
+                    "renewAt": "2026-12-01T12:04:00.000Z",
+                    "name": "asyx-agt-0123-0A1B2C3D4E5F",
+                    "slug": null,
+                    "door": "https://evil.example"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "refusal": {
+              "code": "bad_answer",
+              "words": "Asyx gave an answer that does not fit the request. Try again."
+            },
+            "asked": [
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/.well-known/asyx-app"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "an answer for another app",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "visit": {
+          "id": "agent_0A1B2C3D4E5F",
+          "url": "https://orders.example/orders"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "app": {
+            "card": {
+              "status": 200,
+              "json": {
+                "app": "app_0A1B2C3D4E5F",
+                "address": "https://orders.example"
+              }
+            },
+            "answer": {
+              "status": 200,
+              "text": "welcome"
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": true,
+                    "agentId": "agent_0A1B2C3D4E5F",
+                    "appId": "app_FFFFFFFFFFFF",
+                    "token": "token one",
+                    "expiresAt": "2026-12-01T12:05:00.000Z",
+                    "renewAt": "2026-12-01T12:04:00.000Z",
+                    "name": "asyx-agt-0123-0A1B2C3D4E5F",
+                    "slug": null,
+                    "door": "https://orders.example"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "refusal": {
+              "code": "bad_answer",
+              "words": "Asyx gave an answer that does not fit the request. Try again."
+            },
+            "asked": [
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/.well-known/asyx-app"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "the app answers that the page is elsewhere: that is the answer, and nothing goes there",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "visit": {
+          "id": "agent_0A1B2C3D4E5F",
+          "url": "https://orders.example/orders"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "app": {
+            "card": {
+              "status": 200,
+              "json": {
+                "app": "app_0A1B2C3D4E5F",
+                "address": "https://orders.example"
+              }
+            },
+            "answer": {
+              "status": 302,
+              "location": "https://evil.example/",
+              "text": ""
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": true,
+                    "agentId": "agent_0A1B2C3D4E5F",
+                    "appId": "app_0A1B2C3D4E5F",
+                    "token": "token one",
+                    "expiresAt": "2026-12-01T12:05:00.000Z",
+                    "renewAt": "2026-12-01T12:04:00.000Z",
+                    "name": "asyx-agt-0123-0A1B2C3D4E5F",
+                    "slug": null,
+                    "door": "https://orders.example"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "status": 302,
+              "body": ""
+            },
+            "asked": [
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/.well-known/asyx-app"
+              },
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/orders",
+                "authorization": "Bearer token one"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "an address that is none is a wrong call, and nothing goes out: http to another computer",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "visit": {
+          "id": "agent_0A1B2C3D4E5F",
+          "url": "http://orders.example/orders"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "app": {
+            "card": {
+              "status": 200,
+              "json": {
+                "app": "app_0A1B2C3D4E5F",
+                "address": "https://orders.example"
+              }
+            },
+            "answer": {
+              "status": 200,
+              "text": "welcome"
+            }
+          },
+          "connections": [],
+          "expect": {
+            "missing": "url",
+            "asked": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "an address that is none is a wrong call, and nothing goes out: a user name in it",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "visit": {
+          "id": "agent_0A1B2C3D4E5F",
+          "url": "https://owner@example.com/orders"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "app": {
+            "card": {
+              "status": 200,
+              "json": {
+                "app": "app_0A1B2C3D4E5F",
+                "address": "https://orders.example"
+              }
+            },
+            "answer": {
+              "status": 200,
+              "text": "welcome"
+            }
+          },
+          "connections": [],
+          "expect": {
+            "missing": "url",
+            "asked": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "an address that is none is a wrong call, and nothing goes out: another scheme",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "visit": {
+          "id": "agent_0A1B2C3D4E5F",
+          "url": "ftp://orders.example/orders"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "app": {
+            "card": {
+              "status": 200,
+              "json": {
+                "app": "app_0A1B2C3D4E5F",
+                "address": "https://orders.example"
+              }
+            },
+            "answer": {
+              "status": 200,
+              "text": "welcome"
+            }
+          },
+          "connections": [],
+          "expect": {
+            "missing": "url",
+            "asked": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "an address that is none is a wrong call, and nothing goes out: nothing",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "visit": {
+          "id": "agent_0A1B2C3D4E5F",
+          "url": ""
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "app": {
+            "card": {
+              "status": 200,
+              "json": {
+                "app": "app_0A1B2C3D4E5F",
+                "address": "https://orders.example"
+              }
+            },
+            "answer": {
+              "status": 200,
+              "text": "welcome"
+            }
+          },
+          "connections": [],
+          "expect": {
+            "missing": "url",
+            "asked": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "the token is held for that address until its time to ask again, and the card is read again with a new one",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "visit": {
+          "id": "agent_0A1B2C3D4E5F",
+          "url": "https://orders.example/orders"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "app": {
+            "card": {
+              "status": 200,
+              "json": {
+                "app": "app_0A1B2C3D4E5F",
+                "address": "https://orders.example"
+              }
+            },
+            "answer": {
+              "status": 200,
+              "text": "welcome"
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": true,
+                    "agentId": "agent_0A1B2C3D4E5F",
+                    "appId": "app_0A1B2C3D4E5F",
+                    "token": "token one",
+                    "expiresAt": "2026-12-01T12:05:00.000Z",
+                    "renewAt": "2026-12-01T12:04:00.000Z",
+                    "name": "asyx-agt-0123-0A1B2C3D4E5F",
+                    "slug": null,
+                    "door": "https://orders.example"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "status": 200,
+              "body": "welcome"
+            },
+            "asked": [
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/.well-known/asyx-app"
+              },
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/orders",
+                "authorization": "Bearer token one"
+              }
+            ]
+          }
+        },
+        {
+          "after": 200,
+          "app": {
+            "card": {
+              "status": 200,
+              "json": {
+                "app": "app_0A1B2C3D4E5F",
+                "address": "https://orders.example"
+              }
+            },
+            "answer": {
+              "status": 200,
+              "text": "welcome"
+            }
+          },
+          "connections": [],
+          "expect": {
+            "result": {
+              "status": 200,
+              "body": "welcome"
+            },
+            "asked": [
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/orders",
+                "authorization": "Bearer token one"
+              }
+            ]
+          }
+        },
+        {
+          "after": 240,
+          "app": {
+            "card": {
+              "status": 200,
+              "json": {
+                "app": "app_0A1B2C3D4E5F",
+                "address": "https://orders.example"
+              }
+            },
+            "answer": {
+              "status": 200,
+              "text": "welcome"
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": true,
+                    "agentId": "agent_0A1B2C3D4E5F",
+                    "appId": "app_0A1B2C3D4E5F",
+                    "token": "token two",
+                    "expiresAt": "2026-12-01T12:09:00.000Z",
+                    "renewAt": "2026-12-01T12:08:00.000Z",
+                    "name": "asyx-agt-0123-0A1B2C3D4E5F",
+                    "slug": null,
+                    "door": "https://orders.example"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "status": 200,
+              "body": "welcome"
+            },
+            "asked": [
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/.well-known/asyx-app"
+              },
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/orders",
+                "authorization": "Bearer token two"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "an app that does not take the token: that is the answer, and the next call asks for a new one",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "visit": {
+          "id": "agent_0A1B2C3D4E5F",
+          "url": "https://orders.example/orders"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "app": {
+            "card": {
+              "status": 200,
+              "json": {
+                "app": "app_0A1B2C3D4E5F",
+                "address": "https://orders.example"
+              }
+            },
+            "answer": {
+              "status": 401,
+              "text": "no"
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": true,
+                    "agentId": "agent_0A1B2C3D4E5F",
+                    "appId": "app_0A1B2C3D4E5F",
+                    "token": "token one",
+                    "expiresAt": "2026-12-01T12:05:00.000Z",
+                    "renewAt": "2026-12-01T12:04:00.000Z",
+                    "name": "asyx-agt-0123-0A1B2C3D4E5F",
+                    "slug": null,
+                    "door": "https://orders.example"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "status": 401,
+              "body": "no"
+            },
+            "asked": [
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/.well-known/asyx-app"
+              },
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/orders",
+                "authorization": "Bearer token one"
+              }
+            ]
+          }
+        },
+        {
+          "after": 1,
+          "app": {
+            "card": {
+              "status": 200,
+              "json": {
+                "app": "app_0A1B2C3D4E5F",
+                "address": "https://orders.example"
+              }
+            },
+            "answer": {
+              "status": 200,
+              "text": "welcome"
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": true,
+                    "agentId": "agent_0A1B2C3D4E5F",
+                    "appId": "app_0A1B2C3D4E5F",
+                    "token": "token two",
+                    "expiresAt": "2026-12-01T12:05:01.000Z",
+                    "renewAt": "2026-12-01T12:04:01.000Z",
+                    "name": "asyx-agt-0123-0A1B2C3D4E5F",
+                    "slug": null,
+                    "door": "https://orders.example"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "status": 200,
+              "body": "welcome"
+            },
+            "asked": [
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/.well-known/asyx-app"
+              },
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/orders",
+                "authorization": "Bearer token two"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "another address of the same app has a token of its own",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "visit": {
+          "id": "agent_0A1B2C3D4E5F",
+          "url": "https://orders.example/orders"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "app": {
+            "card": {
+              "status": 200,
+              "json": {
+                "app": "app_0A1B2C3D4E5F",
+                "address": "https://orders.example"
+              }
+            },
+            "answer": {
+              "status": 200,
+              "text": "welcome"
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": true,
+                    "agentId": "agent_0A1B2C3D4E5F",
+                    "appId": "app_0A1B2C3D4E5F",
+                    "token": "token one",
+                    "expiresAt": "2026-12-01T12:05:00.000Z",
+                    "renewAt": "2026-12-01T12:04:00.000Z",
+                    "name": "asyx-agt-0123-0A1B2C3D4E5F",
+                    "slug": null,
+                    "door": "https://orders.example"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "status": 200,
+              "body": "welcome"
+            },
+            "asked": [
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/.well-known/asyx-app"
+              },
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/orders",
+                "authorization": "Bearer token one"
+              }
+            ]
+          }
+        },
+        {
+          "after": 1,
+          "call": {
+            "visit": {
+              "id": "agent_0A1B2C3D4E5F",
+              "url": "https://orders.example:8443/orders"
+            }
+          },
+          "app": {
+            "card": {
+              "status": 200,
+              "json": {
+                "app": "app_0A1B2C3D4E5F",
+                "address": "https://orders.example:8443"
+              }
+            },
+            "answer": {
+              "status": 200,
+              "text": "welcome"
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": true,
+                    "agentId": "agent_0A1B2C3D4E5F",
+                    "appId": "app_0A1B2C3D4E5F",
+                    "token": "token two",
+                    "expiresAt": "2026-12-01T12:05:01.000Z",
+                    "renewAt": "2026-12-01T12:04:01.000Z",
+                    "name": "asyx-agt-0123-0A1B2C3D4E5F",
+                    "slug": null,
+                    "door": "https://orders.example:8443"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "status": 200,
+              "body": "welcome"
+            },
+            "sent": [
+              {
+                "topic": "asyx/agents/clients/agent_0A1B2C3D4E5F/cmd/identity/token",
+                "message": {
+                  "type": "identity_token",
+                  "v": 1,
+                  "app": "app_0A1B2C3D4E5F",
+                  "door": "https://orders.example:8443"
+                }
+              }
+            ],
+            "asked": [
+              {
+                "method": "GET",
+                "address": "https://orders.example:8443",
+                "path": "/.well-known/asyx-app"
+              },
+              {
+                "method": "GET",
+                "address": "https://orders.example:8443",
+                "path": "/orders",
+                "authorization": "Bearer token two"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "the token of the agent's own app and that of a visit are held apart",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "visit": {
+          "id": "agent_0A1B2C3D4E5F",
+          "url": "https://orders.example/orders"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "call": {
+            "agent_token": {
+              "id": "agent_0A1B2C3D4E5F"
+            }
+          },
+          "app": {
+            "card": {
+              "status": 200,
+              "json": {
+                "app": "app_0A1B2C3D4E5F",
+                "address": "https://orders.example"
+              }
+            },
+            "answer": {
+              "status": 200,
+              "text": "welcome"
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": true,
+                    "agentId": "agent_0A1B2C3D4E5F",
+                    "appId": "app_BBBBBBBBBBBB",
+                    "token": "token of its own app",
+                    "expiresAt": "2026-12-02T00:00:00.000Z",
+                    "renewAt": "2026-12-01T18:00:00.000Z"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "agentId": "agent_0A1B2C3D4E5F",
+              "appId": "app_BBBBBBBBBBBB",
+              "token": "token of its own app",
+              "expiresAt": "2026-12-02T00:00:00.000Z",
+              "renewAt": "2026-12-01T18:00:00.000Z"
+            },
+            "asked": []
+          }
+        },
+        {
+          "after": 1,
+          "app": {
+            "card": {
+              "status": 200,
+              "json": {
+                "app": "app_0A1B2C3D4E5F",
+                "address": "https://orders.example"
+              }
+            },
+            "answer": {
+              "status": 200,
+              "text": "welcome"
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": true,
+                    "agentId": "agent_0A1B2C3D4E5F",
+                    "appId": "app_0A1B2C3D4E5F",
+                    "token": "token one",
+                    "expiresAt": "2026-12-01T12:05:00.000Z",
+                    "renewAt": "2026-12-01T12:04:00.000Z",
+                    "name": "asyx-agt-0123-0A1B2C3D4E5F",
+                    "slug": null,
+                    "door": "https://orders.example"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "status": 200,
+              "body": "welcome"
+            },
+            "asked": [
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/.well-known/asyx-app"
+              },
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/orders",
+                "authorization": "Bearer token one"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Asyx cannot be reached: the token that is held counts until it ends",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "visit": {
+          "id": "agent_0A1B2C3D4E5F",
+          "url": "https://orders.example/orders"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "app": {
+            "card": {
+              "status": 200,
+              "json": {
+                "app": "app_0A1B2C3D4E5F",
+                "address": "https://orders.example"
+              }
+            },
+            "answer": {
+              "status": 200,
+              "text": "welcome"
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": true,
+                    "agentId": "agent_0A1B2C3D4E5F",
+                    "appId": "app_0A1B2C3D4E5F",
+                    "token": "token one",
+                    "expiresAt": "2026-12-01T12:05:00.000Z",
+                    "renewAt": "2026-12-01T12:04:00.000Z",
+                    "name": "asyx-agt-0123-0A1B2C3D4E5F",
+                    "slug": null,
+                    "door": "https://orders.example"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "status": 200,
+              "body": "welcome"
+            },
+            "asked": [
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/.well-known/asyx-app"
+              },
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/orders",
+                "authorization": "Bearer token one"
+              }
+            ]
+          }
+        },
+        {
+          "after": 250,
+          "app": {
+            "card": {
+              "status": 200,
+              "json": {
+                "app": "app_0A1B2C3D4E5F",
+                "address": "https://orders.example"
+              }
+            },
+            "answer": {
+              "status": 200,
+              "text": "welcome"
+            }
+          },
+          "connections": [
+            {
+              "at": "reach",
+              "does": "nobody listens"
+            }
+          ],
+          "expect": {
+            "result": {
+              "status": 200,
+              "body": "welcome"
+            },
+            "asked": [
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/.well-known/asyx-app"
+              },
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/orders",
+                "authorization": "Bearer token one"
+              }
+            ]
+          }
+        },
+        {
+          "after": 300,
+          "app": {
+            "card": {
+              "status": 200,
+              "json": {
+                "app": "app_0A1B2C3D4E5F",
+                "address": "https://orders.example"
+              }
+            },
+            "answer": {
+              "status": 200,
+              "text": "welcome"
+            }
+          },
+          "connections": [
+            {
+              "at": "reach",
+              "does": "nobody listens"
+            }
+          ],
+          "expect": {
+            "refusal": {
+              "code": "unreachable",
+              "words": "Asyx cannot be reached. Check the network connection and try again."
+            },
+            "asked": [
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/.well-known/asyx-app"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "calls at the same moment share the card and the question",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "agent",
+      "call": {
+        "visit": {
+          "id": "agent_0A1B2C3D4E5F",
+          "url": "https://orders.example/orders"
+        }
+      },
+      "steps": [
+        {
+          "after": 0,
+          "callsAtOnce": 3,
+          "app": {
+            "card": {
+              "status": 200,
+              "json": {
+                "app": "app_0A1B2C3D4E5F",
+                "address": "https://orders.example"
+              }
+            },
+            "answer": {
+              "status": 200,
+              "text": "welcome"
+            }
+          },
+          "connections": [
+            {
+              "answers": [
+                {
+                  "to": "this request",
+                  "data": {
+                    "op": "agent_token",
+                    "ok": true,
+                    "agentId": "agent_0A1B2C3D4E5F",
+                    "appId": "app_0A1B2C3D4E5F",
+                    "token": "token one",
+                    "expiresAt": "2026-12-01T12:05:00.000Z",
+                    "renewAt": "2026-12-01T12:04:00.000Z",
+                    "name": "asyx-agt-0123-0A1B2C3D4E5F",
+                    "slug": null,
+                    "door": "https://orders.example"
+                  }
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "result": {
+              "status": 200,
+              "body": "welcome"
+            },
+            "mostOpen": 1,
+            "asked": [
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/.well-known/asyx-app"
+              },
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/orders",
+                "authorization": "Bearer token one"
+              },
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/orders",
+                "authorization": "Bearer token one"
+              },
+              {
+                "method": "GET",
+                "address": "https://orders.example",
+                "path": "/orders",
+                "authorization": "Bearer token one"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

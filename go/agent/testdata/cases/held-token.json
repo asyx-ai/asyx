@@ -456,7 +456,7 @@
                     "op": "agent_token",
                     "ok": false,
                     "error": "no_onty",
-                    "message": "This agent belongs to no Onty, so there is no token for it."
+                    "message": "This is an independent agent and belongs to no app. To get a token, name the app it is for and the address of that app."
                   }
                 }
               ]
@@ -466,7 +466,7 @@
             "refusal": {
               "code": "refused",
               "reason": "no_onty",
-              "words": "This agent belongs to no Onty, so there is no token for it."
+              "words": "This is an independent agent and belongs to no app. To get a token, name the app it is for and the address of that app."
             }
           }
         },
@@ -790,7 +790,7 @@
           "expect": {
             "refusal": {
               "code": "agent_stopped",
-              "words": "Asyx does not accept this agent's certificate now. The agent is paused or was removed, its Onty was removed, Agents are off for this computer, or the computer was removed. Open the page Agents in the Asyx console to see which."
+              "words": "Asyx does not accept this agent's certificate now. The agent is paused or was removed, its app was removed, Agents are off for this computer, or the computer was removed. Open the page Agents in the Asyx console to see which."
             }
           }
         },

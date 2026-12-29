@@ -1,0 +1,739 @@
+{
+  "about": "What an app's address is, and its one form: two addresses are the same when their forms are the same, letter for letter.",
+  "cases": [
+    {
+      "name": "an address as it is written",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "https://orders.example"
+        }
+      },
+      "expect": {
+        "result": {
+          "address": "https://orders.example"
+        }
+      }
+    },
+    {
+      "name": "one slash at its end is the same address",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "https://orders.example/"
+        }
+      },
+      "expect": {
+        "result": {
+          "address": "https://orders.example"
+        }
+      }
+    },
+    {
+      "name": "a path, a query and a fragment are not part of it",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "https://orders.example/a/b?c=https://x.example#d"
+        }
+      },
+      "expect": {
+        "result": {
+          "address": "https://orders.example"
+        }
+      }
+    },
+    {
+      "name": "a query with no path before it",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "https://orders.example?c=d"
+        }
+      },
+      "expect": {
+        "result": {
+          "address": "https://orders.example"
+        }
+      }
+    },
+    {
+      "name": "large and small letters are the same in the scheme and the host",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "HTTPS://Orders.EXAMPLE/A"
+        }
+      },
+      "expect": {
+        "result": {
+          "address": "https://orders.example"
+        }
+      }
+    },
+    {
+      "name": "the usual port of https is left out",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "https://orders.example:443"
+        }
+      },
+      "expect": {
+        "result": {
+          "address": "https://orders.example"
+        }
+      }
+    },
+    {
+      "name": "another port is part of it",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "https://orders.example:8443/a"
+        }
+      },
+      "expect": {
+        "result": {
+          "address": "https://orders.example:8443"
+        }
+      }
+    },
+    {
+      "name": "port 80 is not the usual one of https",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "https://orders.example:80"
+        }
+      },
+      "expect": {
+        "result": {
+          "address": "https://orders.example:80"
+        }
+      }
+    },
+    {
+      "name": "the highest port",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "https://orders.example:65535"
+        }
+      },
+      "expect": {
+        "result": {
+          "address": "https://orders.example:65535"
+        }
+      }
+    },
+    {
+      "name": "a tunnel address",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "https://yourname.tunnel.asyx.ai/"
+        }
+      },
+      "expect": {
+        "result": {
+          "address": "https://yourname.tunnel.asyx.ai"
+        }
+      }
+    },
+    {
+      "name": "a name in its xn-- form",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "https://xn--bcher-kva.example"
+        }
+      },
+      "expect": {
+        "result": {
+          "address": "https://xn--bcher-kva.example"
+        }
+      }
+    },
+    {
+      "name": "an underscore in a part before the last",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "https://a_b.example"
+        }
+      },
+      "expect": {
+        "result": {
+          "address": "https://a_b.example"
+        }
+      }
+    },
+    {
+      "name": "http on this computer: localhost",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "http://localhost:3000/a"
+        }
+      },
+      "expect": {
+        "result": {
+          "address": "http://localhost:3000"
+        }
+      }
+    },
+    {
+      "name": "http on this computer: the usual port of http is left out",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "http://localhost:80"
+        }
+      },
+      "expect": {
+        "result": {
+          "address": "http://localhost"
+        }
+      }
+    },
+    {
+      "name": "http on this computer: port 443 is not the usual one of http",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "http://localhost:443"
+        }
+      },
+      "expect": {
+        "result": {
+          "address": "http://localhost:443"
+        }
+      }
+    },
+    {
+      "name": "http on this computer: a name under localhost",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "HTTP://Orders.LocalHost:3000"
+        }
+      },
+      "expect": {
+        "result": {
+          "address": "http://orders.localhost:3000"
+        }
+      }
+    },
+    {
+      "name": "http on this computer: 127.0.0.1, which is another address than localhost",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "http://127.0.0.1:3000"
+        }
+      },
+      "expect": {
+        "result": {
+          "address": "http://127.0.0.1:3000"
+        }
+      }
+    },
+    {
+      "name": "http on this computer: [::1]",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "http://[::1]:3000/"
+        }
+      },
+      "expect": {
+        "result": {
+          "address": "http://[::1]:3000"
+        }
+      }
+    },
+    {
+      "name": "https on this computer",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "https://localhost:3000"
+        }
+      },
+      "expect": {
+        "result": {
+          "address": "https://localhost:3000"
+        }
+      }
+    },
+    {
+      "name": "http to another computer",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "http://orders.example"
+        }
+      },
+      "expect": {
+        "missing": "address"
+      }
+    },
+    {
+      "name": "http to a name that only begins with localhost",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "http://localhost.example"
+        }
+      },
+      "expect": {
+        "missing": "address"
+      }
+    },
+    {
+      "name": "http to a name that only ends with localhost",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "http://notlocalhost"
+        }
+      },
+      "expect": {
+        "missing": "address"
+      }
+    },
+    {
+      "name": "http to 0.0.0.0",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "http://0.0.0.0:3000"
+        }
+      },
+      "expect": {
+        "missing": "address"
+      }
+    },
+    {
+      "name": "another scheme",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "ftp://orders.example"
+        }
+      },
+      "expect": {
+        "missing": "address"
+      }
+    },
+    {
+      "name": "a web socket",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "wss://orders.example"
+        }
+      },
+      "expect": {
+        "missing": "address"
+      }
+    },
+    {
+      "name": "no scheme",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "orders.example"
+        }
+      },
+      "expect": {
+        "missing": "address"
+      }
+    },
+    {
+      "name": "a scheme alone",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "https://"
+        }
+      },
+      "expect": {
+        "missing": "address"
+      }
+    },
+    {
+      "name": "one slash after the scheme",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "https:/orders.example"
+        }
+      },
+      "expect": {
+        "missing": "address"
+      }
+    },
+    {
+      "name": "three slashes",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "https:///orders.example"
+        }
+      },
+      "expect": {
+        "missing": "address"
+      }
+    },
+    {
+      "name": "nothing",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": ""
+        }
+      },
+      "expect": {
+        "missing": "address"
+      }
+    },
+    {
+      "name": "a user name before the host",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "https://asyx.ai@localhost"
+        }
+      },
+      "expect": {
+        "missing": "address"
+      }
+    },
+    {
+      "name": "a user name and a password",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "https://a:b@localhost"
+        }
+      },
+      "expect": {
+        "missing": "address"
+      }
+    },
+    {
+      "name": "a backslash, which some programs read as a slash",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "https://orders.example\\@evil.example"
+        }
+      },
+      "expect": {
+        "missing": "address"
+      }
+    },
+    {
+      "name": "a backslash in the path",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "https://orders.example/a\\b"
+        }
+      },
+      "expect": {
+        "missing": "address"
+      }
+    },
+    {
+      "name": "a space before it",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": " https://orders.example"
+        }
+      },
+      "expect": {
+        "missing": "address"
+      }
+    },
+    {
+      "name": "a space in it",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "https://orders .example"
+        }
+      },
+      "expect": {
+        "missing": "address"
+      }
+    },
+    {
+      "name": "a line feed after it",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "https://orders.example\n"
+        }
+      },
+      "expect": {
+        "missing": "address"
+      }
+    },
+    {
+      "name": "a tab in it",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "https://orders\t.example"
+        }
+      },
+      "expect": {
+        "missing": "address"
+      }
+    },
+    {
+      "name": "a letter that is not ASCII",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "https://bücher.example"
+        }
+      },
+      "expect": {
+        "missing": "address"
+      }
+    },
+    {
+      "name": "a sign that looks like the letter K",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "https://King.example"
+        }
+      },
+      "expect": {
+        "missing": "address"
+      }
+    },
+    {
+      "name": "a percent sign in the host",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "https://orders%2eexample"
+        }
+      },
+      "expect": {
+        "missing": "address"
+      }
+    },
+    {
+      "name": "a full stop at the end of the host",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "https://orders.example."
+        }
+      },
+      "expect": {
+        "missing": "address"
+      }
+    },
+    {
+      "name": "an empty part in the host",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "https://orders..example"
+        }
+      },
+      "expect": {
+        "missing": "address"
+      }
+    },
+    {
+      "name": "a hyphen at the start of a part",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "https://-orders.example"
+        }
+      },
+      "expect": {
+        "missing": "address"
+      }
+    },
+    {
+      "name": "a hyphen at the end of the last part",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "https://orders.example-"
+        }
+      },
+      "expect": {
+        "missing": "address"
+      }
+    },
+    {
+      "name": "a part of 64 characters",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example"
+        }
+      },
+      "expect": {
+        "missing": "address"
+      }
+    },
+    {
+      "name": "a host of 254 characters",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "https://a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.examples"
+        }
+      },
+      "expect": {
+        "missing": "address"
+      }
+    },
+    {
+      "name": "a port of nothing",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "https://orders.example:"
+        }
+      },
+      "expect": {
+        "missing": "address"
+      }
+    },
+    {
+      "name": "port 0",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "https://orders.example:0"
+        }
+      },
+      "expect": {
+        "missing": "address"
+      }
+    },
+    {
+      "name": "a port with a zero before it",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "https://orders.example:0443"
+        }
+      },
+      "expect": {
+        "missing": "address"
+      }
+    },
+    {
+      "name": "a port that is too high",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "https://orders.example:65536"
+        }
+      },
+      "expect": {
+        "missing": "address"
+      }
+    },
+    {
+      "name": "a port that is no number",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "https://orders.example:https"
+        }
+      },
+      "expect": {
+        "missing": "address"
+      }
+    },
+    {
+      "name": "a number for a host, which some programs read as an IPv4 address",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "https://2130706433"
+        }
+      },
+      "expect": {
+        "missing": "address"
+      }
+    },
+    {
+      "name": "an IPv4 address in another form",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "https://127.1"
+        }
+      },
+      "expect": {
+        "missing": "address"
+      }
+    },
+    {
+      "name": "an IPv4 address in hexadecimal",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "https://0x7f.0.0.1"
+        }
+      },
+      "expect": {
+        "missing": "address"
+      }
+    },
+    {
+      "name": "another IPv6 address",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "https://[2001:db8::1]"
+        }
+      },
+      "expect": {
+        "missing": "address"
+      }
+    },
+    {
+      "name": "this computer in another form of IPv6",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "http://[0:0:0:0:0:0:0:1]"
+        }
+      },
+      "expect": {
+        "missing": "address"
+      }
+    },
+    {
+      "name": "longer than 2,048 characters",
+      "time": "2026-12-01T12:00:00.000Z",
+      "call": {
+        "address": {
+          "address": "https://orders.example/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      },
+      "expect": {
+        "missing": "address"
+      }
+    }
+  ]
+}

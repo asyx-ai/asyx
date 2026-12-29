@@ -1,0 +1,770 @@
+{
+  "about": "The check of a token by the app that an agent visits: the app gives its own id and its own address, or no address when it has named none. keys: the numbers of the keys that are published, from keys.json.",
+  "cases": [
+    {
+      "name": "a visit of an independent agent of another account: who it is, and nothing more",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2",
+        "key-3"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0zIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsImRvb3IiOiJodHRwczovL29yZGVycy5leGFtcGxlIiwic3ViIjoiYWdlbnRfMEExQjJDM0Q0RTVGIiwidXNlIjoiYWdlbnQiLCJhY2NvdW50IjoiYWNjb3VudC0xIiwiY29tcHV0ZXIiOiJjbGlfMDEyMzQ1Njc4OUFCIiwibmFtZSI6ImFzeXgtYWd0LTAxMjMtMEExQjJDM0Q0RTVGIiwic2FtZV9hY2NvdW50IjpmYWxzZSwiY25mIjp7Imp3ayI6eyJrdHkiOiJFQyIsImNydiI6IlAtMjU2IiwieCI6IlJLRjFmMkZHY0c5Q1pZX0F3WTk0RXpoYjJQUUtQcDdyQWF3SkVYeW9ZSlkiLCJ5IjoiRlF4aFVPNGpQUEdDZlNCMUlhUWFUOUxXOUVib3VJVGFiSjdRQkh5LUZ6RSJ9fSwiaWF0IjoxNzk2MTI2NDAwLCJleHAiOjE3OTYxMjY3MDAsImp0aSI6InZpc2l0LTEifQ.mIdURcs4cU5dCUfwuqHYfNfq6tVwV2LUhrMRhkX3Mb0fs1rPGY1HPt0-QpU0kxjfsQf_lphfePFl9X0TvvkWqXSK1d9QGtn4LoeEFp4Gom3p-BUdd6KV5RcSjPI1cz1aLZzXq4vUyryxx9LPLIEHSzJVl5ujjpUwKa-WgPGekaNadcmI3L_Hk1iLN8xRPwqiojrBB5wIUFoYLw9kEr5csZRujp_-k-4W81uiyAEqQtdgOHGi9UQFCuBub_zyjpBkF8j03RSBenpg7zOMHIJ1IxPpwi9tJ9BE5a6itqR4blovPLvRr2EpLG5YRPBYAOemdFGjaV5_RDV_dnq5hTWO-g",
+          "appId": "app_0A1B2C3D4E5F",
+          "address": "https://orders.example"
+        }
+      },
+      "expect": {
+        "result": {
+          "agentId": "agent_0A1B2C3D4E5F",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "computerId": "cli_0123456789AB",
+          "name": "asyx-agt-0123-0A1B2C3D4E5F"
+        }
+      }
+    },
+    {
+      "name": "a visit of an agent of another app of the same account: its home, its slug and that the account is the same",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2",
+        "key-3"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0zIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsImRvb3IiOiJodHRwczovL29yZGVycy5leGFtcGxlIiwic3ViIjoiYWdlbnRfMEExQjJDM0Q0RTVGIiwidXNlIjoiYWdlbnQiLCJhY2NvdW50IjoiYWNjb3VudC0xIiwiY29tcHV0ZXIiOiJjbGlfMDEyMzQ1Njc4OUFCIiwibmFtZSI6ImFzeXgtYWd0LTAxMjMtMEExQjJDM0Q0RTVGIiwic2FtZV9hY2NvdW50Ijp0cnVlLCJjbmYiOnsiandrIjp7Imt0eSI6IkVDIiwiY3J2IjoiUC0yNTYiLCJ4IjoiUktGMWYyRkdjRzlDWllfQXdZOTRFemhiMlBRS1BwN3JBYXdKRVh5b1lKWSIsInkiOiJGUXhoVU80alBQR0NmU0IxSWFRYVQ5TFc5RWJvdUlUYWJKN1FCSHktRnpFIn19LCJpYXQiOjE3OTYxMjY0MDAsImV4cCI6MTc5NjEyNjcwMCwianRpIjoidmlzaXQtMSIsImhvbWUiOiJhcHBfQkJCQkJCQkJCQkJCIiwic2x1ZyI6IndyaXRlciJ9.oiMldx-xNkezCoQumFLHkDy3vKTjX4mz1Bq0TlBr2rRmYJGIyxuG7i57mUjIw557gUzKjrWcczXFNpg7BktfubHevUHSPafgJYvciSrD4lXgBLi66Vf05-OdSxEYlMdKz22JYknJsL-GY_WlM8XBa8nn70qvy05hV4LVPp0ybuW1N6Yjjh4OSw3M7APb-bjrBNIyFyTdNiWhuXHucNZpUrpYfgtEiMWlg5OKvgJfuU5V9Y0LMpi5oGJdlNV6vW8WvXSHSYitgEfeEPhfZ7Lt5lo-rrHNjSXDn_n90WDRja6bITEabi_xV34iq_eCQSru5ysj3r6UmmhUylxMIIY4kQ",
+          "appId": "app_0A1B2C3D4E5F",
+          "address": "https://orders.example"
+        }
+      },
+      "expect": {
+        "result": {
+          "agentId": "agent_0A1B2C3D4E5F",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "computerId": "cli_0123456789AB",
+          "name": "asyx-agt-0123-0A1B2C3D4E5F",
+          "home": "app_BBBBBBBBBBBB",
+          "slug": "writer",
+          "sameAccount": true
+        }
+      }
+    },
+    {
+      "name": "the app's address written in another way is the same address",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2",
+        "key-3"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0zIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsImRvb3IiOiJodHRwczovL29yZGVycy5leGFtcGxlIiwic3ViIjoiYWdlbnRfMEExQjJDM0Q0RTVGIiwidXNlIjoiYWdlbnQiLCJhY2NvdW50IjoiYWNjb3VudC0xIiwiY29tcHV0ZXIiOiJjbGlfMDEyMzQ1Njc4OUFCIiwibmFtZSI6ImFzeXgtYWd0LTAxMjMtMEExQjJDM0Q0RTVGIiwic2FtZV9hY2NvdW50IjpmYWxzZSwiY25mIjp7Imp3ayI6eyJrdHkiOiJFQyIsImNydiI6IlAtMjU2IiwieCI6IlJLRjFmMkZHY0c5Q1pZX0F3WTk0RXpoYjJQUUtQcDdyQWF3SkVYeW9ZSlkiLCJ5IjoiRlF4aFVPNGpQUEdDZlNCMUlhUWFUOUxXOUVib3VJVGFiSjdRQkh5LUZ6RSJ9fSwiaWF0IjoxNzk2MTI2NDAwLCJleHAiOjE3OTYxMjY3MDAsImp0aSI6InZpc2l0LTEifQ.mIdURcs4cU5dCUfwuqHYfNfq6tVwV2LUhrMRhkX3Mb0fs1rPGY1HPt0-QpU0kxjfsQf_lphfePFl9X0TvvkWqXSK1d9QGtn4LoeEFp4Gom3p-BUdd6KV5RcSjPI1cz1aLZzXq4vUyryxx9LPLIEHSzJVl5ujjpUwKa-WgPGekaNadcmI3L_Hk1iLN8xRPwqiojrBB5wIUFoYLw9kEr5csZRujp_-k-4W81uiyAEqQtdgOHGi9UQFCuBub_zyjpBkF8j03RSBenpg7zOMHIJ1IxPpwi9tJ9BE5a6itqR4blovPLvRr2EpLG5YRPBYAOemdFGjaV5_RDV_dnq5hTWO-g",
+          "appId": "app_0A1B2C3D4E5F",
+          "address": "HTTPS://Orders.Example:443/"
+        }
+      },
+      "expect": {
+        "result": {
+          "agentId": "agent_0A1B2C3D4E5F",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "computerId": "cli_0123456789AB",
+          "name": "asyx-agt-0123-0A1B2C3D4E5F"
+        }
+      }
+    },
+    {
+      "name": "a token for another address: a false site that showed the id of this app",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2",
+        "key-3"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0zIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsImRvb3IiOiJodHRwczovL2V2aWwuZXhhbXBsZSIsInN1YiI6ImFnZW50XzBBMUIyQzNENEU1RiIsInVzZSI6ImFnZW50IiwiYWNjb3VudCI6ImFjY291bnQtMSIsImNvbXB1dGVyIjoiY2xpXzAxMjM0NTY3ODlBQiIsIm5hbWUiOiJhc3l4LWFndC0wMTIzLTBBMUIyQzNENEU1RiIsInNhbWVfYWNjb3VudCI6ZmFsc2UsImNuZiI6eyJqd2siOnsia3R5IjoiRUMiLCJjcnYiOiJQLTI1NiIsIngiOiJSS0YxZjJGR2NHOUNaWV9Bd1k5NEV6aGIyUFFLUHA3ckFhd0pFWHlvWUpZIiwieSI6IkZReGhVTzRqUFBHQ2ZTQjFJYVFhVDlMVzlFYm91SVRhYko3UUJIeS1GekUifX0sImlhdCI6MTc5NjEyNjQwMCwiZXhwIjoxNzk2MTI2NzAwLCJqdGkiOiJ2aXNpdC0xIn0.Aagj6Zq_3UCvnSWqBea2tc8rOQdKK_jMDZZIq-6kajWDp9hFRsqbCF94dlFKy3F4ltsko0tmtToECYTiUPEdSQCbf2x4ng9GU9TkQCJZE1Qs31iAEw3gpq3sPclORRkdtTfDpqzYHxzXyLC5_Tgc9UolMEpMTdwmX3hZgmBRaLxmYHeBI6LeGkRoKM6FND0EzteuoFUsEDLCmeitehGbxzjiuPIFjnuzczM2uivDS1-wluius9pJ-a9UEKyPRlMXnA6BLkQ89Uf8P0o3bwFJLp0PZo8oLaFX51jZBf25yGpezUpnt8_uPw4gvJ7oot1w7VuydH80iUkAwz4MxTCPFA",
+          "appId": "app_0A1B2C3D4E5F",
+          "address": "https://orders.example"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "token_refused",
+          "kind": "other_address",
+          "words": "This token is not accepted: for another address."
+        }
+      }
+    },
+    {
+      "name": "a token for another port of the same host",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2",
+        "key-3"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0zIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsImRvb3IiOiJodHRwczovL29yZGVycy5leGFtcGxlOjg0NDMiLCJzdWIiOiJhZ2VudF8wQTFCMkMzRDRFNUYiLCJ1c2UiOiJhZ2VudCIsImFjY291bnQiOiJhY2NvdW50LTEiLCJjb21wdXRlciI6ImNsaV8wMTIzNDU2Nzg5QUIiLCJuYW1lIjoiYXN5eC1hZ3QtMDEyMy0wQTFCMkMzRDRFNUYiLCJzYW1lX2FjY291bnQiOmZhbHNlLCJjbmYiOnsiandrIjp7Imt0eSI6IkVDIiwiY3J2IjoiUC0yNTYiLCJ4IjoiUktGMWYyRkdjRzlDWllfQXdZOTRFemhiMlBRS1BwN3JBYXdKRVh5b1lKWSIsInkiOiJGUXhoVU80alBQR0NmU0IxSWFRYVQ5TFc5RWJvdUlUYWJKN1FCSHktRnpFIn19LCJpYXQiOjE3OTYxMjY0MDAsImV4cCI6MTc5NjEyNjcwMCwianRpIjoidmlzaXQtMSJ9.WinSX9DQuDQPb-FxbigdZUdc69lbtlJHRAHGfqZbWAoPy_mrh_kxqNXa-btnnTa5SaYHTtfBCEpp5GfSarePHOoA0LqftOr9En8JEmZnT-3OgjNfb-BpuT45z5EKEpjy6iIlzLe8NdDMN_cfrxhoIHkbXTK-p1qyE7EGp7mCqPABRPoJ6-x4l_GfVy0tOCxvENr-C07TTrq3-MmuN78CtBes0k46iJO1tJXktZmJGXYT0-JtRUT6BAyi1xIo-pFuDbkiVUW8hsOHLzBplxiG_0V9V40zO26rjglZlamrXTKtV6Ndqh_RMSBGwLiStkl7kMQtsqdVN-jZJ8Q2LltzxA",
+          "appId": "app_0A1B2C3D4E5F",
+          "address": "https://orders.example"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "token_refused",
+          "kind": "other_address",
+          "words": "This token is not accepted: for another address."
+        }
+      }
+    },
+    {
+      "name": "a token for http where the app is at https",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2",
+        "key-3"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0zIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsImRvb3IiOiJodHRwOi8vbG9jYWxob3N0OjMwMDAiLCJzdWIiOiJhZ2VudF8wQTFCMkMzRDRFNUYiLCJ1c2UiOiJhZ2VudCIsImFjY291bnQiOiJhY2NvdW50LTEiLCJjb21wdXRlciI6ImNsaV8wMTIzNDU2Nzg5QUIiLCJuYW1lIjoiYXN5eC1hZ3QtMDEyMy0wQTFCMkMzRDRFNUYiLCJzYW1lX2FjY291bnQiOmZhbHNlLCJjbmYiOnsiandrIjp7Imt0eSI6IkVDIiwiY3J2IjoiUC0yNTYiLCJ4IjoiUktGMWYyRkdjRzlDWllfQXdZOTRFemhiMlBRS1BwN3JBYXdKRVh5b1lKWSIsInkiOiJGUXhoVU80alBQR0NmU0IxSWFRYVQ5TFc5RWJvdUlUYWJKN1FCSHktRnpFIn19LCJpYXQiOjE3OTYxMjY0MDAsImV4cCI6MTc5NjEyNjcwMCwianRpIjoidmlzaXQtMSJ9.AriqMlAGScAI5KfOQusDg7syoUyPWgDRIF8TFlSqM9TrvzbsfCXGUmlm0DTVnhcFu7SCqSsrvXYYgMpqk6V5T0FcQYaLHq7uPVm2vlvlR1eqjW2cbj01YvF-x43v9ugrx7XYIA12dWK4tDK4JkMxj5V_ItaX09zGNlLfJOJ-mjNHfXUYyyEnZt93UgKOXp8Eeh2nHz_ISFMQDKMbxOKpqI0uEbixpNchCBaId4L73KHBf9j8dQ_86W3FJydbR_pal2MdlF0-AMjSU6WKeM_V7-N60TNt84ECgZQVAeKPgqJOYNZeah09oekPPJsLo7JfQBsvjvYN76vVkopwLaMeyQ",
+          "appId": "app_0A1B2C3D4E5F",
+          "address": "https://localhost:3000"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "token_refused",
+          "kind": "other_address",
+          "words": "This token is not accepted: for another address."
+        }
+      }
+    },
+    {
+      "name": "an address in a form that Asyx never writes is another one",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2",
+        "key-3"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0zIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsImRvb3IiOiJodHRwczovL29yZGVycy5leGFtcGxlLyIsInN1YiI6ImFnZW50XzBBMUIyQzNENEU1RiIsInVzZSI6ImFnZW50IiwiYWNjb3VudCI6ImFjY291bnQtMSIsImNvbXB1dGVyIjoiY2xpXzAxMjM0NTY3ODlBQiIsIm5hbWUiOiJhc3l4LWFndC0wMTIzLTBBMUIyQzNENEU1RiIsInNhbWVfYWNjb3VudCI6ZmFsc2UsImNuZiI6eyJqd2siOnsia3R5IjoiRUMiLCJjcnYiOiJQLTI1NiIsIngiOiJSS0YxZjJGR2NHOUNaWV9Bd1k5NEV6aGIyUFFLUHA3ckFhd0pFWHlvWUpZIiwieSI6IkZReGhVTzRqUFBHQ2ZTQjFJYVFhVDlMVzlFYm91SVRhYko3UUJIeS1GekUifX0sImlhdCI6MTc5NjEyNjQwMCwiZXhwIjoxNzk2MTI2NzAwLCJqdGkiOiJ2aXNpdC0xIn0.AMLz-CTnfsrW9vkJyJngS6aXErw6NV63ksMtE28dbgMKVfu-jvD0SBZuto1WIALZ1bYw-CEB2VgM3x3PwxE7FiK6K8pytqqqZn35gZ_OOxfErzN-pUqg0SGIYmnPQbmECbLdXelPjkLg0nfiVPy2hqpPm6CJlfv4POqTIG0TsiWo3O9fZ2FY-i7ftAkFOFKbxxDnhMTvq8Q5zplnt6Ix_8F4O4YtHABbuwpBc9xGI0DKadKwEZ5iVGtJ8r0KsH7Vw4v_c9cjiabAIf9NGat9Ghblr3LuD3Dh5ATccUjFL1DP2xV0PhSomCehg_z6NoD4-xPKxhY7DFzc0W_WkefjuQ",
+          "appId": "app_0A1B2C3D4E5F",
+          "address": "https://orders.example"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "token_refused",
+          "kind": "other_address",
+          "words": "This token is not accepted: for another address."
+        }
+      }
+    },
+    {
+      "name": "a list of addresses that has the app's",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2",
+        "key-3"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0zIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsImRvb3IiOlsiaHR0cHM6Ly9vcmRlcnMuZXhhbXBsZSJdLCJzdWIiOiJhZ2VudF8wQTFCMkMzRDRFNUYiLCJ1c2UiOiJhZ2VudCIsImFjY291bnQiOiJhY2NvdW50LTEiLCJjb21wdXRlciI6ImNsaV8wMTIzNDU2Nzg5QUIiLCJuYW1lIjoiYXN5eC1hZ3QtMDEyMy0wQTFCMkMzRDRFNUYiLCJzYW1lX2FjY291bnQiOmZhbHNlLCJjbmYiOnsiandrIjp7Imt0eSI6IkVDIiwiY3J2IjoiUC0yNTYiLCJ4IjoiUktGMWYyRkdjRzlDWllfQXdZOTRFemhiMlBRS1BwN3JBYXdKRVh5b1lKWSIsInkiOiJGUXhoVU80alBQR0NmU0IxSWFRYVQ5TFc5RWJvdUlUYWJKN1FCSHktRnpFIn19LCJpYXQiOjE3OTYxMjY0MDAsImV4cCI6MTc5NjEyNjcwMCwianRpIjoidmlzaXQtMSJ9.aYpCQ7-5Aop6beSQjafTW30A2DxHndK1_mZjSznfL16kHjv3B3qRbLsWzamNnQTb20IbZnCBl88bzYCfXvzYdSnlxxmRQVERkWEWixv5__nn2I_CKbMJsNy_hsS2cOmzZvt6dchFS_L3eJTqvc3mylhZi2J_f42-VsOHyFRj79DSdMLcQkRDzZZY5LARqFD8pBGaLsjCvflQVpUaLWqTPqyfUiavIBqBdK78oA3SIgP3XfaF-TR3NrtoriCPpOO9AEF91TXWaO2erpeAqCyATxLMuGbQAW5xH2Jq4Pu-f1MkjkZGwtYfL7nWeCs-EfMVzfcgyqN-qgHrG_VkKh2trA",
+          "appId": "app_0A1B2C3D4E5F",
+          "address": "https://orders.example"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "token_refused",
+          "kind": "other_address",
+          "words": "This token is not accepted: for another address."
+        }
+      }
+    },
+    {
+      "name": "a token for another app",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2",
+        "key-3"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0zIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwX0ZGRkZGRkZGRkZGRiIsImRvb3IiOiJodHRwczovL29yZGVycy5leGFtcGxlIiwic3ViIjoiYWdlbnRfMEExQjJDM0Q0RTVGIiwidXNlIjoiYWdlbnQiLCJhY2NvdW50IjoiYWNjb3VudC0xIiwiY29tcHV0ZXIiOiJjbGlfMDEyMzQ1Njc4OUFCIiwibmFtZSI6ImFzeXgtYWd0LTAxMjMtMEExQjJDM0Q0RTVGIiwic2FtZV9hY2NvdW50IjpmYWxzZSwiY25mIjp7Imp3ayI6eyJrdHkiOiJFQyIsImNydiI6IlAtMjU2IiwieCI6IlJLRjFmMkZHY0c5Q1pZX0F3WTk0RXpoYjJQUUtQcDdyQWF3SkVYeW9ZSlkiLCJ5IjoiRlF4aFVPNGpQUEdDZlNCMUlhUWFUOUxXOUVib3VJVGFiSjdRQkh5LUZ6RSJ9fSwiaWF0IjoxNzk2MTI2NDAwLCJleHAiOjE3OTYxMjY3MDAsImp0aSI6InZpc2l0LTEifQ.X9foLvg_ZItNgwYRIv9Gc8e5J9nM4xTxzBH1J3VDuHTTEpTDN1vLB7PGdVMalWFMPMWEB22bnuqBpzJaD69bNCGBzeDRu1GpV6_-aiMNsIbRRNBI33X565PXt7I4MkFDoI6SsqarxFLl5nHTgYZfUpXMTssjVpjW-J5UeBXnKgf-b3AkGDPWNUz5a46bSXRftNZKuZ9HtyO2fieBMGeP8NknAKYyDVNKO85DRQ11SING8rEDmzn_MHLVhHQpA8dMZqmlpscUSfh0MmKZEc5e7Ixstihl4qbgJ9GnxVB8qTL20HsCPUG5uNVtiwAJzJm7Rhh4LN4E0e7brx4iyMI1KQ",
+          "appId": "app_0A1B2C3D4E5F",
+          "address": "https://orders.example"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "token_refused",
+          "kind": "other_onty",
+          "words": "This token is not accepted: for another app."
+        }
+      }
+    },
+    {
+      "name": "another app and another address: the app is said first",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2",
+        "key-3"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0zIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwX0ZGRkZGRkZGRkZGRiIsImRvb3IiOiJodHRwczovL2V2aWwuZXhhbXBsZSIsInN1YiI6ImFnZW50XzBBMUIyQzNENEU1RiIsInVzZSI6ImFnZW50IiwiYWNjb3VudCI6ImFjY291bnQtMSIsImNvbXB1dGVyIjoiY2xpXzAxMjM0NTY3ODlBQiIsIm5hbWUiOiJhc3l4LWFndC0wMTIzLTBBMUIyQzNENEU1RiIsInNhbWVfYWNjb3VudCI6ZmFsc2UsImNuZiI6eyJqd2siOnsia3R5IjoiRUMiLCJjcnYiOiJQLTI1NiIsIngiOiJSS0YxZjJGR2NHOUNaWV9Bd1k5NEV6aGIyUFFLUHA3ckFhd0pFWHlvWUpZIiwieSI6IkZReGhVTzRqUFBHQ2ZTQjFJYVFhVDlMVzlFYm91SVRhYko3UUJIeS1GekUifX0sImlhdCI6MTc5NjEyNjQwMCwiZXhwIjoxNzk2MTI2NzAwLCJqdGkiOiJ2aXNpdC0xIn0.YviMObWYUQjt-B80fETM8c1MxRoH_CsEOVj4eCQoTKDp7Gtbc490Aw5Pu8deXmXMNduKAnB0r-oSiPDAfbOxzirpe5BPq7vbIjlFWDSVzmDJ27n6sW4cqKcTUUHzuIAEFgFUAiEpe_HSNtYfphkHTgE_X8k0NygMd5GcrnaisTa1rJgpnWZd6wtuXacWOHtnV3Zy7Brs27BAqz9-AZBUGvjsr1rWQED1FeE7P1CiPPuCMev0rSsxK11DPgJ7vzQ_v2MgurQ52uhMoWfa1j2DjLii-r_S1VILs9FG3Ru1IsrbaFwptJ0f51k8ix1aIDneBqEX8ccpXHynF7o1ac8WyQ",
+          "appId": "app_0A1B2C3D4E5F",
+          "address": "https://orders.example"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "token_refused",
+          "kind": "other_onty",
+          "words": "This token is not accepted: for another app."
+        }
+      }
+    },
+    {
+      "name": "a token with an address, and the app has named none",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2",
+        "key-3"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0zIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsImRvb3IiOiJodHRwczovL29yZGVycy5leGFtcGxlIiwic3ViIjoiYWdlbnRfMEExQjJDM0Q0RTVGIiwidXNlIjoiYWdlbnQiLCJhY2NvdW50IjoiYWNjb3VudC0xIiwiY29tcHV0ZXIiOiJjbGlfMDEyMzQ1Njc4OUFCIiwibmFtZSI6ImFzeXgtYWd0LTAxMjMtMEExQjJDM0Q0RTVGIiwic2FtZV9hY2NvdW50IjpmYWxzZSwiY25mIjp7Imp3ayI6eyJrdHkiOiJFQyIsImNydiI6IlAtMjU2IiwieCI6IlJLRjFmMkZHY0c5Q1pZX0F3WTk0RXpoYjJQUUtQcDdyQWF3SkVYeW9ZSlkiLCJ5IjoiRlF4aFVPNGpQUEdDZlNCMUlhUWFUOUxXOUVib3VJVGFiSjdRQkh5LUZ6RSJ9fSwiaWF0IjoxNzk2MTI2NDAwLCJleHAiOjE3OTYxMjY3MDAsImp0aSI6InZpc2l0LTEifQ.mIdURcs4cU5dCUfwuqHYfNfq6tVwV2LUhrMRhkX3Mb0fs1rPGY1HPt0-QpU0kxjfsQf_lphfePFl9X0TvvkWqXSK1d9QGtn4LoeEFp4Gom3p-BUdd6KV5RcSjPI1cz1aLZzXq4vUyryxx9LPLIEHSzJVl5ujjpUwKa-WgPGekaNadcmI3L_Hk1iLN8xRPwqiojrBB5wIUFoYLw9kEr5csZRujp_-k-4W81uiyAEqQtdgOHGi9UQFCuBub_zyjpBkF8j03RSBenpg7zOMHIJ1IxPpwi9tJ9BE5a6itqR4blovPLvRr2EpLG5YRPBYAOemdFGjaV5_RDV_dnq5hTWO-g",
+          "appId": "app_0A1B2C3D4E5F"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "token_refused",
+          "kind": "address_not_named",
+          "words": "This token is not accepted: it names an address, and this app has named none."
+        }
+      }
+    },
+    {
+      "name": "a token whose address is null, and the app has named none",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2",
+        "key-3"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0zIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsImRvb3IiOm51bGwsInN1YiI6ImFnZW50XzBBMUIyQzNENEU1RiIsInVzZSI6ImFnZW50IiwiYWNjb3VudCI6ImFjY291bnQtMSIsImNvbXB1dGVyIjoiY2xpXzAxMjM0NTY3ODlBQiIsIm5hbWUiOiJhc3l4LWFndC0wMTIzLTBBMUIyQzNENEU1RiIsInNhbWVfYWNjb3VudCI6ZmFsc2UsImNuZiI6eyJqd2siOnsia3R5IjoiRUMiLCJjcnYiOiJQLTI1NiIsIngiOiJSS0YxZjJGR2NHOUNaWV9Bd1k5NEV6aGIyUFFLUHA3ckFhd0pFWHlvWUpZIiwieSI6IkZReGhVTzRqUFBHQ2ZTQjFJYVFhVDlMVzlFYm91SVRhYko3UUJIeS1GekUifX0sImlhdCI6MTc5NjEyNjQwMCwiZXhwIjoxNzk2MTI2NzAwLCJqdGkiOiJ2aXNpdC0xIn0.m17sHY93lfvaSpC-jhph6oj7rZRxgyr2Hi03Cc1y-l1wD1gUEctFovosBl1QkJF9C83DnERgi1Ob4PA1uGhr7_1EcZf_dMvoXfB2XkOz_5IkkQlve0gs0UQNCyLFGYT8kDWEPbNeftbB6azIdoERAfvz9qcQtNHG7maQ8CwuqruFIG7gxHkg95h35dZZJNdH-CbTjR5qNqZtOsZf4D22GguvIIVCa_I2EX35P8jCT0JMPuC-Ibq3ym6CJRlVyasS8Jr3pXFDYwTu5_ZKny03yRCUfcIDr_yLz5Zi0upl-waer4hIwNScSMUr4--1N6lzYew6yTnip48Vs59Bxi0SZw",
+          "appId": "app_0A1B2C3D4E5F"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "token_refused",
+          "kind": "address_not_named",
+          "words": "This token is not accepted: it names an address, and this app has named none."
+        }
+      }
+    },
+    {
+      "name": "a token without an address, and the app has named one",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2",
+        "key-3"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0zIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6ImFnZW50XzBBMUIyQzNENEU1RiIsInVzZSI6ImFnZW50IiwiYWNjb3VudCI6ImFjY291bnQtMSIsImNvbXB1dGVyIjoiY2xpXzAxMjM0NTY3ODlBQiIsIm5hbWUiOiJhc3l4LWFndC0wMTIzLTBBMUIyQzNENEU1RiIsInNhbWVfYWNjb3VudCI6dHJ1ZSwiY25mIjp7Imp3ayI6eyJrdHkiOiJFQyIsImNydiI6IlAtMjU2IiwieCI6IlJLRjFmMkZHY0c5Q1pZX0F3WTk0RXpoYjJQUUtQcDdyQWF3SkVYeW9ZSlkiLCJ5IjoiRlF4aFVPNGpQUEdDZlNCMUlhUWFUOUxXOUVib3VJVGFiSjdRQkh5LUZ6RSJ9fSwiaWF0IjoxNzk2MTI2NDAwLCJleHAiOjE3OTYxNjk2MDAsImp0aSI6InZpc2l0LTEiLCJob21lIjoiYXBwXzBBMUIyQzNENEU1RiIsInNsdWciOiJ3cml0ZXIifQ.fnHv7pE506HxlLSmx-v54jXMqnGNjgORu02YlqH14oedV6oe5moQ1FUGP6YFXeXUSuh6WBvH7wMiykFszfaygVPYZ6oPDF_wn4qJxFlnCDu8RJ3ekezcWtuBozFZgRlKSexqta3s3aNmcvS1qG9f5oMyZ-rycWGsUnbt88wClsuLk5LtfNrqG-Tmcoa0jssVm7HHF4oHEL7jTVMi1I_YInLPw3TfM53A1fF4x8SYpuFBzbUuK_Du3fpE2N9he_O6ZqZcN1lKlX0Ng88MiYiN3W5f6HeiPPYSynBdBSjHeGREvOcfvVqvzQ1H-8qfOSVsDwV3d-MiatdgUwaRuErcsQ",
+          "appId": "app_0A1B2C3D4E5F",
+          "address": "https://orders.example"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "token_refused",
+          "kind": "address_missing",
+          "words": "This token is not accepted: it names no address."
+        }
+      }
+    },
+    {
+      "name": "a token of the app's own agent, and the app has named no address",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2",
+        "key-3"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0zIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6ImFnZW50XzBBMUIyQzNENEU1RiIsInVzZSI6ImFnZW50IiwiYWNjb3VudCI6ImFjY291bnQtMSIsImNvbXB1dGVyIjoiY2xpXzAxMjM0NTY3ODlBQiIsIm5hbWUiOiJhc3l4LWFndC0wMTIzLTBBMUIyQzNENEU1RiIsInNhbWVfYWNjb3VudCI6dHJ1ZSwiY25mIjp7Imp3ayI6eyJrdHkiOiJFQyIsImNydiI6IlAtMjU2IiwieCI6IlJLRjFmMkZHY0c5Q1pZX0F3WTk0RXpoYjJQUUtQcDdyQWF3SkVYeW9ZSlkiLCJ5IjoiRlF4aFVPNGpQUEdDZlNCMUlhUWFUOUxXOUVib3VJVGFiSjdRQkh5LUZ6RSJ9fSwiaWF0IjoxNzk2MTI2NDAwLCJleHAiOjE3OTYxNjk2MDAsImp0aSI6InZpc2l0LTEiLCJob21lIjoiYXBwXzBBMUIyQzNENEU1RiIsInNsdWciOiJ3cml0ZXIifQ.fnHv7pE506HxlLSmx-v54jXMqnGNjgORu02YlqH14oedV6oe5moQ1FUGP6YFXeXUSuh6WBvH7wMiykFszfaygVPYZ6oPDF_wn4qJxFlnCDu8RJ3ekezcWtuBozFZgRlKSexqta3s3aNmcvS1qG9f5oMyZ-rycWGsUnbt88wClsuLk5LtfNrqG-Tmcoa0jssVm7HHF4oHEL7jTVMi1I_YInLPw3TfM53A1fF4x8SYpuFBzbUuK_Du3fpE2N9he_O6ZqZcN1lKlX0Ng88MiYiN3W5f6HeiPPYSynBdBSjHeGREvOcfvVqvzQ1H-8qfOSVsDwV3d-MiatdgUwaRuErcsQ",
+          "appId": "app_0A1B2C3D4E5F"
+        }
+      },
+      "expect": {
+        "result": {
+          "agentId": "agent_0A1B2C3D4E5F",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "computerId": "cli_0123456789AB",
+          "name": "asyx-agt-0123-0A1B2C3D4E5F",
+          "home": "app_0A1B2C3D4E5F",
+          "slug": "writer",
+          "sameAccount": true
+        }
+      }
+    },
+    {
+      "name": "a token from before these claims, and the app has named no address",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2",
+        "key-3"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0zIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsInN1YiI6ImFnZW50XzBBMUIyQzNENEU1RiIsInVzZSI6ImFnZW50IiwiYWNjb3VudCI6ImFjY291bnQtMSIsImNvbXB1dGVyIjoiY2xpXzAxMjM0NTY3ODlBQiIsImlhdCI6MTc5NjEyNjQwMCwiZXhwIjoxNzk2MTY5NjAwLCJqdGkiOiJ2aXNpdC0xIn0.JBDb1P73xs4EkHsB6b-P5bJRf9KmuDJuoShLhYxhkzFYdcWxphO2lzFjOQK7IEdMFtNvxxxpyQzKZ-a2akkhGxxOE5dvuauYmEl6WTgmllhKfmYMIl9SFgx8eVwsNwl-8vOiIqs81I7NrzOCY-ZdmbmeQfK7meS9SdpJOZuZy90kT4LCJkTAmuM27FttJuh9wZIqMzjSWE9QNKs5UBcJFwPvvxe-Ulk6_pl1xqJ3gXaSIRycOsgPCavzd2BI__eTF-Y6AFea6dC3zdUCSwJFjtTDZrx_6Hv6RTImnHl4FoUy1cp230V67Wy1arn4YGSpxs8Qt7GH4gkBqxyVujTF8Q",
+          "appId": "app_0A1B2C3D4E5F"
+        }
+      },
+      "expect": {
+        "result": {
+          "agentId": "agent_0A1B2C3D4E5F",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "computerId": "cli_0123456789AB"
+        }
+      }
+    },
+    {
+      "name": "a claim that the check does not know changes nothing",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2",
+        "key-3"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0zIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsImRvb3IiOiJodHRwczovL29yZGVycy5leGFtcGxlIiwic3ViIjoiYWdlbnRfMEExQjJDM0Q0RTVGIiwidXNlIjoiYWdlbnQiLCJhY2NvdW50IjoiYWNjb3VudC0xIiwiY29tcHV0ZXIiOiJjbGlfMDEyMzQ1Njc4OUFCIiwibmFtZSI6ImFzeXgtYWd0LTAxMjMtMEExQjJDM0Q0RTVGIiwic2FtZV9hY2NvdW50IjpmYWxzZSwiY25mIjp7Imp3ayI6eyJrdHkiOiJFQyIsImNydiI6IlAtMjU2IiwieCI6IlJLRjFmMkZHY0c5Q1pZX0F3WTk0RXpoYjJQUUtQcDdyQWF3SkVYeW9ZSlkiLCJ5IjoiRlF4aFVPNGpQUEdDZlNCMUlhUWFUOUxXOUVib3VJVGFiSjdRQkh5LUZ6RSJ9fSwiaWF0IjoxNzk2MTI2NDAwLCJleHAiOjE3OTYxMjY3MDAsImp0aSI6InZpc2l0LTEiLCJzb21ldGhpbmciOiJuZXcifQ.ERa9-C6mbNB_e8MlbHIy8xo0Q20tbcnQMnzwC2DmRHNA_DJRa-vNOO1YnE1KsV9SKn7yA_CIR1hrWiWp5AjhsCJVilixfp4mMFndWGCM9ObVyoEkp_Ze5KEO10UZKFRvRJpjW-5serEfMvsofZ2hzI2ybgPYXm-ugiV7N5N-i6Ld2U3UVBl_VZbVB18X3IMe5P69q3jaPGpXKzDjaDFWfH4jTstxBWj04Qcix5u5vYyyDMWgVpwJuApCwbLlp4LqVCwOnRC0_0UO3jgGyQz1JkTI3ltn6kSsH_A9DSW4tiEvf2lZMybQAVJCfV7MR_ObH8SVGdulL13I1KUm-3cJVg",
+          "appId": "app_0A1B2C3D4E5F",
+          "address": "https://orders.example"
+        }
+      },
+      "expect": {
+        "result": {
+          "agentId": "agent_0A1B2C3D4E5F",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "computerId": "cli_0123456789AB",
+          "name": "asyx-agt-0123-0A1B2C3D4E5F"
+        }
+      }
+    },
+    {
+      "name": "only true says that the account is the same",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2",
+        "key-3"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0zIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsImRvb3IiOiJodHRwczovL29yZGVycy5leGFtcGxlIiwic3ViIjoiYWdlbnRfMEExQjJDM0Q0RTVGIiwidXNlIjoiYWdlbnQiLCJhY2NvdW50IjoiYWNjb3VudC0xIiwiY29tcHV0ZXIiOiJjbGlfMDEyMzQ1Njc4OUFCIiwibmFtZSI6ImFzeXgtYWd0LTAxMjMtMEExQjJDM0Q0RTVGIiwic2FtZV9hY2NvdW50IjoidHJ1ZSIsImNuZiI6eyJqd2siOnsia3R5IjoiRUMiLCJjcnYiOiJQLTI1NiIsIngiOiJSS0YxZjJGR2NHOUNaWV9Bd1k5NEV6aGIyUFFLUHA3ckFhd0pFWHlvWUpZIiwieSI6IkZReGhVTzRqUFBHQ2ZTQjFJYVFhVDlMVzlFYm91SVRhYko3UUJIeS1GekUifX0sImlhdCI6MTc5NjEyNjQwMCwiZXhwIjoxNzk2MTI2NzAwLCJqdGkiOiJ2aXNpdC0xIn0.ezUJehILjFkfqe8bAfpKpHxuEQuxqDL59L-jBYsHkPu1liDGCturgHWlDLuXYsEczrZHC_iprMS4Odse0EGiMPhKKunC2GVFBa-mnck6-_5ZI0gocr1XRmz5vUcw7VQNtc6JOfn6vBLa7r7PvWx-ygtPqh5lOtUKJ29dcVpKMbYY3iwkueysbiqG-dXht6eYxRUMnxG4TEASswFRT6av3n2Wp0DFW0f9V5EUsvKv94o-CS381gPQFt7k9nChwztmMGA2DG83a36HeybXDonU6oKmlg8r7B0nCK43brxw5-M2BeSn1AwsSjRxyiZujjcUkQOI0FAmAH-PucmwQXF1Mg",
+          "appId": "app_0A1B2C3D4E5F",
+          "address": "https://orders.example"
+        }
+      },
+      "expect": {
+        "result": {
+          "agentId": "agent_0A1B2C3D4E5F",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "computerId": "cli_0123456789AB",
+          "name": "asyx-agt-0123-0A1B2C3D4E5F"
+        }
+      }
+    },
+    {
+      "name": "a name, a home and a slug that are no text are not given",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2",
+        "key-3"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0zIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsImRvb3IiOiJodHRwczovL29yZGVycy5leGFtcGxlIiwic3ViIjoiYWdlbnRfMEExQjJDM0Q0RTVGIiwidXNlIjoiYWdlbnQiLCJhY2NvdW50IjoiYWNjb3VudC0xIiwiY29tcHV0ZXIiOiJjbGlfMDEyMzQ1Njc4OUFCIiwibmFtZSI6Nywic2FtZV9hY2NvdW50IjpmYWxzZSwiY25mIjp7Imp3ayI6eyJrdHkiOiJFQyIsImNydiI6IlAtMjU2IiwieCI6IlJLRjFmMkZHY0c5Q1pZX0F3WTk0RXpoYjJQUUtQcDdyQWF3SkVYeW9ZSlkiLCJ5IjoiRlF4aFVPNGpQUEdDZlNCMUlhUWFUOUxXOUVib3VJVGFiSjdRQkh5LUZ6RSJ9fSwiaWF0IjoxNzk2MTI2NDAwLCJleHAiOjE3OTYxMjY3MDAsImp0aSI6InZpc2l0LTEiLCJob21lIjpbImFwcF8wQTFCMkMzRDRFNUYiXSwic2x1ZyI6bnVsbH0.onYfAdgCg9vq8Av7ewR2-dyjc_buxhGhEQdDTUf1mVsBiHn_xpjM-XDVFd5bY71jJbo4nUXSVI7R75fVre6XNbBe62KvJcMfun2yBfTioELZKk_xLGSoxZoWMhBUrrcsCTLDoOLN66jTC9mdoMXddDPg_o6BUOGRXRfR7ofkm_o2g5COLpDlHT2cf3rjbVcRUx9MyYFr_2iXfi2myEi6l0WC2Q8DSXwhN4B-MYueMMXX6xSUdWKPnC0WTNoIufjtIOZOZ1hHcikczKaxzV2-107R8EZgtaqk1EorAvaJ1rNKzCNWGBWJU8pCeEKPY5DCyZ8reFQ6uPbxGLA8mwo4kg",
+          "appId": "app_0A1B2C3D4E5F",
+          "address": "https://orders.example"
+        }
+      },
+      "expect": {
+        "result": {
+          "agentId": "agent_0A1B2C3D4E5F",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "computerId": "cli_0123456789AB"
+        }
+      }
+    },
+    {
+      "name": "no use",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2",
+        "key-3"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0zIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsImRvb3IiOiJodHRwczovL29yZGVycy5leGFtcGxlIiwic3ViIjoiYWdlbnRfMEExQjJDM0Q0RTVGIiwiYWNjb3VudCI6ImFjY291bnQtMSIsImNvbXB1dGVyIjoiY2xpXzAxMjM0NTY3ODlBQiIsIm5hbWUiOiJhc3l4LWFndC0wMTIzLTBBMUIyQzNENEU1RiIsInNhbWVfYWNjb3VudCI6ZmFsc2UsImNuZiI6eyJqd2siOnsia3R5IjoiRUMiLCJjcnYiOiJQLTI1NiIsIngiOiJSS0YxZjJGR2NHOUNaWV9Bd1k5NEV6aGIyUFFLUHA3ckFhd0pFWHlvWUpZIiwieSI6IkZReGhVTzRqUFBHQ2ZTQjFJYVFhVDlMVzlFYm91SVRhYko3UUJIeS1GekUifX0sImlhdCI6MTc5NjEyNjQwMCwiZXhwIjoxNzk2MTI2NzAwLCJqdGkiOiJ2aXNpdC0xIn0.B1Hjw80sfyxtBxWMDOknyOBG9O97BnvAHycZmI_F7e8sgklpOSGDzpOj3i21uQIIscI1OOEBXNYMPtoWBXP4kAp2y2wVaVg3DOWWxYVno4j1bwAJgZJeUpIyDzrs4cg3jtI1MiEjOcg9hxnQRcf_GL5pK9xaa6IN37eUzaOIz684ITEFeAaNnwgT8MyEoNEq3BPqZoN4F5FfXVHSzgiq5cPD8k8fHF68IkGO_gV4-H7_G5_1am-XCca9spXq2zNWcHdvkqs8C98K6cUcLRXm5I1llSGI4MK2JjuNs6ofalSyaESZEs_rCBKw9SKkPw7Ebg8lMOWwmnSdDm_TFSNn3A",
+          "appId": "app_0A1B2C3D4E5F",
+          "address": "https://orders.example"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "token_refused",
+          "kind": "not_for_an_agent",
+          "words": "This token is not accepted: not for an agent."
+        }
+      }
+    },
+    {
+      "name": "a person's ticket",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2",
+        "key-3"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0zIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsImRvb3IiOiJodHRwczovL29yZGVycy5leGFtcGxlIiwic3ViIjoiYWdlbnRfMEExQjJDM0Q0RTVGIiwidXNlIjoicGVyc29uIiwiYWNjb3VudCI6ImFjY291bnQtMSIsImNvbXB1dGVyIjoiY2xpXzAxMjM0NTY3ODlBQiIsIm5hbWUiOiJhc3l4LWFndC0wMTIzLTBBMUIyQzNENEU1RiIsInNhbWVfYWNjb3VudCI6ZmFsc2UsImNuZiI6eyJqd2siOnsia3R5IjoiRUMiLCJjcnYiOiJQLTI1NiIsIngiOiJSS0YxZjJGR2NHOUNaWV9Bd1k5NEV6aGIyUFFLUHA3ckFhd0pFWHlvWUpZIiwieSI6IkZReGhVTzRqUFBHQ2ZTQjFJYVFhVDlMVzlFYm91SVRhYko3UUJIeS1GekUifX0sImlhdCI6MTc5NjEyNjQwMCwiZXhwIjoxNzk2MTI2NzAwLCJqdGkiOiJ2aXNpdC0xIn0.VuHGZHfk6eRMse_ivW_SOHj_9dv7DtHg-GeXBkUEwIB6xuzaj8O8E4QZ97KzkwhXfUBIH0odi2DIZEJLHW--tmNsgYgYPxlsSaLBx5ffxQPRQF5jmjWsZJBwru4cXS6rDPx055UlbkoH_y_Rp9G5N4VQOAtBLpydZ3m8L8x7SSHBSqCVBmuVWfdHQXxlnF8p5SglDaww6r4uIeS66cxBYSqUR36r6fKzSA1uuhB4UyNYnV-GDFhy2W8Pdxaforyv23yohOoSrLyMgaI557ncqXecZZRfmJLWXBHY0dM-BNnBsmZftzuN-79mQKaM-NyGXfkqkBmlsh8YW_iKDuGkZg",
+          "appId": "app_0A1B2C3D4E5F",
+          "address": "https://orders.example"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "token_refused",
+          "kind": "not_for_an_agent",
+          "words": "This token is not accepted: not for an agent."
+        }
+      }
+    },
+    {
+      "name": "another issuer",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2",
+        "key-3"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0zIn0.eyJpc3MiOiJodHRwczovL2F1dGguYXN5eC5haSIsImF1ZCI6ImFwcF8wQTFCMkMzRDRFNUYiLCJkb29yIjoiaHR0cHM6Ly9vcmRlcnMuZXhhbXBsZSIsInN1YiI6ImFnZW50XzBBMUIyQzNENEU1RiIsInVzZSI6ImFnZW50IiwiYWNjb3VudCI6ImFjY291bnQtMSIsImNvbXB1dGVyIjoiY2xpXzAxMjM0NTY3ODlBQiIsIm5hbWUiOiJhc3l4LWFndC0wMTIzLTBBMUIyQzNENEU1RiIsInNhbWVfYWNjb3VudCI6ZmFsc2UsImNuZiI6eyJqd2siOnsia3R5IjoiRUMiLCJjcnYiOiJQLTI1NiIsIngiOiJSS0YxZjJGR2NHOUNaWV9Bd1k5NEV6aGIyUFFLUHA3ckFhd0pFWHlvWUpZIiwieSI6IkZReGhVTzRqUFBHQ2ZTQjFJYVFhVDlMVzlFYm91SVRhYko3UUJIeS1GekUifX0sImlhdCI6MTc5NjEyNjQwMCwiZXhwIjoxNzk2MTI2NzAwLCJqdGkiOiJ2aXNpdC0xIn0.ejmLI6grWRHp8eF-LXvSE4Zf3JI_KLTznW1Rn30hJ-XU4k90s6kpyeVkPxUVu7ivtpBsIxRGm7S6H_TNDMvkH9NUfF-tLK9tv5yC6Yu7bxD2uf63Tp2wr7AeFGxFDMhP3cyjgKS3hVEaDVHsEIac4l8tTQYoMnN_ClpLAsKsKFIOFzDajtXnN-EMrse-x72QGnlRCzhlRMBMz91Lnk-N9O8Wlsu9W4PjA285WnNCg04q-XuVv6zvyPhuuHlvB0MuM361eUF9UyHsBu5FkyjEQGwICjizMGeSe9ihvSAKHh56o8Q67vwr3wLnApYuordzThsTdjWRzWC8IvXspmC1_w",
+          "appId": "app_0A1B2C3D4E5F",
+          "address": "https://orders.example"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "token_refused",
+          "kind": "issuer_wrong",
+          "words": "This token is not accepted: another issuer."
+        }
+      }
+    },
+    {
+      "name": "it ends one second from now",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2",
+        "key-3"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0zIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsImRvb3IiOiJodHRwczovL29yZGVycy5leGFtcGxlIiwic3ViIjoiYWdlbnRfMEExQjJDM0Q0RTVGIiwidXNlIjoiYWdlbnQiLCJhY2NvdW50IjoiYWNjb3VudC0xIiwiY29tcHV0ZXIiOiJjbGlfMDEyMzQ1Njc4OUFCIiwibmFtZSI6ImFzeXgtYWd0LTAxMjMtMEExQjJDM0Q0RTVGIiwic2FtZV9hY2NvdW50IjpmYWxzZSwiY25mIjp7Imp3ayI6eyJrdHkiOiJFQyIsImNydiI6IlAtMjU2IiwieCI6IlJLRjFmMkZHY0c5Q1pZX0F3WTk0RXpoYjJQUUtQcDdyQWF3SkVYeW9ZSlkiLCJ5IjoiRlF4aFVPNGpQUEdDZlNCMUlhUWFUOUxXOUVib3VJVGFiSjdRQkh5LUZ6RSJ9fSwiaWF0IjoxNzk2MTI2NDAwLCJleHAiOjE3OTYxMjY0MDEsImp0aSI6InZpc2l0LTEifQ.ZLIXDToRiEsiiBZLPFufmt0v2-n1paXdepjKjb4_zAOAEHJh7zd1TMV43hyA39aL8__DJpPSH4oAzBZ01971IU8arFhvLllpqO1bBBE6kenPGlrk5F3AgO9C6ObgqkgHxGlIG0Mq09Zaki7PchJToMQrOSUflTx_ekU4UOXM18OmBOBrw2P4kCUB15CU5bZyol3LjeI20WAc-eL5C7ZqCy3eWPsN9J1q8I_fPWnhqQUOXbzQa8uGW7f6BpCsCRMhCTcZ2USm_368pBFyEms28xZ4GjAWiA6wLp7ASmjV-O24TUuRQoTCjHyr9hB116XscR6HwHm_0mhTI8Y2_0wwdg",
+          "appId": "app_0A1B2C3D4E5F",
+          "address": "https://orders.example"
+        }
+      },
+      "expect": {
+        "result": {
+          "agentId": "agent_0A1B2C3D4E5F",
+          "appId": "app_0A1B2C3D4E5F",
+          "account": "account-1",
+          "computerId": "cli_0123456789AB",
+          "name": "asyx-agt-0123-0A1B2C3D4E5F"
+        }
+      }
+    },
+    {
+      "name": "it ends now",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2",
+        "key-3"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0zIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsImRvb3IiOiJodHRwczovL29yZGVycy5leGFtcGxlIiwic3ViIjoiYWdlbnRfMEExQjJDM0Q0RTVGIiwidXNlIjoiYWdlbnQiLCJhY2NvdW50IjoiYWNjb3VudC0xIiwiY29tcHV0ZXIiOiJjbGlfMDEyMzQ1Njc4OUFCIiwibmFtZSI6ImFzeXgtYWd0LTAxMjMtMEExQjJDM0Q0RTVGIiwic2FtZV9hY2NvdW50IjpmYWxzZSwiY25mIjp7Imp3ayI6eyJrdHkiOiJFQyIsImNydiI6IlAtMjU2IiwieCI6IlJLRjFmMkZHY0c5Q1pZX0F3WTk0RXpoYjJQUUtQcDdyQWF3SkVYeW9ZSlkiLCJ5IjoiRlF4aFVPNGpQUEdDZlNCMUlhUWFUOUxXOUVib3VJVGFiSjdRQkh5LUZ6RSJ9fSwiaWF0IjoxNzk2MTI2NDAwLCJleHAiOjE3OTYxMjY0MDAsImp0aSI6InZpc2l0LTEifQ.kKbeWLyVXDubxjuITfLBnr4QKFcMaYztsQfgMsUPDzJTBdCAV_1c2djp7ByljZPXjalHlFhj-MJo3Zf0BHqV2mtdCQFbm7gzSeB85pvuMr2W6dplYTQ9e6KrvTKhsg5Yzisg-qsK5wOAE6YILDumsAYrLwlkJWnFuUvtX8ADD4il-dldzXYmnhrOvl2txBpS-6vaqSSmakmpciJ9Zkc7V7OTr9_lObQtHNE9bt_YP82VhA6syQ_wNvrtrytaV7ZRSm3-3Qbva0XsiNXSeQwVQC240_4Efk40AAFzbzF0Vg5C6fePTtr6b7p0jeN_339SFzLVP1Os5Qv-dH765Ywy9g",
+          "appId": "app_0A1B2C3D4E5F",
+          "address": "https://orders.example"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "token_refused",
+          "kind": "ended",
+          "words": "This token is not accepted: it has ended."
+        }
+      }
+    },
+    {
+      "name": "no end",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2",
+        "key-3"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0zIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsImRvb3IiOiJodHRwczovL29yZGVycy5leGFtcGxlIiwic3ViIjoiYWdlbnRfMEExQjJDM0Q0RTVGIiwidXNlIjoiYWdlbnQiLCJhY2NvdW50IjoiYWNjb3VudC0xIiwiY29tcHV0ZXIiOiJjbGlfMDEyMzQ1Njc4OUFCIiwibmFtZSI6ImFzeXgtYWd0LTAxMjMtMEExQjJDM0Q0RTVGIiwic2FtZV9hY2NvdW50IjpmYWxzZSwiY25mIjp7Imp3ayI6eyJrdHkiOiJFQyIsImNydiI6IlAtMjU2IiwieCI6IlJLRjFmMkZHY0c5Q1pZX0F3WTk0RXpoYjJQUUtQcDdyQWF3SkVYeW9ZSlkiLCJ5IjoiRlF4aFVPNGpQUEdDZlNCMUlhUWFUOUxXOUVib3VJVGFiSjdRQkh5LUZ6RSJ9fSwiaWF0IjoxNzk2MTI2NDAwLCJqdGkiOiJ2aXNpdC0xIn0.MF4hCpS9cR5UvrWTdF6vjqpFfnwGOMrCYwT5mhD0c6BmQ9tmvkAUODxTYQncDzSlMPRAo6B8KhcD5FFgP21RDg9-rQKeHqglwPiEzZ6EJeQdLHk4aCx8dF3ZKAkIiQHRbWqbl4CfercOpbGTQtPf7fgww2ujfmASJMR0A3FdDlhVqUCZq8HjeQI4JxzDD8LLu01-2tdxBdTpxFVw8M3s-izV1zTbUYFtBsV3KH4WVgDm3FeLZtQYWWV7EvBOOY-aXYNb_7Xk3XZ7MdbObRsTkkpvPV_M-SbMtdk46_c1x04Ds3jvSN0A4HaRWp3CqaWIUq2jJ_kIA0lp6Tpae0ndCw",
+          "appId": "app_0A1B2C3D4E5F",
+          "address": "https://orders.example"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "token_refused",
+          "kind": "ended",
+          "words": "This token is not accepted: it has ended."
+        }
+      }
+    },
+    {
+      "name": "the address changed after it was signed",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2",
+        "key-3"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0zIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsImRvb3IiOiJodHRwczovL29yZGVycy5leGFtcGxlIiwic3ViIjoiYWdlbnRfMEExQjJDM0Q0RTVGIiwidXNlIjoiYWdlbnQiLCJhY2NvdW50IjoiYWNjb3VudC0xIiwiY29tcHV0ZXIiOiJjbGlfMDEyMzQ1Njc4OUFCIiwibmFtZSI6ImFzeXgtYWd0LTAxMjMtMEExQjJDM0Q0RTVGIiwic2FtZV9hY2NvdW50IjpmYWxzZSwiY25mIjp7Imp3ayI6eyJrdHkiOiJFQyIsImNydiI6IlAtMjU2IiwieCI6IlJLRjFmMkZHY0c5Q1pZX0F3WTk0RXpoYjJQUUtQcDdyQWF3SkVYeW9ZSlkiLCJ5IjoiRlF4aFVPNGpQUEdDZlNCMUlhUWFUOUxXOUVib3VJVGFiSjdRQkh5LUZ6RSJ9fSwiaWF0IjoxNzk2MTI2NDAwLCJleHAiOjE3OTYxMjY3MDAsImp0aSI6InZpc2l0LTEifQ.Aagj6Zq_3UCvnSWqBea2tc8rOQdKK_jMDZZIq-6kajWDp9hFRsqbCF94dlFKy3F4ltsko0tmtToECYTiUPEdSQCbf2x4ng9GU9TkQCJZE1Qs31iAEw3gpq3sPclORRkdtTfDpqzYHxzXyLC5_Tgc9UolMEpMTdwmX3hZgmBRaLxmYHeBI6LeGkRoKM6FND0EzteuoFUsEDLCmeitehGbxzjiuPIFjnuzczM2uivDS1-wluius9pJ-a9UEKyPRlMXnA6BLkQ89Uf8P0o3bwFJLp0PZo8oLaFX51jZBf25yGpezUpnt8_uPw4gvJ7oot1w7VuydH80iUkAwz4MxTCPFA",
+          "appId": "app_0A1B2C3D4E5F",
+          "address": "https://orders.example"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "token_refused",
+          "kind": "signature_wrong",
+          "words": "This token is not accepted: the signature is wrong."
+        }
+      }
+    },
+    {
+      "name": "letters that no signature has: = after the signature",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2",
+        "key-3"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0zIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsImRvb3IiOiJodHRwczovL29yZGVycy5leGFtcGxlIiwic3ViIjoiYWdlbnRfMEExQjJDM0Q0RTVGIiwidXNlIjoiYWdlbnQiLCJhY2NvdW50IjoiYWNjb3VudC0xIiwiY29tcHV0ZXIiOiJjbGlfMDEyMzQ1Njc4OUFCIiwibmFtZSI6ImFzeXgtYWd0LTAxMjMtMEExQjJDM0Q0RTVGIiwic2FtZV9hY2NvdW50IjpmYWxzZSwiY25mIjp7Imp3ayI6eyJrdHkiOiJFQyIsImNydiI6IlAtMjU2IiwieCI6IlJLRjFmMkZHY0c5Q1pZX0F3WTk0RXpoYjJQUUtQcDdyQWF3SkVYeW9ZSlkiLCJ5IjoiRlF4aFVPNGpQUEdDZlNCMUlhUWFUOUxXOUVib3VJVGFiSjdRQkh5LUZ6RSJ9fSwiaWF0IjoxNzk2MTI2NDAwLCJleHAiOjE3OTYxMjY3MDAsImp0aSI6InZpc2l0LTEifQ.mIdURcs4cU5dCUfwuqHYfNfq6tVwV2LUhrMRhkX3Mb0fs1rPGY1HPt0-QpU0kxjfsQf_lphfePFl9X0TvvkWqXSK1d9QGtn4LoeEFp4Gom3p-BUdd6KV5RcSjPI1cz1aLZzXq4vUyryxx9LPLIEHSzJVl5ujjpUwKa-WgPGekaNadcmI3L_Hk1iLN8xRPwqiojrBB5wIUFoYLw9kEr5csZRujp_-k-4W81uiyAEqQtdgOHGi9UQFCuBub_zyjpBkF8j03RSBenpg7zOMHIJ1IxPpwi9tJ9BE5a6itqR4blovPLvRr2EpLG5YRPBYAOemdFGjaV5_RDV_dnq5hTWO-g==",
+          "appId": "app_0A1B2C3D4E5F",
+          "address": "https://orders.example"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "token_refused",
+          "kind": "signature_wrong",
+          "words": "This token is not accepted: the signature is wrong."
+        }
+      }
+    },
+    {
+      "name": "letters that no signature has: a line feed after the signature",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2",
+        "key-3"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0zIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsImRvb3IiOiJodHRwczovL29yZGVycy5leGFtcGxlIiwic3ViIjoiYWdlbnRfMEExQjJDM0Q0RTVGIiwidXNlIjoiYWdlbnQiLCJhY2NvdW50IjoiYWNjb3VudC0xIiwiY29tcHV0ZXIiOiJjbGlfMDEyMzQ1Njc4OUFCIiwibmFtZSI6ImFzeXgtYWd0LTAxMjMtMEExQjJDM0Q0RTVGIiwic2FtZV9hY2NvdW50IjpmYWxzZSwiY25mIjp7Imp3ayI6eyJrdHkiOiJFQyIsImNydiI6IlAtMjU2IiwieCI6IlJLRjFmMkZHY0c5Q1pZX0F3WTk0RXpoYjJQUUtQcDdyQWF3SkVYeW9ZSlkiLCJ5IjoiRlF4aFVPNGpQUEdDZlNCMUlhUWFUOUxXOUVib3VJVGFiSjdRQkh5LUZ6RSJ9fSwiaWF0IjoxNzk2MTI2NDAwLCJleHAiOjE3OTYxMjY3MDAsImp0aSI6InZpc2l0LTEifQ.mIdURcs4cU5dCUfwuqHYfNfq6tVwV2LUhrMRhkX3Mb0fs1rPGY1HPt0-QpU0kxjfsQf_lphfePFl9X0TvvkWqXSK1d9QGtn4LoeEFp4Gom3p-BUdd6KV5RcSjPI1cz1aLZzXq4vUyryxx9LPLIEHSzJVl5ujjpUwKa-WgPGekaNadcmI3L_Hk1iLN8xRPwqiojrBB5wIUFoYLw9kEr5csZRujp_-k-4W81uiyAEqQtdgOHGi9UQFCuBub_zyjpBkF8j03RSBenpg7zOMHIJ1IxPpwi9tJ9BE5a6itqR4blovPLvRr2EpLG5YRPBYAOemdFGjaV5_RDV_dnq5hTWO-g\n",
+          "appId": "app_0A1B2C3D4E5F",
+          "address": "https://orders.example"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "token_refused",
+          "kind": "signature_wrong",
+          "words": "This token is not accepted: the signature is wrong."
+        }
+      }
+    },
+    {
+      "name": "letters that no signature has: a space in the signature",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2",
+        "key-3"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0zIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsImRvb3IiOiJodHRwczovL29yZGVycy5leGFtcGxlIiwic3ViIjoiYWdlbnRfMEExQjJDM0Q0RTVGIiwidXNlIjoiYWdlbnQiLCJhY2NvdW50IjoiYWNjb3VudC0xIiwiY29tcHV0ZXIiOiJjbGlfMDEyMzQ1Njc4OUFCIiwibmFtZSI6ImFzeXgtYWd0LTAxMjMtMEExQjJDM0Q0RTVGIiwic2FtZV9hY2NvdW50IjpmYWxzZSwiY25mIjp7Imp3ayI6eyJrdHkiOiJFQyIsImNydiI6IlAtMjU2IiwieCI6IlJLRjFmMkZHY0c5Q1pZX0F3WTk0RXpoYjJQUUtQcDdyQWF3SkVYeW9ZSlkiLCJ5IjoiRlF4aFVPNGpQUEdDZlNCMUlhUWFUOUxXOUVib3VJVGFiSjdRQkh5LUZ6RSJ9fSwiaWF0IjoxNzk2MTI2NDAwLCJleHAiOjE3OTYxMjY3MDAsImp0aSI6InZpc2l0LTEifQ.mIdURcs4cU5dCUfwuqHYfNfq6tVwV2LUhrMRhkX3Mb0fs1rPGY1HPt0-QpU0kxjfsQf_lphfePFl9X0TvvkWqXSK1d9QGtn4LoeEFp4Gom3p-BUdd6KV5RcSjPI1cz1aLZzXq4vUyryxx9LPLIEHSzJVl5ujjpUwKa-WgPGekaNadcmI3L_Hk1iLN8xRPwqiojrBB5wIUFoYLw9kEr5csZRujp_-k-4W81uiyAEqQtdgOHGi9UQFCuBub_zyjpBkF8j03RSBenpg7zOMHIJ1IxPpwi9tJ9BE5a6itqR4blovPLvRr2EpLG5YRPBYAOemdFGjaV5_RDV_d nq5hTWO-g",
+          "appId": "app_0A1B2C3D4E5F",
+          "address": "https://orders.example"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "token_refused",
+          "kind": "signature_wrong",
+          "words": "This token is not accepted: the signature is wrong."
+        }
+      }
+    },
+    {
+      "name": "letters that no token has: = after its first part",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2",
+        "key-3"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0zIn0=.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsImRvb3IiOiJodHRwczovL29yZGVycy5leGFtcGxlIiwic3ViIjoiYWdlbnRfMEExQjJDM0Q0RTVGIiwidXNlIjoiYWdlbnQiLCJhY2NvdW50IjoiYWNjb3VudC0xIiwiY29tcHV0ZXIiOiJjbGlfMDEyMzQ1Njc4OUFCIiwibmFtZSI6ImFzeXgtYWd0LTAxMjMtMEExQjJDM0Q0RTVGIiwic2FtZV9hY2NvdW50IjpmYWxzZSwiY25mIjp7Imp3ayI6eyJrdHkiOiJFQyIsImNydiI6IlAtMjU2IiwieCI6IlJLRjFmMkZHY0c5Q1pZX0F3WTk0RXpoYjJQUUtQcDdyQWF3SkVYeW9ZSlkiLCJ5IjoiRlF4aFVPNGpQUEdDZlNCMUlhUWFUOUxXOUVib3VJVGFiSjdRQkh5LUZ6RSJ9fSwiaWF0IjoxNzk2MTI2NDAwLCJleHAiOjE3OTYxMjY3MDAsImp0aSI6InZpc2l0LTEifQ.mIdURcs4cU5dCUfwuqHYfNfq6tVwV2LUhrMRhkX3Mb0fs1rPGY1HPt0-QpU0kxjfsQf_lphfePFl9X0TvvkWqXSK1d9QGtn4LoeEFp4Gom3p-BUdd6KV5RcSjPI1cz1aLZzXq4vUyryxx9LPLIEHSzJVl5ujjpUwKa-WgPGekaNadcmI3L_Hk1iLN8xRPwqiojrBB5wIUFoYLw9kEr5csZRujp_-k-4W81uiyAEqQtdgOHGi9UQFCuBub_zyjpBkF8j03RSBenpg7zOMHIJ1IxPpwi9tJ9BE5a6itqR4blovPLvRr2EpLG5YRPBYAOemdFGjaV5_RDV_dnq5hTWO-g",
+          "appId": "app_0A1B2C3D4E5F",
+          "address": "https://orders.example"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "token_refused",
+          "kind": "not_a_token",
+          "words": "This token is not accepted: not a token."
+        }
+      }
+    },
+    {
+      "name": "signed with a key that is not published",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2",
+        "key-3"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS00In0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsImRvb3IiOiJodHRwczovL29yZGVycy5leGFtcGxlIiwic3ViIjoiYWdlbnRfMEExQjJDM0Q0RTVGIiwidXNlIjoiYWdlbnQiLCJhY2NvdW50IjoiYWNjb3VudC0xIiwiY29tcHV0ZXIiOiJjbGlfMDEyMzQ1Njc4OUFCIiwibmFtZSI6ImFzeXgtYWd0LTAxMjMtMEExQjJDM0Q0RTVGIiwic2FtZV9hY2NvdW50IjpmYWxzZSwiY25mIjp7Imp3ayI6eyJrdHkiOiJFQyIsImNydiI6IlAtMjU2IiwieCI6IlJLRjFmMkZHY0c5Q1pZX0F3WTk0RXpoYjJQUUtQcDdyQWF3SkVYeW9ZSlkiLCJ5IjoiRlF4aFVPNGpQUEdDZlNCMUlhUWFUOUxXOUVib3VJVGFiSjdRQkh5LUZ6RSJ9fSwiaWF0IjoxNzk2MTI2NDAwLCJleHAiOjE3OTYxMjY3MDAsImp0aSI6InZpc2l0LTEifQ.iI4E548eRGjAltK_Tk8yzNpcvr2YWXl4SUsoaHYwOAuJY5E6OY6OYZ5f6JuvHMAO-7FzrUgjKAisCa2kubyLIYdBBW2htsmCN6GieQuxHpCUeSr2Iorp8CwDJMN-4O0z4gnMEy8lg_crrRi2_KFW9BDkS-QMntgduaiXpfHotsdd4VcPgYGVcEx8L2_hobQy5kEQbbsIOH741sVTK0knpgf_O8yh2mTlQHDCh7KHZ0ROw0YrcJqwWAxuOtC3Gyop0VlISVy6p0BkCXyktjRPSRs9IYmIctkiWPUuKIksFGWkecfrnG89a6Czq2VcWcId2PR1apJIVwetgrqXpzZO0Q",
+          "appId": "app_0A1B2C3D4E5F",
+          "address": "https://orders.example"
+        }
+      },
+      "expect": {
+        "refusal": {
+          "code": "token_refused",
+          "kind": "key_not_published",
+          "words": "This token is not accepted: no published key signed it."
+        }
+      }
+    },
+    {
+      "name": "the app's own address is none",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2",
+        "key-3"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0zIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsImRvb3IiOiJodHRwczovL29yZGVycy5leGFtcGxlIiwic3ViIjoiYWdlbnRfMEExQjJDM0Q0RTVGIiwidXNlIjoiYWdlbnQiLCJhY2NvdW50IjoiYWNjb3VudC0xIiwiY29tcHV0ZXIiOiJjbGlfMDEyMzQ1Njc4OUFCIiwibmFtZSI6ImFzeXgtYWd0LTAxMjMtMEExQjJDM0Q0RTVGIiwic2FtZV9hY2NvdW50IjpmYWxzZSwiY25mIjp7Imp3ayI6eyJrdHkiOiJFQyIsImNydiI6IlAtMjU2IiwieCI6IlJLRjFmMkZHY0c5Q1pZX0F3WTk0RXpoYjJQUUtQcDdyQWF3SkVYeW9ZSlkiLCJ5IjoiRlF4aFVPNGpQUEdDZlNCMUlhUWFUOUxXOUVib3VJVGFiSjdRQkh5LUZ6RSJ9fSwiaWF0IjoxNzk2MTI2NDAwLCJleHAiOjE3OTYxMjY3MDAsImp0aSI6InZpc2l0LTEifQ.mIdURcs4cU5dCUfwuqHYfNfq6tVwV2LUhrMRhkX3Mb0fs1rPGY1HPt0-QpU0kxjfsQf_lphfePFl9X0TvvkWqXSK1d9QGtn4LoeEFp4Gom3p-BUdd6KV5RcSjPI1cz1aLZzXq4vUyryxx9LPLIEHSzJVl5ujjpUwKa-WgPGekaNadcmI3L_Hk1iLN8xRPwqiojrBB5wIUFoYLw9kEr5csZRujp_-k-4W81uiyAEqQtdgOHGi9UQFCuBub_zyjpBkF8j03RSBenpg7zOMHIJ1IxPpwi9tJ9BE5a6itqR4blovPLvRr2EpLG5YRPBYAOemdFGjaV5_RDV_dnq5hTWO-g",
+          "appId": "app_0A1B2C3D4E5F",
+          "address": "orders.example"
+        }
+      },
+      "expect": {
+        "missing": "address"
+      }
+    },
+    {
+      "name": "the app's own address is empty: it has not named none",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2",
+        "key-3"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0zIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsImRvb3IiOiJodHRwczovL29yZGVycy5leGFtcGxlIiwic3ViIjoiYWdlbnRfMEExQjJDM0Q0RTVGIiwidXNlIjoiYWdlbnQiLCJhY2NvdW50IjoiYWNjb3VudC0xIiwiY29tcHV0ZXIiOiJjbGlfMDEyMzQ1Njc4OUFCIiwibmFtZSI6ImFzeXgtYWd0LTAxMjMtMEExQjJDM0Q0RTVGIiwic2FtZV9hY2NvdW50IjpmYWxzZSwiY25mIjp7Imp3ayI6eyJrdHkiOiJFQyIsImNydiI6IlAtMjU2IiwieCI6IlJLRjFmMkZHY0c5Q1pZX0F3WTk0RXpoYjJQUUtQcDdyQWF3SkVYeW9ZSlkiLCJ5IjoiRlF4aFVPNGpQUEdDZlNCMUlhUWFUOUxXOUVib3VJVGFiSjdRQkh5LUZ6RSJ9fSwiaWF0IjoxNzk2MTI2NDAwLCJleHAiOjE3OTYxMjY3MDAsImp0aSI6InZpc2l0LTEifQ.mIdURcs4cU5dCUfwuqHYfNfq6tVwV2LUhrMRhkX3Mb0fs1rPGY1HPt0-QpU0kxjfsQf_lphfePFl9X0TvvkWqXSK1d9QGtn4LoeEFp4Gom3p-BUdd6KV5RcSjPI1cz1aLZzXq4vUyryxx9LPLIEHSzJVl5ujjpUwKa-WgPGekaNadcmI3L_Hk1iLN8xRPwqiojrBB5wIUFoYLw9kEr5csZRujp_-k-4W81uiyAEqQtdgOHGi9UQFCuBub_zyjpBkF8j03RSBenpg7zOMHIJ1IxPpwi9tJ9BE5a6itqR4blovPLvRr2EpLG5YRPBYAOemdFGjaV5_RDV_dnq5hTWO-g",
+          "appId": "app_0A1B2C3D4E5F",
+          "address": ""
+        }
+      },
+      "expect": {
+        "missing": "address"
+      }
+    },
+    {
+      "name": "the app's own id is missing",
+      "time": "2026-12-01T12:00:00.000Z",
+      "keys": [
+        "key-1",
+        "key-2",
+        "key-3"
+      ],
+      "call": {
+        "check_agent_token": {
+          "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0zIn0.eyJpc3MiOiJodHRwczovL2FnZW50cy5hc3l4LmFpIiwiYXVkIjoiYXBwXzBBMUIyQzNENEU1RiIsImRvb3IiOiJodHRwczovL29yZGVycy5leGFtcGxlIiwic3ViIjoiYWdlbnRfMEExQjJDM0Q0RTVGIiwidXNlIjoiYWdlbnQiLCJhY2NvdW50IjoiYWNjb3VudC0xIiwiY29tcHV0ZXIiOiJjbGlfMDEyMzQ1Njc4OUFCIiwibmFtZSI6ImFzeXgtYWd0LTAxMjMtMEExQjJDM0Q0RTVGIiwic2FtZV9hY2NvdW50IjpmYWxzZSwiY25mIjp7Imp3ayI6eyJrdHkiOiJFQyIsImNydiI6IlAtMjU2IiwieCI6IlJLRjFmMkZHY0c5Q1pZX0F3WTk0RXpoYjJQUUtQcDdyQWF3SkVYeW9ZSlkiLCJ5IjoiRlF4aFVPNGpQUEdDZlNCMUlhUWFUOUxXOUVib3VJVGFiSjdRQkh5LUZ6RSJ9fSwiaWF0IjoxNzk2MTI2NDAwLCJleHAiOjE3OTYxMjY3MDAsImp0aSI6InZpc2l0LTEifQ.mIdURcs4cU5dCUfwuqHYfNfq6tVwV2LUhrMRhkX3Mb0fs1rPGY1HPt0-QpU0kxjfsQf_lphfePFl9X0TvvkWqXSK1d9QGtn4LoeEFp4Gom3p-BUdd6KV5RcSjPI1cz1aLZzXq4vUyryxx9LPLIEHSzJVl5ujjpUwKa-WgPGekaNadcmI3L_Hk1iLN8xRPwqiojrBB5wIUFoYLw9kEr5csZRujp_-k-4W81uiyAEqQtdgOHGi9UQFCuBub_zyjpBkF8j03RSBenpg7zOMHIJ1IxPpwi9tJ9BE5a6itqR4blovPLvRr2EpLG5YRPBYAOemdFGjaV5_RDV_dnq5hTWO-g",
+          "appId": "",
+          "address": "https://orders.example"
+        }
+      },
+      "expect": {
+        "missing": "appId"
+      }
+    }
+  ]
+}

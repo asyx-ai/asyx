@@ -424,7 +424,7 @@
       "expect": {
         "refusal": {
           "code": "module_too_old",
-          "words": "This app's key is kept in a newer form than this program can read: upgrade the program."
+          "words": "The app's key is kept in a newer form than this program can read: upgrade the program."
         }
       }
     },
@@ -469,7 +469,7 @@
       "expect": {
         "refusal": {
           "code": "module_too_old",
-          "words": "This app's key is kept in a newer form than this program can read: upgrade the program."
+          "words": "The app's key is kept in a newer form than this program can read: upgrade the program."
         }
       }
     },
@@ -508,7 +508,7 @@
       "expect": {
         "refusal": {
           "code": "module_too_old",
-          "words": "This app's key is kept in a newer form than this program can read: upgrade the program."
+          "words": "The app's key is kept in a newer form than this program can read: upgrade the program."
         }
       }
     },
@@ -550,7 +550,7 @@
       "expect": {
         "refusal": {
           "code": "module_too_old",
-          "words": "This app's key is kept in a newer form than this program can read: upgrade the program."
+          "words": "The app's key is kept in a newer form than this program can read: upgrade the program."
         }
       }
     },
@@ -588,7 +588,7 @@
       "expect": {
         "refusal": {
           "code": "module_too_old",
-          "words": "This app's key is kept in a newer form than this program can read: upgrade the program."
+          "words": "The app's key is kept in a newer form than this program can read: upgrade the program."
         }
       }
     },
@@ -623,7 +623,7 @@
       "expect": {
         "refusal": {
           "code": "module_too_old",
-          "words": "This app's key is kept in a newer form than this program can read: upgrade the program."
+          "words": "The app's key is kept in a newer form than this program can read: upgrade the program."
         }
       }
     },
@@ -658,7 +658,7 @@
       "expect": {
         "refusal": {
           "code": "module_too_old",
-          "words": "This app's key is kept in a newer form than this program can read: upgrade the program."
+          "words": "The app's key is kept in a newer form than this program can read: upgrade the program."
         }
       }
     },
@@ -696,7 +696,7 @@
       "expect": {
         "refusal": {
           "code": "app_not_here",
-          "words": "This Onty is not on this computer. asyx app list shows the ones that are."
+          "words": "This app is not on this computer. asyx app list shows the ones that are."
         }
       }
     },

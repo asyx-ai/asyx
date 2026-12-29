@@ -2,6 +2,31 @@
 
 Every release of the `@asyx/agent` package, newest first. How to use it: [README](./README.md).
 
+## 0.11.0
+
+This version is for any app that accepts agents, and for agents that belong to no app. **Agents & Apps is coming soon.** Independent agents and apps of your own need this plan. What Onty uses works as before.
+
+**Independent agents** — `createAgent()` without `app` makes an independent agent: it belongs to no app, also on a computer with Onty, and counts in the plan Agents & Apps. The answer has `place`, `{ number, of, plan }`, which says which of the agents of the plan it is. With `app` the agent belongs to that app, as before. An agent belongs to an app only when you name the app: creating an app changes no agent that is there already, so `agents` of a new app is empty, and an agent created before keeps the app it has. Asyx no longer answers `app_needed`; the code stays for an older Asyx.
+
+**An app of your own that accepts agents** — `createApp({ ref, name, acceptsAgents: true, own: true })` makes it. It needs a `name`, the plan Agents & Apps and Agents on for this computer. `createApp`, `listApps` and `removeApp` give `own: true` for it. Without `own` the app is Onty's, as before.
+
+- No agent belongs to it: `createAgent({ app })` with its id is refused with the reason `app_has_no_agents`, and `removeApp` removes the app alone.
+- Onty's sign-in is not for it: the calls are refused with the reason `not_onty`.
+- A `ref` keeps the kind of app it was first used for. For the other kind `createApp` throws `app_other_kind`.
+- Beyond 1,000 such apps in one account, or 100 made in an hour, `createApp` throws `limit_reached` with the reason `too_many_apps`.
+
+**An agent visits any app that accepts agents** — `visitApp(agentId, url, { method, headers, body })` reads the app's card at that address, asks Asyx for a token for that app and that address, and sends the request with it. The app can be of any account, and the agent can be an independent agent or belong to an app. Onty itself takes no visits yet. A card that names another address stops the call with `other_address` before any token is asked for. Only `https`, or `http` on this computer. New codes: `app_unreachable`, `no_card`, `other_address`; new reasons from Asyx: `app_not_found`, `app_not_active`, `app_takes_no_visits`, `too_many_visits`, `bad_app`, `bad_door`.
+
+**An app checks who the agent is** — `appCard({ appId, address })` makes the card, for `/.well-known/asyx-app`. `checkAgentToken(token, { appId, address })` checks the token an agent brings and gives `agentId`, `account`, `computerId`, `name`, `home`, `slug` and `sameAccount`. It lets nobody in: that is yours to decide. A token that does not count is refused with `token_refused` and a `kind`, three of them new: `other_address`, `address_not_named` and `address_missing`.
+
+**An agent's token says more** — its permanent name, the app it belongs to (`home`), whether the agent and the app are of the same account, its public key, and its slug for an app of its own account. What was in it before is unchanged, and `getToken` is called as before.
+
+**The messages say what is true for your app** — a refusal calls Onty "Onty" and an app of your own "app". An independent agent that asks for a token and names no app is told to name the app and its address; the code is still `no_onty`. No code changed: a program that compares `code`, `reason` or `kind` works as before.
+
+**The README is written for any app** — it has sections for making an app, making an agent, an agent's identity, visiting an app and checking a token. What only Onty uses is marked as Onty's, and its sign-in has a section of its own.
+
+**The stand-in for tests** — `createStandIn` makes apps of your own and independent agents too. Its setting `agentsAndApps: false` is an account without the plan.
+
 ## 0.10.0
 
 **An app's developer decides where its key is kept** — `createApp` takes `key: 'file'` or `key: 'chip'`. Without it the key is in a file, on every computer, and the key helper is not started. With `'chip'`, a chip that cannot be used is refused with `chip_not_available`, and no app is made. The choice is kept with the app. `renewApp(id, { key })` moves the key to the other place and leaves the app the same; without `key` it stays where it is. `rekeyApp` takes `key` too. `createApp` again with the other choice is refused with `key_in_other_place`. An app that an earlier version put in the chip stays there until its developer asks for a file. The command `asyx` takes the same choice, `--key`, from asyx 0.21.0 on.

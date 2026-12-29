@@ -280,7 +280,7 @@ func (c *Client) ask(ctx context.Context, k *kind, id, command string, message m
 		case err != errRefused:
 			return nil, err
 		case time.Now().Add(againTime).After(until):
-			return nil, ended(ctx, k.stopped)
+			return nil, ended(ctx, identity.stopped)
 		}
 		if first && c.OnWait != nil {
 			c.OnWait(time.Until(until))

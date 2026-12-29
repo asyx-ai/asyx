@@ -16,6 +16,14 @@
       "kid": "key-2",
       "use": "sig",
       "alg": "RS256"
+    },
+    "key-3": {
+      "kty": "RSA",
+      "n": "rM81IQw9-xyYpU2CiKC3MocCRfkcTr0uqvtkoHrI9EKHclWo1Khfyedhpufm1QZ5EiOfDoXL64ZgjChjGIiTFaKGFoyPIABtaW5iVHnB2KDG33wE99OpasiHD8RUJqE97FqOO9ZpOKoU0qPsWBYNEy6EQu4Nd_fd7abVqRzr2h8AAjR69oJBAwZQa3iqXGzuMIIle4NjdrTkivPve5U-x4giO_6TdtjnJPMaQHsLAbes-KjNjXodZIo6Wt9l0MhiaHbRRjvfmKh0YDXwm-HP2ef738qoc_E9-GzhSk6_Iv3XR-dPacmIOZVOnRVzkopHqvVs4zjeZ5kMXApW-lOZUQ",
+      "e": "AQAB",
+      "kid": "key-3",
+      "use": "sig",
+      "alg": "RS256"
     }
   }
 }

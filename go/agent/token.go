@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// AgentToken is an agent's token for its Onty. Token is a secret: whoever has it is this agent to its Onty until it ends.
+// AgentToken is an agent's token for the app it belongs to. Token is a secret: whoever has it is this agent to that app until it ends.
 type AgentToken struct {
 	AgentID string
 	AppID   string
@@ -70,7 +70,7 @@ type request struct {
 	err   error
 }
 
-// AgentToken gives the agent's token for its Onty. It is held in memory and given again until its RenewAt; then Asyx is asked for a new
+// AgentToken gives the agent's token for the app it belongs to. It is held in memory and given again until its RenewAt; then Asyx is asked for a new
 // one, with the agent's own certificate. When Asyx cannot be reached, the held one is given until it ends. Calls for one agent at the
 // same time share one question, which has the time and the usage of the first; a caller who cancels leaves it to the others.
 //
@@ -86,10 +86,20 @@ func (c *Client) AgentToken(ctx context.Context, agentID string, options ...Toke
 			return AgentToken{}, err
 		}
 	}
-	key := c.home() + "\x00" + agentID
+	return c.tokenFor(ctx, c.home()+"\x00"+agentID, agentID, question{usage: with.usage})
+}
+
+// question is what a token is asked for with: the usage beside it, and, for a visit, the address of the app.
+type question struct {
+	usage *Usage
+	door  place // none: the agent's own app
+}
+
+// tokenFor gives the token that is held under the key, or a new one, unless the agent is in the removed place.
+func (c *Client) tokenFor(ctx context.Context, key, agentID string, q question) (AgentToken, error) {
 	refusal := c.removed(agentID)
 	if refusal == nil {
-		given, err := c.heldOrNew(ctx, key, agentID, with.usage)
+		given, err := c.heldOrNew(ctx, key, agentID, q)
 		if errors.Is(err, context.Canceled) {
 			return AgentToken{}, err
 		}
@@ -105,7 +115,7 @@ func (c *Client) AgentToken(ctx context.Context, agentID string, options ...Toke
 }
 
 // heldOrNew gives the token that is held, or asks for a new one.
-func (c *Client) heldOrNew(ctx context.Context, key, agentID string, usage *Usage) (AgentToken, error) {
+func (c *Client) heldOrNew(ctx context.Context, key, agentID string, q question) (AgentToken, error) {
 	ctx, cancel := withEnd(ctx)
 	defer cancel()
 	c.mu.Lock()
@@ -138,7 +148,7 @@ func (c *Client) heldOrNew(ctx context.Context, key, agentID string, usage *Usag
 			c.asking, c.held = map[string]*request{}, map[string]AgentToken{}
 		}
 		c.asking[key] = r
-		go c.renew(context.WithoutCancel(ctx), key, agentID, usage, r)
+		go c.renew(context.WithoutCancel(ctx), key, agentID, q, r)
 	}
 	c.mu.Unlock()
 
@@ -163,10 +173,10 @@ func (c *Client) heldOrNew(ctx context.Context, key, agentID string, usage *Usag
 }
 
 // renew asks and holds what came. An agent that may not have a token any more loses the one held too.
-func (c *Client) renew(ctx context.Context, key, agentID string, usage *Usage, r *request) {
+func (c *Client) renew(ctx context.Context, key, agentID string, q question, r *request) {
 	ctx, cancel := context.WithDeadline(ctx, r.end)
 	defer cancel()
-	r.token, r.err = c.askForToken(ctx, agentID, usage)
+	r.token, r.err = c.askForToken(ctx, agentID, q)
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if refusal, ok := errors.AsType[*Error](r.err); ok {
@@ -175,6 +185,11 @@ func (c *Client) renew(ctx context.Context, key, agentID string, usage *Usage, r
 			delete(c.held, key)
 		}
 	} else if r.err == nil {
+		for k, t := range c.held { // an agent may visit many addresses
+			if !c.clock().Before(t.ExpiresAt) {
+				delete(c.held, k)
+			}
+		}
 		held := r.token
 		held.Usage = "" // the answer about the usage is of this question alone
 		c.held[key] = held
@@ -183,10 +198,21 @@ func (c *Client) renew(ctx context.Context, key, agentID string, usage *Usage, r
 	close(r.done)
 }
 
-func (c *Client) askForToken(ctx context.Context, agentID string, usage *Usage) (AgentToken, error) {
-	var message map[string]any
-	if usage != nil {
-		message = map[string]any{"usage": usage}
+func (c *Client) askForToken(ctx context.Context, agentID string, q question) (AgentToken, error) {
+	message := map[string]any{}
+	if q.usage != nil {
+		message["usage"] = q.usage
+	}
+	visits := q.door != place{}
+	if visits {
+		if _, err := c.identity(ctx, &anAgent, agentID); err != nil { // one that cannot be used is said at once
+			return AgentToken{}, err
+		}
+		app, err := c.cardAt(ctx, q.door) // the card first; what is wrong with it asks for no token
+		if err != nil {
+			return AgentToken{}, err
+		}
+		message["app"], message["door"] = app, q.door.String()
 	}
 	data, err := c.ask(ctx, &anAgent, agentID, "token", message, noAnswer)
 	if err != nil {
@@ -199,12 +225,16 @@ func (c *Client) askForToken(ctx context.Context, agentID string, usage *Usage) 
 	if data["agentId"] != agentID || appID == "" || token == "" || !ends || !renews {
 		return AgentToken{}, badAnswer
 	}
+	// an Asyx from before visits passes app and door over and gives the token of the agent's own app, which must go nowhere else
+	if visits && (appID != message["app"] || data["door"] != message["door"]) {
+		return AgentToken{}, badAnswer
+	}
 	given := AgentToken{AgentID: agentID, AppID: appID, Token: token, ExpiresAt: expiresAt, RenewAt: renewAt}
 	if name, _ := data["name"].(string); name != "" {
 		given.Name = name
 		given.Slug, _ = data["slug"].(string)
 	}
-	if said, _ := data["usage"].(string); usage != nil && (said == "taken" || said == "refused") {
+	if said, _ := data["usage"].(string); q.usage != nil && (said == "taken" || said == "refused") {
 		given.Usage = said // an Asyx from before the usage says nothing of it
 	}
 	return given, nil

@@ -10,6 +10,8 @@ export interface StandInSettings {
   agents?: boolean;
   /** The account's plan, its number of agents kept (null: no limit), of active agents and of Onty identities (each left out: no limit), or null for no plan. */
   plan?: { name: string; agents: number | null; active?: number | null; apps?: number | null } | null;
+  /** false: the account has no plan Agents & Apps, so an app of one's own (`own: true`) is refused with `no_plan`. Default: true. */
+  agentsAndApps?: boolean;
   /**
    * How agents_status on the computer's own identity topics is answered: true as Asyx does (the default), false not at all
    * (an earlier Asyx version), or in place of the stand-in (null as the result: the answer is lost).
@@ -25,7 +27,7 @@ export interface StandInSettings {
   tokenHours?: { lasts: number; renewAfter: number };
   /**
    * Refuses every question for a token with this code, in Asyx's words. Without it the stand-in refuses as its state says:
-   * no plan, Agents off, a computer not approved, an agent paused, removed or of no Onty.
+   * no plan, Agents off, a computer not approved, an agent paused, removed or of no Onty; for a visit, an app that is not made here, is removed, or is Onty's.
    */
   tokenRefusal?: AgentTokenRefusal | null;
   /** true: the usage sent with a request for a token is answered `refused`, and the token is given. Default: false, `taken`. */
@@ -54,7 +56,7 @@ export interface StandIn extends Required<StandInSettings> {
   /** Set `paused` or `removed` on an agent, as the console does. */
   agentsMade: Array<{ agentId: string; name: string; slug: string | null; computerId: string; requestId: string; certificatePem: string; appId?: string; paused?: boolean; removed?: boolean }>;
   /** Set `removed` to true to remove an Onty, as the console does. */
-  appsMade: Array<{ appId: string; acceptsAgents: true; ref: string; name: string; computerId: string; publicKey: string; certificatePem: string; removed?: boolean }>;
+  appsMade: Array<{ appId: string; acceptsAgents: true; own?: true; ref: string; name: string; computerId: string; publicKey: string; certificatePem: string; removed?: boolean }>;
   /**
    * Plays the page at asyx.ai, where the owner is signed in: takes the address of startSignIn with Onty's state added, and gives
    * what the browser brings back to Onty. An address without a state, or of a sign-in that was not started, throws an Error whose
@@ -62,7 +64,7 @@ export interface StandIn extends Required<StandInSettings> {
    */
   openSignInPage: (address: string) => { code: string; state: string };
   /**
-   * The public keys for the stand-in's tickets: pass them as `keys` to checkSignInTicket. They are the stand-in's own, made in this
+   * The public keys for the stand-in's tickets and tokens: pass them as `keys` to checkSignInTicket and checkAgentToken. They are the stand-in's own, made in this
    * process: a check with Asyx's published keys refuses its tickets. The person's `id` and `account` are 'stand-in'.
    */
   readonly ticketKeys: PublicKey[];

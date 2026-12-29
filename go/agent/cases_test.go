@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -59,6 +60,7 @@ type step struct {
 		}
 	}
 	Address address
+	App     *appDoes
 	Expect  expected
 	Reads   int
 }
@@ -67,6 +69,60 @@ type arguments struct {
 	ID, Command, RequestValue, Code, Ticket, Token, AppID, Account string
 	Message                                                        map[string]any
 	Usage                                                          *Usage
+	Address                                                        *string
+	URL, Method, Body                                              string
+	Headers                                                        map[string]string
+}
+
+// appDoes is what the app at an address answers: its card, and the request itself.
+type appDoes struct{ Card, Answer *appAnswer }
+type appAnswer struct {
+	Status         int
+	JSON           json.RawMessage
+	Text, Location string
+	PaddedTo       int
+	Closes         bool
+}
+type appAsked struct{ Method, Address, Path, Authorization, Body, Type string }
+
+// app is the app of a case: it plays every address, and keeps what it was asked.
+type app struct {
+	mu    sync.Mutex
+	does  *appDoes
+	asked []appAsked
+}
+
+func (a *app) RoundTrip(r *http.Request) (*http.Response, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	q := appAsked{Method: r.Method, Address: r.URL.Scheme + "://" + r.URL.Host, Path: r.URL.RequestURI(), Authorization: r.Header.Get("Authorization"), Type: r.Header.Get("Content-Type")}
+	if r.Body != nil {
+		body, _ := io.ReadAll(r.Body)
+		q.Body = string(body)
+	}
+	if r.Host != r.URL.Host {
+		return nil, errors.New("another host")
+	}
+	a.asked = append(a.asked, q)
+	if a.does == nil {
+		return nil, errors.New("nobody asked for an app")
+	}
+	is := a.does.Answer
+	if r.URL.Path == cardPath {
+		is = a.does.Card
+	}
+	if is == nil || is.Closes {
+		return nil, errors.New("closed")
+	}
+	text := is.Text + string(is.JSON)
+	if n := is.PaddedTo + 1 - len(text); is.PaddedTo > 0 && n > 0 {
+		text += strings.Repeat(" ", n)
+	}
+	header := http.Header{}
+	if is.Location != "" {
+		header.Set("Location", is.Location)
+	}
+	return &http.Response{StatusCode: is.Status, Header: header, Body: io.NopCloser(strings.NewReader(text)), Request: r}, nil
 }
 
 type expected struct {
@@ -78,6 +134,7 @@ type expected struct {
 	// Through says how the server was reached, in app-key-place.json: file or helper
 	Through  string
 	MostOpen int
+	Asked    []appAsked // what the app of a visit was asked
 	Sent     []struct {
 		Topic   string
 		Message map[string]any
@@ -273,14 +330,48 @@ func (s step) make(ctx context.Context, c *Client) (map[string]any, error) {
 			r, err := c.CheckSignInTicket(ctx, a.Ticket, SignIn{AppID: a.AppID, Account: a.Account, RequestValue: a.RequestValue})
 			return map[string]any{"id": r.ID, "email": r.Email, "account": r.Account, "how": r.How, "signedInAt": stamp(r.SignedInAt)}, err
 		case "check_agent_token":
-			r, err := c.CheckAgentToken(ctx, a.Token, a.AppID)
-			return map[string]any{"agentId": r.ID, "appId": r.AppID, "account": r.Account, "computerId": r.ComputerID}, err
+			var options []CheckOption
+			if a.Address != nil {
+				options = append(options, AtAddress(*a.Address))
+			}
+			r, err := c.CheckAgentToken(ctx, a.Token, a.AppID, options...)
+			given := map[string]any{"agentId": r.ID, "appId": r.AppID, "account": r.Account, "computerId": r.ComputerID}
+			for name, is := range map[string]string{"name": r.Name, "home": r.Home, "slug": r.Slug} {
+				if is != "" {
+					given[name] = is
+				}
+			}
+			if r.SameAccount {
+				given["sameAccount"] = true
+			}
+			return given, err
+		case "address":
+			if at := placeOf(*a.Address); at != (place{}) {
+				return map[string]any{"address": at.String()}, nil
+			}
+			return nil, errors.New("agent: the case needs the app's address")
+		case "visit":
+			request, err := http.NewRequest("GET", a.URL, strings.NewReader(a.Body))
+			if err != nil {
+				return nil, errors.New("agent: VisitApp needs url: Go reads none")
+			}
+			request.Method = cmp.Or(a.Method, "GET")
+			for name, is := range a.Headers {
+				request.Header.Set(name, is)
+			}
+			r, err := c.VisitApp(ctx, a.ID, request)
+			if err != nil {
+				return nil, err
+			}
+			defer r.Body.Close()
+			body, err := io.ReadAll(r.Body)
+			return map[string]any{"status": float64(r.StatusCode), "body": string(body)}, err
 		}
 	}
 	return nil, errors.New("the case names no call")
 }
 
-var missing = regexp.MustCompile(`^agent: (?:CheckSignInTicket needs (\w+)$|AgentToken needs (usage\.\w+) )`)
+var missing = regexp.MustCompile(`^agent: (?:CheckSignInTicket needs (\w+)$|AgentToken needs (usage\.\w+) |VisitApp needs (url|headers|method)\b|.* needs the app's (address|id)\b)`)
 
 // calls makes a step's calls at the same moment and compares each with what is expected.
 func (s step) calls(t *testing.T, c *Client) {
@@ -299,7 +390,7 @@ func (s step) calls(t *testing.T, c *Client) {
 					t.Errorf("got %v, %#v\nwant the refusal %+v", result, err, *want.Refusal)
 				}
 			case want.Missing != "":
-				if m := missing.FindStringSubmatch(errorText(err)); refused || m == nil || !strings.EqualFold(m[1]+m[2], want.Missing) {
+				if m := missing.FindStringSubmatch(errorText(err)); refused || m == nil || !strings.EqualFold(m[1]+m[2]+m[3]+strings.Replace(m[4], "id", "appId", 1), want.Missing) {
 					t.Errorf("got %v, %#v\nwant a wrong call without %s", result, err, want.Missing)
 				}
 			case err != nil || !reflect.DeepEqual(result, want.Result):
@@ -523,6 +614,21 @@ func TestSharedCases(t *testing.T) {
 			s.connected(t, b, c, who.ID)
 		}
 	}
+	visits := func(t *testing.T, k shared) {
+		who, at := whole.Whole[k.Identity], &app{}
+		c := &Client{Home: home(t, b, who, nil), Dial: b.Dial, Apps: at, WaitForAgents: -1}
+		for i, s := range k.Steps {
+			if s.Call == nil {
+				s.Call = k.Call
+			}
+			c.now = goesOn(k.Time.Add(time.Duration(s.After) * time.Second))
+			at.does, at.asked = s.App, nil
+			s.connected(t, b, c, who.ID)
+			if !slices.Equal(at.asked, s.Expect.Asked) {
+				t.Errorf("step %d: the app was asked %+v\nwant %+v", i+1, at.asked, s.Expect.Asked)
+			}
+		}
+	}
 	checked := func(t *testing.T, k shared) {
 		c := &Client{now: standsStill(k.Time), Keys: &server{address: address{Status: 200, Keys: k.Keys}, published: published.Keys}}
 		k.step.calls(t, c)
@@ -530,7 +636,7 @@ func TestSharedCases(t *testing.T) {
 	plays := map[string]func(*testing.T, shared){
 		"identity.json": overConnections, "questions.json": overConnections, "held-token.json": overConnections, "removed.json": overConnections,
 		"renewal.json":       func(t *testing.T, k shared) { renewal(t, b, whole.Whole[k.Identity], k, "") },
-		"person-ticket.json": checked, "agent-token.json": checked,
+		"person-ticket.json": checked, "agent-token.json": checked, "visit-token.json": checked, "addresses.json": checked, "visit.json": visits,
 		"keys-in-chip.json":  func(t *testing.T, k shared) { keysInChip(t, b, whole.Whole[k.Identity], k) },
 		"app-key-place.json": func(t *testing.T, k shared) { appKeyPlace(t, b, whole.Whole[k.Identity], k) },
 		"published-keys.json": func(t *testing.T, k shared) {

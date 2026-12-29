@@ -18,11 +18,13 @@ func TestKindConstants(t *testing.T) {
 		KindNotATicket, KindNotAToken, KindKeyNotPublished, KindSignatureWrong, KindIssuerWrong,
 		KindNotForAPerson, KindNotForAnAgent, KindOtherOnty, KindOtherAccount, KindOtherSignIn,
 		KindLifeWrong, KindFromTheFuture, KindEnded, KindPersonIncomplete,
+		KindOtherAddress, KindAddressNotNamed, KindAddressMissing,
 	}
 	want := []string{
 		"not_a_ticket", "not_a_token", "key_not_published", "signature_wrong", "issuer_wrong",
 		"not_for_a_person", "not_for_an_agent", "other_onty", "other_account", "other_sign_in",
 		"life_wrong", "from_the_future", "ended", "person_incomplete",
+		"other_address", "address_not_named", "address_missing",
 	}
 	seen := map[Kind]bool{}
 	for i, k := range all {
@@ -34,7 +36,7 @@ func TestKindConstants(t *testing.T) {
 		}
 		seen[k] = true
 	}
-	if len(all) != 14 || len(seen) != 14 {
+	if len(all) != 17 || len(seen) != 17 {
 		t.Errorf("%d kinds, %d different", len(all), len(seen))
 	}
 }

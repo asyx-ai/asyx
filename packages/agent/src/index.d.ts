@@ -6,18 +6,23 @@ import type { Transport } from '@asyx/mqtt-core';
  * - `not_approved`: the computer is no longer on the account
  * - `agents_off`: Agents are off for this computer
  * - `no_plan`: agents are not enabled for the account (no plan that includes agents); `message` is Asyx's sentence
- * - `limit_reached`: the plan's number of agents, or of Onty identities, is in use
- * - `app_needed`: more than one Onty is on this computer; name the one the agent belongs to (`ontys` lists them)
- * - `app_not_here`: that Onty is not on this computer
- * - `ref_on_other_computer`: this Onty has its identity on another computer of the account (`computerId`, `computerName`)
- * - `key_missing`: the key of Onty, or of the agent, is missing on this computer; rekeyAgent or rekeyApp gives it a new one
+ * - `limit_reached`: the plan's number of agents, or of Onty identities, is in use; with the reason `too_many_apps`, the account has, or made
+ *   in the last hour, as many apps of its own that accept agents as Asyx allows
+ * - `app_needed`: only from an older Asyx: more than one Onty is on this computer; name the one the agent belongs to (`ontys` lists them)
+ * - `app_not_here`: that app is not on this computer
+ * - `ref_on_other_computer`: the app with this ref has its identity on another computer of the account (`computerId`, `computerName`)
+ * - `key_missing`: the key of the app, or of the agent, is missing on this computer; rekeyAgent or rekeyApp gives it a new one
  * - `key_here`: from rekeyAgent and rekeyApp: the key is on this computer, so it is renewed instead
- * - `app_stopped`: Asyx does not accept Onty's certificate now (Agents off, or the computer or the Onty was removed)
+ * - `app_stopped`: Asyx does not accept the app's certificate now (Agents off, or the computer or the app was removed)
  * - `agent_not_here`: that agent is not on this computer, or files of it are missing
  * - `bad_slug`, `slug_taken`: the slug has another form than a slug has, or another agent of the account has it
- * - `agent_stopped`: Asyx does not accept the agent's certificate now (paused or removed, its Onty removed, Agents off, or the computer was removed)
+ * - `agent_stopped`: Asyx does not accept the agent's certificate now (paused or removed, its app removed, Agents off, or the computer was removed)
  * - `ticket_refused`: checkSignInTicket does not accept the ticket; `message` says why
- * - `keys_unreachable`: Asyx's public keys cannot be read now, so the ticket was not checked; try again in a moment
+ * - `token_refused`: checkAgentToken does not accept the token; `message` says why
+ * - `keys_unreachable`: Asyx's public keys cannot be read now, so the ticket or token was not checked; try again in a moment
+ * - `app_unreachable`: from visitApp: the app cannot be reached, or did not answer in time
+ * - `no_card`: from visitApp: the address shows no card of an app that accepts agents, so no token was asked for
+ * - `other_address`: from visitApp: the card names another address than the one called, so no token was asked for
  * - `version_too_old`: Asyx does not know this request; update
  * - `unreachable`: Asyx cannot be reached or did not answer in time
  * - `bad_answer`: the answer does not fit the request; try again
@@ -29,6 +34,7 @@ import type { Transport } from '@asyx/mqtt-core';
  * - `key_reinstall_asyx`: the asyx key helper is missing, does not start or is too old; install asyx again
  * - `chip_not_available`: from createApp, renewApp and rekeyApp: the app's key is to be in the Mac's chip, and it cannot be there now (no
  *   chip or no key helper, the chip fails, or ASYX_KEYS=file). Nothing was changed; `key: 'file'` gives it a key in a file
+ * - `app_other_kind`: from createApp: this ref belongs to an app of the other kind, Onty's or one's own; use another ref. Nothing was changed
  * - `key_in_other_place`: from createApp: this ref has an app here (`appId`) whose key is in the other place; renewApp with `key` moves it
  * - `module_too_old`: the app's key is kept in a newer form than this program can read: upgrade the program. Nothing was asked or written
  */
@@ -36,10 +42,10 @@ export type AsyxAgentErrorCode =
   | 'not_set_up' | 'not_approved' | 'agents_off' | 'no_plan' | 'limit_reached'
   | 'app_needed' | 'app_not_here' | 'ref_on_other_computer' | 'key_missing' | 'key_here' | 'app_stopped'
   | 'agent_not_here' | 'agent_stopped' | 'bad_slug' | 'slug_taken'
-  | 'ticket_refused' | 'keys_unreachable'
+  | 'ticket_refused' | 'token_refused' | 'keys_unreachable' | 'app_unreachable' | 'no_card' | 'other_address'
   | 'version_too_old' | 'unreachable' | 'bad_answer' | 'folder_busy' | 'agents_not_moved' | 'refused'
   | 'key_try_again' | 'key_run_setup' | 'key_reinstall_asyx'
-  | 'chip_not_available' | 'key_in_other_place' | 'module_too_old';
+  | 'chip_not_available' | 'key_in_other_place' | 'module_too_old' | 'app_other_kind';
 
 /**
  * Where an app's key is kept, as its developer chooses: `'file'`, or `'chip'` for the Mac's Secure Enclave, through the asyx key helper.
@@ -52,6 +58,7 @@ export type AppKeyPlace = 'file' | 'chip';
 export type AsyxAgentKind =
   | 'not_a_ticket' | 'not_a_token' | 'key_not_published' | 'signature_wrong' | 'issuer_wrong'
   | 'not_for_a_person' | 'not_for_an_agent' | 'other_onty' | 'other_account' | 'other_sign_in'
+  | 'other_address' | 'address_not_named' | 'address_missing'
   | 'life_wrong' | 'from_the_future' | 'ended' | 'person_incomplete';
 
 export class AsyxAgentError extends Error {
@@ -64,13 +71,13 @@ export class AsyxAgentError extends Error {
   /** With `not_confirmed`: the approval page's link and the code to enter there, for the person to see. Nothing waits for them. */
   readonly link?: string;
   readonly approvalCode?: string;
-  /** Present only with `ticket_refused`; every other code has no kind. */
+  /** Present only with `ticket_refused` and `token_refused`; every other code has no kind. */
   readonly kind?: AsyxAgentKind;
   /** Asyx's kind of plan that is missing, as it came (`onty`), with `no_plan` or `no_onty_plan`; `kind` is taken by refused tickets. */
   readonly planKind?: string;
   readonly limit?: number;
   readonly plan?: string;
-  /** With `key_missing`: the Onty that Asyx has for this ref. */
+  /** With `key_missing`: the app that Asyx has for this ref. */
   readonly appId?: string;
   /** With `key_missing` from getToken: the agent. */
   readonly agentId?: string;
@@ -110,6 +117,11 @@ export interface CreatedAgent {
   dir: string;
   /** The app it belongs to, when there is one. */
   appId?: string;
+  /**
+   * For an independent agent, one made for no app: which of its plan's agents it is (`number`), how many the plan keeps (`of`) and the plan's
+   * name. Not there for an agent of an app, and when Asyx did not say it.
+   */
+  place?: { number: number; of: number | 'unlimited'; plan: string };
   /** True when Asyx gave back the agent it had made already for this request. */
   repeated: boolean;
 }
@@ -121,8 +133,8 @@ export interface CreatedAgent {
  * Asyx names the agent. `slug` is the owner's own short name for it, optional: 2 to 32 small letters, digits and hyphens, starting with a
  * letter and not with `asyx-`. It is refused with `bad_slug` or, when another agent of the account has it, `slug_taken`.
  *
- * `app` is the id of the app the agent belongs to, one on this computer that accepts agents. Without it the agent belongs to the
- * one such app on the computer; with more than one the call is refused with `app_needed`; with none it belongs to no app yet.
+ * `app` is the id of the app the agent belongs to, one on this computer that accepts agents. Without it the agent belongs to no app,
+ * whatever is on the computer. The app is given when the agent is made, and the agent keeps it.
  *
  * `requestId` (1 to 80 of letters, digits, `.` `:` `-` `_`) is made by the caller once and given on every retry of one create:
  * the same request id gives the same agent, with `repeated` true; a new one after a finished create makes a second agent.
@@ -138,7 +150,9 @@ export interface CreatedApp {
   computerId: string;
   /** The folder with its key and certificate, ~/.asyx/apps/<id>. The key never leaves this computer. */
   dir: string;
-  /** The ids of the agents that belong to it: those of this computer that belonged to no app before. Empty when there are none. */
+  /** True for an app of your own, made with `own: true`; left out on an app of Onty. */
+  own?: true;
+  /** The ids of the agents that belong to it: those created with its id. Empty for a new app, and always for an app of your own. */
   agents: string[];
   /** True when the same ref gave back the app made already. */
   repeated: boolean;
@@ -152,12 +166,19 @@ export interface CreatedApp {
  * `key` says where the app's key is kept; without it, in a file, on every computer. With `'chip'` the key is made in the chip before Asyx is
  * asked: when it cannot be, the call is refused with `chip_not_available`, and no app is made. The choice is kept with the app. Called again
  * for the same ref it moves no key: another `key` than the app's is refused with `key_in_other_place`.
+ *
+ * `own: true` makes an app of your own that accepts agents, without Onty. It needs a `name`, the plan Agents & Apps and Agents on for this
+ * computer, and no approval of Onty. No agent belongs to it, and Asyx's sign-in for Onty is not for it. Without `own` the app is Onty's. What an
+ * app is never changes: the same `ref` for the other kind is refused with `app_other_kind`.
  */
 export function createApp(options: CallOptions & { ref: string; name?: string; acceptsAgents: true; key?: AppKeyPlace }): Promise<CreatedApp>;
+export function createApp(options: CallOptions & { ref: string; name: string; acceptsAgents: true; own: true } & Partial<Record<'key', AppKeyPlace>>): Promise<CreatedApp>;
 
 export interface RemovedApp {
   id: string;
   name: string | null;
+  /** True for an app of your own: it was removed alone, as no agent belongs to it. */
+  own?: true;
   state: 'removed';
   /** How many of its agents were removed with it, when Asyx said. */
   agentsRemoved?: number;
@@ -170,8 +191,8 @@ export interface RemovedApp {
  * certificate and its agents', and frees its ref; then its folder here is removed, and the folders of its agents on this computer
  * move to ~/.asyx/old/agents/<agentId>/, each with `removed.json`, which says `app_removed` and when. listAgents no longer gives those
  * agents, and getToken, renewAgent and rekeyAgent refuse them with the reason `app_removed` without asking Asyx. After `unreachable`
- * every folder stays; call it again, as after `agents_not_moved`. An agent made before its app has no app in its file here, so its folder
- * stays until Asyx answers one of those three calls with that reason.
+ * every folder stays; call it again, as after `agents_not_moved`. An agent that an earlier Asyx gave to an app after
+ * creating it has no app in its file here, so its folder stays until Asyx answers one of those three calls with that reason.
  */
 export function removeApp(appId: string, options?: Pick<CallOptions, 'home' | 'timeoutMs' | 'transport'>): Promise<RemovedApp>;
 
@@ -191,7 +212,7 @@ export interface ListedAgent extends CertificateDates {
   state: 'made' | 'not_finished';
   computerId: string;
   dir: string;
-  /** The Onty it belonged to when it was created, when there was one. */
+  /** The app it belonged to when it was created, when there was one. */
   appId?: string;
 }
 
@@ -232,6 +253,8 @@ export interface ListedApp {
   /** Always false here: an app that accepts agents has no address. */
   hasAddress: false;
   acceptsAgents: true;
+  /** True for an app of your own; left out on an app of Onty. */
+  own?: true;
 }
 
 /** The apps that accept agents kept on this computer, read from their files. */
@@ -296,12 +319,12 @@ export function newKeysForAgents(options?: CallOptions): Promise<Array<RenewedCe
 export function newKeysForApps(options?: CallOptions):Promise<Array<RenewedCertificate | { id: string; dir: string; error: { code: string; message: string } }>>;
 
 /**
- * Asks Asyx one question as Onty, with Onty's own certificate: connects, asks, takes the answer and leaves. No connection stays
- * open. Two calls for one Onty in this process wait for each other, because an Onty has a single connection; ask from one
+ * Asks Asyx one question as an app, with the app's own certificate: connects, asks, takes the answer and leaves. No connection stays
+ * open. Two calls for one app in this process wait for each other, because an app has a single connection; ask from one
  * process at a time. Gives Asyx's answer; a refusal is thrown as AsyxAgentError.
  */
 export function askAsApp(options: CallOptions & {
-  /** The Onty's id, one of listApps. */
+  /** The id of the app, one of listApps. */
   id: string;
   /** Asyx's name of the command: small letters and underscores. */
   command: string;
@@ -310,7 +333,7 @@ export function askAsApp(options: CallOptions & {
 
 /** Asyx's fixed codes for a sign-in it does not start or a code it does not exchange, in the `reason` of the error. */
 export type SignInRefusal =
-  | 'bad_request_value' | 'too_many_sign_ins' | 'code_not_valid'
+  | 'bad_request_value' | 'too_many_sign_ins' | 'code_not_valid' | 'not_onty'
   | 'identity_refused' | 'bad_request' | 'onty_removed' | 'create_in_progress' | 'no_onty_plan' | 'no_plan' | 'agents_off' | 'not_an_active_computer'
   | 'internal_error';
 
@@ -390,13 +413,15 @@ export function checkSignInTicket(ticket: string, expected: {
 /** Asyx's fixed codes for a token it does not give, in the `reason` of the error. A code added later comes as it is. */
 export type AgentTokenRefusal =
   | 'no_onty_plan' | 'no_plan' | 'agents_off' | 'not_an_active_computer' | 'agent_paused' | 'agent_removed' | 'no_onty' | 'app_removed'
-  | 'create_in_progress' | 'identity_refused' | 'internal_error';
+  | 'create_in_progress' | 'identity_refused' | 'internal_error'
+  // from visitApp alone
+  | 'bad_app' | 'bad_door' | 'app_not_found' | 'app_not_active' | 'app_takes_no_visits' | 'too_many_visits';
 
 export interface AgentToken {
   agentId: string;
-  /** The Onty the token is for, the one the agent belongs to. */
+  /** The app the token is for, the one the agent belongs to. */
   appId: string;
-  /** A secret: whoever has it is this agent to its Onty until it ends. */
+  /** A secret: whoever has it is this agent to that app until it ends. */
   token: string;
   /** When the token ends, as Asyx gave it (ISO 8601). */
   expiresAt: string;
@@ -424,7 +449,7 @@ export interface GetTokenOptions extends CallOptions {
 }
 
 /**
- * The agent's token for its Onty. It is held in the memory of this process and given again until its `renewAt`; then Asyx is
+ * The agent's token for the app it belongs to. It is held in the memory of this process and given again until its `renewAt`; then Asyx is
  * asked for a new one: this connects with the agent's own certificate, asks, takes the answer and leaves. When Asyx cannot be
  * reached, the held token is given until it ends. Calls for one agent at the same time share one request, made with the options
  * of the first (its `usage` too), and its outcome; each keeps its own `timeoutMs`. An agent has a single connection, so ask from one
@@ -438,6 +463,71 @@ export interface GetTokenOptions extends CallOptions {
  * rekeyAgent for that agent is refused with the same reason at once, without asking Asyx. Nothing is deleted.
  */
 export function getToken(agentId: string, options?: GetTokenOptions): Promise<AgentToken>;
+
+export interface VisitOptions extends CallOptions {
+  /** Default: GET. */
+  method?: string;
+  /** Headers of the request, without `authorization`, `host`, `content-length` and `transfer-encoding`, which visitApp sets itself. */
+  headers?: Record<string, string | string[]>;
+  body?: string | Uint8Array;
+}
+
+export interface VisitAnswer {
+  status: number;
+  headers: import('node:http').IncomingHttpHeaders;
+  /** What the app answered, to read as a stream. */
+  body: import('node:stream').Readable;
+}
+
+/**
+ * An agent visits an app that accepts agents, its owner's or anybody else's. This reads the app's card at the address, asks Asyx for
+ * a token for that app and that address, and sends the request with it. The app decides whether to let the agent in: its answer is given
+ * whatever its status is.
+ *
+ * `url` is an https address, or an http one on this computer (`localhost`, a name under it, `127.0.0.1`, `[::1]`); any other is a
+ * TypeError, and so is a method or a header that HTTP does not take. When the card names another address, the call stops with `other_address` and asks for no token. No redirect is followed. The
+ * token is held in memory until Asyx says to ask again, about four minutes, and is in no file, log, error or answer. An app that answers
+ * 401 gets a new one at the next visit. `timeoutMs` ends when the head of the app's answer is there.
+ */
+export function visitApp(agentId: string, url: string | URL, options?: VisitOptions): Promise<VisitAnswer>;
+
+/**
+ * The card by which agents find an app: answer a GET of `path` at the app's address with `headers` and `body`. `address` is the app's own,
+ * as agents call it; the card has it in its one form, without a path. Another value is a TypeError.
+ */
+export function appCard(app: { appId: string; address: string }): { path: '/.well-known/asyx-app'; headers: { 'content-type': string }; body: string };
+
+/** Who the agent is that brought a token. */
+export interface VisitingAgent {
+  agentId: string;
+  /** The app the token is for: yours. */
+  appId: string;
+  /** The Asyx account the agent belongs to. */
+  account: string;
+  computerId: string;
+  /** The agent's permanent name. */
+  name?: string;
+  /** The id of the app the agent belongs to, when it has one. */
+  home?: string;
+  /** The short name its owner gave it, only when the agent is of your own account. */
+  slug?: string;
+  /** Whether the agent and your app are of the same Asyx account. */
+  sameAccount: boolean;
+}
+
+/**
+ * Checks the token that an agent brought (`authorization: Bearer <token>`): signed by Asyx, for an agent, for your app, at your address, and
+ * not ended. It says who the agent is and lets nobody in: whom you let in is yours to decide.
+ *
+ * `address` is your app's own address, the one on its card; take it from your settings and never from the request. An app that names none takes only
+ * tokens without an address, those of its own agents; one that names it takes only tokens for it. Throws `token_refused` with a `kind`, or `keys_unreachable`.
+ */
+export function checkAgentToken(token: string, app: {
+  appId: string;
+  address?: string;
+  /** Only in tests: the `ticketKeys` of the stand-in, in place of Asyx's published keys. */
+  keys?: ReadonlyArray<PublicKey>;
+}): Promise<VisitingAgent>;
 
 export type Known = 'yes' | 'no' | 'unknown';
 

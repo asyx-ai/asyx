@@ -35,6 +35,8 @@ const (
 	AgentName  = "asyx-agt-0000-00000000000B" // it has no slug
 	Account    = "stand-in"
 	Email      = "owner@example.com"
+	// VisitedAppID is an app of another account, which the agent may visit at any address: Client.VisitApp gets a token for it.
+	VisitedAppID = "app_BBBBBBBBBBBB"
 )
 
 const keyNumber = "stand-in"
@@ -201,9 +203,19 @@ func (s *StandIn) answer(q broker.Question) map[string]any {
 		delete(s.started, request)
 		ends := now.Add(2 * time.Minute)
 		return map[string]any{"ok": true, "appId": AppID, "expiresAt": at(ends), "ticket": s.sign(map[string]any{"use": "person", "sub": Account, "email": Email, "amr": []string{"passkey"}, "auth_time": now.Unix() - 60, "request": request}, now, ends)}
+	case q.ID == AgentID && command == "token" && q.Message["app"] != nil:
+		app, door := q.Message["app"], q.Message["door"]
+		if app == AppID {
+			return no("app_takes_no_visits", "Apps of this kind take no visits from agents yet. No token was given.")
+		} else if app != VisitedAppID {
+			return no("app_not_found", "No app that accepts agents has this id. No token was given.")
+		}
+		ends := now.Add(5 * time.Minute)
+		return map[string]any{"ok": true, "agentId": AgentID, "appId": app, "door": door, "name": AgentName, "slug": nil, "expiresAt": at(ends), "renewAt": at(now.Add(4 * time.Minute)),
+			"token": s.sign(map[string]any{"use": "agent", "aud": app, "door": door, "sub": AgentID, "computer": ComputerID, "name": AgentName, "home": AppID, "same_account": false}, now, ends)}
 	case q.ID == AgentID && command == "token":
 		ends := now.Add(12 * time.Hour)
-		given := map[string]any{"ok": true, "agentId": AgentID, "appId": AppID, "name": AgentName, "slug": nil, "expiresAt": at(ends), "renewAt": at(now.Add(6 * time.Hour)), "token": s.sign(map[string]any{"use": "agent", "sub": AgentID, "computer": ComputerID}, now, ends)}
+		given := map[string]any{"ok": true, "agentId": AgentID, "appId": AppID, "name": AgentName, "slug": nil, "expiresAt": at(ends), "renewAt": at(now.Add(6 * time.Hour)), "token": s.sign(map[string]any{"use": "agent", "sub": AgentID, "computer": ComputerID, "name": AgentName, "home": AppID, "same_account": true}, now, ends)}
 		if _, sent := q.Message["usage"]; sent {
 			given["usage"] = "taken"
 			if s.usageRefused {
@@ -216,7 +228,10 @@ func (s *StandIn) answer(q broker.Question) map[string]any {
 }
 
 func (s *StandIn) sign(claims map[string]any, from, to time.Time) string {
-	claims["iss"], claims["aud"], claims["account"] = "https://agents.asyx.ai", AppID, Account
+	claims["iss"], claims["account"] = "https://agents.asyx.ai", Account
+	if claims["aud"] == nil {
+		claims["aud"] = AppID
+	}
 	claims["iat"], claims["exp"], claims["jti"] = from.Unix(), to.Unix(), rand.Text()
 	part := func(v any) string { text, _ := json.Marshal(v); return base64.RawURLEncoding.EncodeToString(text) }
 	body := part(map[string]string{"alg": "RS256", "typ": "JWT", "kid": keyNumber}) + "." + part(claims)

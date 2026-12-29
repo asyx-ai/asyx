@@ -28,6 +28,9 @@ var sentence = map[Kind]string{
 	KindNotForAPerson:    "not for a person",
 	KindNotForAnAgent:    "not for an agent",
 	KindOtherOnty:        "for another Onty",
+	KindOtherAddress:     "for another address",
+	KindAddressNotNamed:  "it names an address, and this app has named none",
+	KindAddressMissing:   "it names no address",
 	KindOtherAccount:     "for another account",
 	KindOtherSignIn:      "for another sign-in",
 	KindLifeWrong:        "its life is not two minutes",
@@ -35,6 +38,10 @@ var sentence = map[Kind]string{
 	KindEnded:            "it has ended",
 	KindPersonIncomplete: "it does not say who signed in, how and when",
 }
+
+// forAnotherApp is said of an agent's token for another app than the one that checks it; of a person's ticket it is another Onty, since only
+// Onty signs people in. The kind is the same.
+const forAnotherApp = "for another app"
 
 // SignIn is what a person's ticket must be for.
 type SignIn struct {
@@ -85,12 +92,45 @@ type Agent struct {
 	AppID      string
 	Account    string
 	ComputerID string
+	// Name is the agent's permanent name, as asyx-agt-7F3A-CB0C82C08359. Empty in a token that says none.
+	Name string
+	// Home is the id of the app the agent belongs to. Empty when it has none.
+	Home string
+	// Slug is the short name its owner gave it, only for an agent of the app's own account.
+	Slug string
+	// SameAccount says that the agent and the app are of one Asyx account. False in a token that does not say it.
+	SameAccount bool
 }
 
-// CheckAgentToken checks an agent's token: signed by Asyx, for an agent, for this Onty, and not ended.
-func (c *Client) CheckAgentToken(ctx context.Context, token, appID string) (Agent, error) {
+// CheckOption is something more for Client.CheckAgentToken.
+type CheckOption func(*checkOptions)
+
+type checkOptions struct{ address *string }
+
+// AtAddress names the app's own address, the one on its card, for tokens of agents that visit it. Take it from the settings of the app and
+// never from the request.
+func AtAddress(address string) CheckOption {
+	return func(o *checkOptions) { o.address = &address }
+}
+
+// CheckAgentToken checks an agent's token: signed by Asyx, for an agent, for this app, and not ended. It says who the agent is and lets
+// nobody in: whom the app lets in is the app's to decide.
+//
+// With AtAddress it takes only a token for that address, of an agent that visits the app. Without it, it takes only a token that names no
+// address, of an agent of the app's own.
+func (c *Client) CheckAgentToken(ctx context.Context, token, appID string, options ...CheckOption) (Agent, error) {
 	if appID == "" {
-		return Agent{}, errors.New("agent: CheckAgentToken needs the Onty's id")
+		return Agent{}, errors.New("agent: CheckAgentToken needs the app's id")
+	}
+	var with checkOptions
+	for _, option := range options {
+		option(&with)
+	}
+	var at place
+	if with.address != nil {
+		if at = placeOf(*with.address); at == (place{}) {
+			return Agent{}, errors.New("agent: CheckAgentToken needs the app's address as an https address, or an http one on this computer")
+		}
 	}
 	if strings.Count(token, ".") == 1 {
 		token += "." // no signature at all is as an empty one
@@ -100,9 +140,13 @@ func (c *Client) CheckAgentToken(ctx context.Context, token, appID string) (Agen
 	if err != nil {
 		return Agent{}, err
 	}
-	agent, kind := t.agent(keys, appID, c.clock())
+	agent, kind := t.agent(keys, appID, at, c.clock())
 	if kind != "" {
-		return Agent{}, &Error{Code: CodeTokenRefused, Message: "This token is not accepted: " + sentence[kind] + ".", Kind: kind}
+		why := sentence[kind]
+		if kind == KindOtherOnty {
+			why = forAnotherApp
+		}
+		return Agent{}, &Error{Code: CodeTokenRefused, Message: "This token is not accepted: " + why + ".", Kind: kind}
 	}
 	return agent, nil
 }
@@ -211,7 +255,7 @@ func (t signed) person(keys map[string]*rsa.PublicKey, expected SignIn, now int6
 	return Person{ID: id, Email: email, Account: expected.Account, How: how, SignedInAt: time.Unix(signedIn, 0).UTC()}, ""
 }
 
-func (t signed) agent(keys map[string]*rsa.PublicKey, appID string, now time.Time) (agent Agent, kind Kind) {
+func (t signed) agent(keys map[string]*rsa.PublicKey, appID string, at place, now time.Time) (agent Agent, kind Kind) {
 	if t.header == nil || t.claims == nil {
 		return Agent{}, KindNotAToken
 	}
@@ -219,18 +263,24 @@ func (t signed) agent(keys map[string]*rsa.PublicKey, appID string, now time.Tim
 		return Agent{}, kind
 	}
 	ends, _ := t.claims["exp"].(float64)
+	door, hasDoor := t.claims["door"]
+	named := at != place{}
 	switch {
 	case t.claims["use"] != "agent":
 		return Agent{}, KindNotForAnAgent
 	case t.claims["aud"] != appID:
 		return Agent{}, KindOtherOnty
+	case hasDoor && !named:
+		return Agent{}, KindAddressNotNamed
+	case !hasDoor && named:
+		return Agent{}, KindAddressMissing
+	case hasDoor && door != at.String():
+		return Agent{}, KindOtherAddress
 	case ends*1000 <= float64(now.UnixMilli()):
 		return Agent{}, KindEnded
 	}
-	id, _ := t.claims["sub"].(string)
-	account, _ := t.claims["account"].(string)
-	computer, _ := t.claims["computer"].(string)
-	return Agent{ID: id, AppID: appID, Account: account, ComputerID: computer}, ""
+	text := func(claim string) string { v, _ := t.claims[claim].(string); return v }
+	return Agent{ID: text("sub"), AppID: appID, Account: text("account"), ComputerID: text("computer"), Name: text("name"), Home: text("home"), Slug: text("slug"), SameAccount: t.claims["same_account"] == true}, ""
 }
 
 // whole reads a whole number as JSON has it: 120, 120.0 and 1.2e2 are the same.

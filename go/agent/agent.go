@@ -1,5 +1,5 @@
-// Package agent is Onty's half of @asyx/agent in Go: it asks Asyx a question as an Onty, gets an agent's token, signs a person in
-// and checks what Asyx signed. What it keeps to is written in packages/agent-contract, where this module is made.
+// Package agent is for a program that is an app which accepts agents, or that works for an agent: an agent visits an app with it, and
+// the app checks who the agent is. For Onty it also signs a person in. What it keeps to is written in packages/agent-contract, where this module is made.
 //
 // It is published only on the owner's word; README.md shows how it is used. It only reads under ~/.asyx, prints nothing, and
 // keeps tokens and keys in memory alone.
@@ -30,11 +30,13 @@ type Client struct {
 	Dial func(ctx context.Context, network, address string) (net.Conn, error)
 	// Keys reads the published keys. Nil: the network. Tests use it.
 	Keys http.RoundTripper
+	// Apps reaches the apps that VisitApp calls. Nil: the network. Tests use it. It must follow no redirect.
+	Apps http.RoundTripper
 
 	now func() time.Time // the clock; nil: time.Now
 
 	mu     sync.Mutex
-	held   map[string]AgentToken // by home folder and agent
+	held   map[string]AgentToken // by home folder and agent, and by the address for a visit
 	asking map[string]*request   // the question on its way
 	keys   publishedKeys
 }
@@ -84,8 +86,8 @@ func sleep(ctx context.Context, d time.Duration) {
 
 var commandName = regexp.MustCompile(`^[a-z_]{1,40}$`)
 
-// AskAsApp asks Asyx one question as an Onty, with the Onty's own certificate: it connects, asks, takes the answer and leaves. It
-// gives Asyx's answer; a refusal is an *Error. Two calls for one Onty in this process wait for each other.
+// AskAsApp asks Asyx one question as an app, with the app's own certificate: it connects, asks, takes the answer and leaves. It
+// gives Asyx's answer; a refusal is an *Error. Two calls for one app in this process wait for each other.
 func (c *Client) AskAsApp(ctx context.Context, appID, command string, message map[string]any) (map[string]any, error) {
 	if !commandName.MatchString(command) {
 		return nil, errors.New("agent: AskAsApp needs a command of small letters and underscores")

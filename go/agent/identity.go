@@ -19,18 +19,31 @@ type kind struct {
 	id                              *regexp.Regexp
 	notHere, noKey, broken, stopped *Error
 	tooOld                          *Error // nil for an agent, whose folder says no form of its key
+	own                             *kind  // what is said instead of an app whose app.json says own: one that its maker made without Onty
 }
 
 // highestForm is the highest form of an app's key, keyForm in its app.json, that this module can use: 1 is a file, 2 the Mac's chip.
 const highestForm = 2
 
+// The word for an app comes from its kind, which its app.json says, and is chosen in read alone. Where no app is found the
+// sentence says "this app", which is true of both kinds.
+var ownApp = kind{
+	noKey:   &Error{Code: CodeKeyMissing, Message: "This app's key is missing on this computer, so its identity cannot be used here. asyx app rekey with its id gives it a new key and certificate."},
+	broken:  &Error{Code: CodeAppNotHere, Message: "Files of this app's identity are missing or broken on this computer. Run asyx app create again with the same ref: it gives the same identity and puts them back."},
+	stopped: &Error{Code: CodeAppStopped, Message: "Asyx does not accept this app's certificate now. Agents are off for this computer, or the computer or this app was removed. asyx status says how the computer stands, and asyx app list shows its apps."},
+	tooOld:  formTooNew,
+}
+
+var formTooNew = &Error{Code: CodeModuleTooOld, Message: "The app's key is kept in a newer form than this program can read: upgrade the program."}
+
 var onty = kind{
+	own:    &ownApp,
 	folder: "apps", file: "app.json", id: regexp.MustCompile(`^app_[0-9A-F]{12}$`),
-	notHere: &Error{Code: CodeAppNotHere, Message: "This Onty is not on this computer. asyx app list shows the ones that are."},
+	notHere: &Error{Code: CodeAppNotHere, Message: "This app is not on this computer. asyx app list shows the ones that are."},
 	noKey:   &Error{Code: CodeKeyMissing, Message: "Onty's key is missing on this computer, so its identity cannot be used here. Remove this Onty in the Asyx console and create it again. Removing it also removes its agents."},
 	broken:  &Error{Code: CodeAppNotHere, Message: "Files of this Onty's identity are missing or broken on this computer. Run asyx app create again with the same ref: it gives the same identity and puts them back."},
 	stopped: &Error{Code: CodeAppStopped, Message: "Asyx does not accept Onty's certificate now. Agents are off for this computer, or the computer or this Onty was removed. asyx status says how the computer stands, and asyx app list shows its apps."},
-	tooOld:  &Error{Code: CodeModuleTooOld, Message: "This app's key is kept in a newer form than this program can read: upgrade the program."},
+	tooOld:  formTooNew,
 }
 
 var anAgent = kind{
@@ -38,7 +51,7 @@ var anAgent = kind{
 	notHere: &Error{Code: CodeAgentNotHere, Message: "This agent is not on this computer."},
 	noKey:   &Error{Code: CodeKeyMissing, Message: "This agent's key is missing on this computer, so its identity cannot be used here. Remove this agent in the Asyx console and create a new one."},
 	broken:  &Error{Code: CodeAgentNotHere, Message: "Files of this agent's identity are missing or broken on this computer. Remove this agent in the Asyx console and create a new one."},
-	stopped: &Error{Code: CodeAgentStopped, Message: "Asyx does not accept this agent's certificate now. The agent is paused or was removed, its Onty was removed, Agents are off for this computer, or the computer was removed. Open the page Agents in the Asyx console to see which."},
+	stopped: &Error{Code: CodeAgentStopped, Message: "Asyx does not accept this agent's certificate now. The agent is paused or was removed, its app was removed, Agents are off for this computer, or the computer was removed. Open the page Agents in the Asyx console to see which."},
 }
 
 // removedSays has Asyx's codes for an agent that was removed, alone or with its app, and Asyx's words for each.
@@ -76,6 +89,7 @@ type identity struct {
 	chain             [][]byte
 	leaf              *x509.Certificate
 	roots             *x509.CertPool
+	stopped           *Error // what is said when AWS refuses its certificate
 }
 
 // betweenReads is the moment a key and a certificate that do not fit are given before they are read again.
@@ -110,6 +124,9 @@ func (k *kind) read(dir, id string) (own *identity, fits bool, refusal *Error) {
 	if about["status"] != "active" {
 		return nil, false, k.notHere
 	}
+	if about["own"] == true && k.own != nil {
+		k = k.own
+	}
 	// before the key is looked for; which key is used, the files say
 	if form, _ := about["keyForm"].(float64); k.tooOld != nil && form > highestForm {
 		return nil, false, k.tooOld
@@ -130,7 +147,7 @@ func (k *kind) read(dir, id string) (own *identity, fits bool, refusal *Error) {
 	}
 	roots := x509.NewCertPool()
 	roots.AppendCertsFromPEM(root) // without one in it no server is accepted
-	own = &identity{id: id, dir: dir, endpoint: endpoint, key: key, chain: chain, leaf: leaf, roots: roots}
+	own = &identity{id: id, dir: dir, endpoint: endpoint, key: key, chain: chain, leaf: leaf, roots: roots, stopped: k.stopped}
 	return own, key.fits(leaf), nil
 }
 

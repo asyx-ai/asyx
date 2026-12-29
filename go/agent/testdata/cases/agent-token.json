@@ -125,7 +125,7 @@
         "refusal": {
           "code": "token_refused",
           "kind": "other_onty",
-          "words": "This token is not accepted: for another Onty."
+          "words": "This token is not accepted: for another app."
         }
       }
     },
@@ -146,7 +146,7 @@
         "refusal": {
           "code": "token_refused",
           "kind": "other_onty",
-          "words": "This token is not accepted: for another Onty."
+          "words": "This token is not accepted: for another app."
         }
       }
     },
@@ -167,7 +167,7 @@
         "refusal": {
           "code": "token_refused",
           "kind": "other_onty",
-          "words": "This token is not accepted: for another Onty."
+          "words": "This token is not accepted: for another app."
         }
       }
     },

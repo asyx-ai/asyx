@@ -845,6 +845,39 @@
       }
     },
     {
+      "name": "starting a sign-in is refused: not_onty",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "onty",
+      "call": {
+        "start_sign_in": {
+          "id": "app_0A1B2C3D4E5F",
+          "requestValue": "request-value_AAAAAAAAAAAA"
+        }
+      },
+      "connections": [
+        {
+          "answers": [
+            {
+              "to": "this request",
+              "data": {
+                "op": "app_sign_in_start",
+                "ok": false,
+                "error": "not_onty",
+                "message": "Only Onty signs people in through Asyx, and this is an app of your own. Nothing was changed."
+              }
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "refusal": {
+          "code": "refused",
+          "reason": "not_onty",
+          "words": "Only Onty signs people in through Asyx, and this is an app of your own. Nothing was changed."
+        }
+      }
+    },
+    {
       "name": "exchanging a code is refused: too_many_sign_ins",
       "time": "2026-12-01T12:00:00.000Z",
       "identity": "onty",
@@ -874,6 +907,39 @@
           "code": "refused",
           "reason": "too_many_sign_ins",
           "words": "Asyx starts at most 60 sign-ins in an hour for one Onty. No sign-in was started."
+        }
+      }
+    },
+    {
+      "name": "exchanging a code is refused: not_onty",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "onty",
+      "call": {
+        "exchange_sign_in_code": {
+          "id": "app_0A1B2C3D4E5F",
+          "code": "the-code"
+        }
+      },
+      "connections": [
+        {
+          "answers": [
+            {
+              "to": "this request",
+              "data": {
+                "op": "app_sign_in_exchange",
+                "ok": false,
+                "error": "not_onty",
+                "message": "Only Onty signs people in through Asyx, and this is an app of your own. Nothing was changed."
+              }
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "refusal": {
+          "code": "refused",
+          "reason": "not_onty",
+          "words": "Only Onty signs people in through Asyx, and this is an app of your own. Nothing was changed."
         }
       }
     },
@@ -1823,7 +1889,7 @@
                 "op": "agent_token",
                 "ok": false,
                 "error": "no_onty",
-                "message": "This agent belongs to no Onty, so there is no token for it."
+                "message": "This is an independent agent and belongs to no app. To get a token, name the app it is for and the address of that app."
               }
             }
           ]
@@ -1833,7 +1899,7 @@
         "refusal": {
           "code": "refused",
           "reason": "no_onty",
-          "words": "This agent belongs to no Onty, so there is no token for it."
+          "words": "This is an independent agent and belongs to no app. To get a token, name the app it is for and the address of that app."
         }
       }
     },
@@ -2643,7 +2709,7 @@
       "expect": {
         "refusal": {
           "code": "agent_stopped",
-          "words": "Asyx does not accept this agent's certificate now. The agent is paused or was removed, its Onty was removed, Agents are off for this computer, or the computer was removed. Open the page Agents in the Asyx console to see which."
+          "words": "Asyx does not accept this agent's certificate now. The agent is paused or was removed, its app was removed, Agents are off for this computer, or the computer was removed. Open the page Agents in the Asyx console to see which."
         }
       }
     },
@@ -2899,7 +2965,7 @@
       "expect": {
         "refusal": {
           "code": "agent_stopped",
-          "words": "Asyx does not accept this agent's certificate now. The agent is paused or was removed, its Onty was removed, Agents are off for this computer, or the computer was removed. Open the page Agents in the Asyx console to see which."
+          "words": "Asyx does not accept this agent's certificate now. The agent is paused or was removed, its app was removed, Agents are off for this computer, or the computer was removed. Open the page Agents in the Asyx console to see which."
         }
       }
     },
@@ -3204,7 +3270,7 @@
       "expect": {
         "refusal": {
           "code": "agent_stopped",
-          "words": "Asyx does not accept this agent's certificate now. The agent is paused or was removed, its Onty was removed, Agents are off for this computer, or the computer was removed. Open the page Agents in the Asyx console to see which."
+          "words": "Asyx does not accept this agent's certificate now. The agent is paused or was removed, its app was removed, Agents are off for this computer, or the computer was removed. Open the page Agents in the Asyx console to see which."
         }
       }
     },

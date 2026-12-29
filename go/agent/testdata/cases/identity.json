@@ -160,7 +160,7 @@
       "expect": {
         "refusal": {
           "code": "app_not_here",
-          "words": "This Onty is not on this computer. asyx app list shows the ones that are."
+          "words": "This app is not on this computer. asyx app list shows the ones that are."
         }
       }
     },
@@ -206,7 +206,7 @@
       "expect": {
         "refusal": {
           "code": "app_not_here",
-          "words": "This Onty is not on this computer. asyx app list shows the ones that are."
+          "words": "This app is not on this computer. asyx app list shows the ones that are."
         }
       }
     },
@@ -256,7 +256,7 @@
       "expect": {
         "refusal": {
           "code": "app_not_here",
-          "words": "This Onty is not on this computer. asyx app list shows the ones that are."
+          "words": "This app is not on this computer. asyx app list shows the ones that are."
         }
       }
     },
@@ -302,7 +302,7 @@
       "expect": {
         "refusal": {
           "code": "app_not_here",
-          "words": "This Onty is not on this computer. asyx app list shows the ones that are."
+          "words": "This app is not on this computer. asyx app list shows the ones that are."
         }
       }
     },
@@ -348,7 +348,7 @@
       "expect": {
         "refusal": {
           "code": "app_not_here",
-          "words": "This Onty is not on this computer. asyx app list shows the ones that are."
+          "words": "This app is not on this computer. asyx app list shows the ones that are."
         }
       }
     },
@@ -392,7 +392,7 @@
       "expect": {
         "refusal": {
           "code": "app_not_here",
-          "words": "This Onty is not on this computer. asyx app list shows the ones that are."
+          "words": "This app is not on this computer. asyx app list shows the ones that are."
         }
       }
     },
@@ -414,7 +414,7 @@
       "expect": {
         "refusal": {
           "code": "app_not_here",
-          "words": "This Onty is not on this computer. asyx app list shows the ones that are."
+          "words": "This app is not on this computer. asyx app list shows the ones that are."
         }
       }
     },
@@ -436,7 +436,7 @@
       "expect": {
         "refusal": {
           "code": "app_not_here",
-          "words": "This Onty is not on this computer. asyx app list shows the ones that are."
+          "words": "This app is not on this computer. asyx app list shows the ones that are."
         }
       }
     },
@@ -458,7 +458,7 @@
       "expect": {
         "refusal": {
           "code": "app_not_here",
-          "words": "This Onty is not on this computer. asyx app list shows the ones that are."
+          "words": "This app is not on this computer. asyx app list shows the ones that are."
         }
       }
     },
@@ -480,7 +480,7 @@
       "expect": {
         "refusal": {
           "code": "app_not_here",
-          "words": "This Onty is not on this computer. asyx app list shows the ones that are."
+          "words": "This app is not on this computer. asyx app list shows the ones that are."
         }
       }
     },
@@ -1067,6 +1067,118 @@
         "refusal": {
           "code": "unreachable",
           "words": "Asyx cannot be reached. Check the network connection and try again."
+        }
+      }
+    },
+    {
+      "name": "an app of one's own: its key is missing",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "onty",
+      "change": {
+        "app.json": {
+          "json": {
+            "appId": "app_0A1B2C3D4E5F",
+            "status": "active",
+            "name": "Home",
+            "acceptsAgents": true,
+            "ref": "onty-1",
+            "computerId": "cli_0123456789AB",
+            "createdAt": "2026-11-01T08:00:00.000Z",
+            "own": true
+          }
+        },
+        "private.pem.key": null
+      },
+      "call": {
+        "ask_as_onty": {
+          "id": "app_0A1B2C3D4E5F",
+          "command": "return_address",
+          "message": {
+            "returnAddress": "http://onty.localhost:3070/signin/return"
+          }
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "key_missing",
+          "words": "This app's key is missing on this computer, so its identity cannot be used here. asyx app rekey with its id gives it a new key and certificate."
+        }
+      }
+    },
+    {
+      "name": "an app of one's own: its certificate is missing",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "onty",
+      "change": {
+        "app.json": {
+          "json": {
+            "appId": "app_0A1B2C3D4E5F",
+            "status": "active",
+            "name": "Home",
+            "acceptsAgents": true,
+            "ref": "onty-1",
+            "computerId": "cli_0123456789AB",
+            "createdAt": "2026-11-01T08:00:00.000Z",
+            "own": true
+          }
+        },
+        "device.pem.crt": null
+      },
+      "call": {
+        "ask_as_onty": {
+          "id": "app_0A1B2C3D4E5F",
+          "command": "return_address",
+          "message": {
+            "returnAddress": "http://onty.localhost:3070/signin/return"
+          }
+        }
+      },
+      "connections": [],
+      "expect": {
+        "refusal": {
+          "code": "app_not_here",
+          "words": "Files of this app's identity are missing or broken on this computer. Run asyx app create again with the same ref: it gives the same identity and puts them back."
+        }
+      }
+    },
+    {
+      "name": "an app of one's own: AWS closes the connection instead of accepting it",
+      "time": "2026-12-01T12:00:00.000Z",
+      "identity": "onty",
+      "change": {
+        "app.json": {
+          "json": {
+            "appId": "app_0A1B2C3D4E5F",
+            "status": "active",
+            "name": "Home",
+            "acceptsAgents": true,
+            "ref": "onty-1",
+            "computerId": "cli_0123456789AB",
+            "createdAt": "2026-11-01T08:00:00.000Z",
+            "own": true
+          }
+        }
+      },
+      "call": {
+        "ask_as_onty": {
+          "id": "app_0A1B2C3D4E5F",
+          "command": "return_address",
+          "message": {
+            "returnAddress": "http://onty.localhost:3070/signin/return"
+          }
+        }
+      },
+      "connections": [
+        {
+          "at": "connect",
+          "does": "close"
+        }
+      ],
+      "expect": {
+        "refusal": {
+          "code": "app_stopped",
+          "words": "Asyx does not accept this app's certificate now. Agents are off for this computer, or the computer or this app was removed. asyx status says how the computer stands, and asyx app list shows its apps."
         }
       }
     }

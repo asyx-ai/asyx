@@ -23,6 +23,16 @@ The code is the published build, with comments removed at packing time. It does 
 that a package was built from readable source; publishing the commented source with builds linked
 to it is the next step.
 
+## Agents and apps
+
+> **Agents & Apps is coming soon.** Independent agents and apps of your own need this plan.
+
+An agent you create with `asyx agent create` is an independent agent: it belongs to no app and can visit an app of your own or of somebody else. To create
+one for an app such as Onty, name the app: `asyx agent create --app <id>`. `asyx app list` shows the id. An app of your own that accepts
+agents is made with `asyx app create --accepts-agents --own`.
+
+## Documentation and licence
+
 Documentation: https://www.asyx.ai/docs
 
 The client is open source under Apache-2.0. The Asyx service and its backend are not.
