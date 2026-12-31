@@ -3,6 +3,7 @@ import { access } from 'node:fs/promises';
 import { join } from 'node:path';
 import { AsyxMqttClient, controlWildcard, controlOpen, controlClose, controlStatus } from "@asyx/mqtt-client";
 import { loadOrCreateClientId, getDeviceJsonPath } from "../lib/device.js";
+import { inHome } from "../lib/printed-lines.js";
 import { getSharedTransport } from "../lib/shared-transport.js";
 export default async function mqtt() {
     const isDev = process.env.NODE_ENV === 'dev';
@@ -12,7 +13,7 @@ export default async function mqtt() {
     }
     const deviceJsonPath = getDeviceJsonPath();
     await access(deviceJsonPath, fsConstants.F_OK).catch(() => {
-        console.error('This command is for dev use only. Missing ~/.asyx/device.json');
+        console.error(`This command is for dev use only. Missing ${inHome('.asyx/device.json')}`);
         process.exit(2);
     });
     const subcommand = process.argv[3];

@@ -1,16 +1,5 @@
-export class TunnelError extends Error {
-    code;
-    retryable;
-    details;
-    constructor(code, message = code, { retryable = false, cause, details } = {}) {
-        super(message, cause === undefined ? undefined : { cause });
-        this.name = new.target.name;
-        this.code = code;
-        this.retryable = retryable;
-        if (details !== undefined)
-            this.details = details;
-    }
-}
+import { TunnelError, ClockError } from './lib/clock-error.js';
+export { TunnelError, ClockError };
 export class SetupRequiredError extends TunnelError {
     constructor(code = 'setup_required', message, opts) { super(code, message, { retryable: false, ...opts }); }
 }

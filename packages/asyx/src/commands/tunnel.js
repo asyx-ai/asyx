@@ -22,6 +22,8 @@ async function explainAppStop(error) {
 import { exitInUse, printWaiting, tunnelOutput } from './in-use-messages.js';
 import { createControlPlaneSession } from '#tunnel-core/control-plane/session.js';
 import { KEY_SAYS } from '../lib/keys.js';
+import { exitForClock } from '../lib/clock-words.js';
+import { typedAgain } from '../lib/printed-lines.js';
 import { reopenRefused } from '../lib/refusal-sentences.js';
 function controlFatal({ reason }) {
     if (KEY_SAYS[reason])
@@ -84,7 +86,7 @@ server interruption. Press Ctrl+C to stop. Docs: https://www.asyx.ai/docs
         process.env.ASYX_TUNNEL_REPLACE = '1';
     tunnelOutput.json = parsed.json === true;
     tunnelOutput.wait = parsed.wait === true;
-    tunnelOutput.rerun = parsed.replace ? null : `asyx ${['tunnel', ...args.filter((a) => a !== '--wait' && a !== '--json')].join(' ')}`;
+    tunnelOutput.rerun = parsed.replace ? null : `asyx ${typedAgain(['tunnel', ...args.filter((a) => a !== '--wait' && a !== '--json')])}`;
     if (args[0] === "connect")
         return connect();
     if (parsed.minecraft) {
@@ -219,7 +221,7 @@ const KNOWN_TUNNEL_FLAGS = [
     '--help',
     '-h'
 ];
-function parseArgs(args) {
+export function parseArgs(args) {
     const parsed = {};
     const consumed = new Set();
     for (let i = 0; i < args.length; i++) {
@@ -391,18 +393,13 @@ async function connect() {
         const sessionId = crypto.randomUUID();
         const manifestVersion = Date.now().toString();
         const issuedAt = new Date().toISOString();
-        const { getFpHash } = await import("#tunnel-core/lib/fingerprint.js");
-        const fingerprint = await getFpHash(cfg.clientId);
-        if (fingerprint.fph === 'unavailable') {
-            logger.warn("fingerprint.unavailable", { clientId: cfg.clientId });
-            process.stderr.write('⚠️ hardware fingerprint unavailable; coordinator may require setup.\n');
-        }
+        const { getOpenFields } = await import("#tunnel-core/lib/open-fields.js");
         const registrationPayload = {
             clientId: cfg.clientId,
             sessionId,
             manifestVersion,
             issuedAt,
-            ...fingerprint
+            ...getOpenFields(cfg.clientId)
         };
         const ackPromise = ingress.awaitSessionId(sessionId, acknowledgmentTopic, 5000);
         await core.publish({
@@ -544,15 +541,16 @@ async function httpTunnel(localPort, secGroupSlug) {
         else if (code === 'quickpass_refresh_delayed')
             process.stdout.write(`⚠️  QuickPass token refresh delayed – reconnecting control plane… (retry ${retry})\n`);
         else if (code === 'local_service_unreachable')
-            process.stdout.write(`⚠️  Nothing is answering on localhost:${port}. The tunnel stays up; visitors see a "not reachable" page until your app is back.\n`);
+            process.stdout.write(`⚠️  Nothing is answering on localhost:${port}. The tunnel stays up; visitors see "This page isn't answering right now" until your app is back.\n`);
         else if (code === 'local_service_back')
             process.stdout.write(`✅ Your app on localhost:${port} is answering again.\n`);
         else if (code === 'local_answer_headers_too_long')
-            process.stdout.write(`⚠️  Your app on localhost:${port} answered, but the answer's headers are too long (asyx takes up to 32 KB). Visitors see a "not reachable" page for such an answer.\n`);
+            process.stdout.write(`⚠️  Your app on localhost:${port} answered, but the answer's headers are too long (asyx takes up to 32 KB). Visitors see "This page isn't answering right now" for such an answer.\n`);
     });
     handle.on('closed', ({ error }) => {
         if (!error)
             return;
+        exitForClock(error);
         if (error.code === 'setup_required') {
             process.stderr.write(`❌ ${error.message}\n`);
             process.exit(2);
@@ -570,6 +568,7 @@ async function httpTunnel(localPort, secGroupSlug) {
         await handle.open();
     }
     catch (error) {
+        exitForClock(error);
         await explainAppStop(error);
         if (error.code === 'address_in_use')
             exitInUse(error.details);
@@ -702,6 +701,7 @@ async function tcpTunnel(localPort, serviceName, kind = null, requestedExternalP
     handle.on('closed', ({ error }) => {
         if (!error)
             return;
+        exitForClock(error);
         if (error.code === 'setup_required') {
             process.stderr.write(`❌ ${error.message}\n`);
             process.exit(2);
@@ -749,6 +749,7 @@ async function tcpTunnel(localPort, serviceName, kind = null, requestedExternalP
         await handle.open();
     }
     catch (error) {
+        exitForClock(error);
         await explainAppStop(error);
         if (error.code === 'address_in_use')
             exitInUse(error.details);
@@ -859,6 +860,7 @@ async function udpTunnel(targetPort, requestedExternalPort = null, targetHost = 
     handle.on('closed', ({ error }) => {
         if (!error)
             return;
+        exitForClock(error);
         if (error.code === 'setup_required') {
             process.stderr.write(`❌ ${error.message}\n`);
             process.exit(2);
@@ -876,6 +878,7 @@ async function udpTunnel(targetPort, requestedExternalPort = null, targetHost = 
         await handle.open();
     }
     catch (error) {
+        exitForClock(error);
         await explainAppStop(error);
         if (error.code === 'address_in_use')
             exitInUse(error.details);

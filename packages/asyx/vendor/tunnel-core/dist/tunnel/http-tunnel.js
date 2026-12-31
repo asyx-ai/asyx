@@ -1,3 +1,4 @@
+import { serverNow, steadyNow, clockErrorFor } from '../lib/server-clock.js';
 import WebSocket from 'ws';
 import crypto from 'node:crypto';
 import { sendControlAndWaitAck, dispatchControlFrame, clearAllWaiters } from './ws-control.js';
@@ -76,7 +77,18 @@ function sanitizeLocalRequest(url, headers, bodyBuffer, localPort) {
     }
     return { path: url, headers: out };
 }
-export const LOCAL_UNAVAILABLE_PAGE = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Service not reachable</title></head><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem;color:#334155"><h1 style="font-size:1.4rem;color:#0f172a">This service is not reachable right now</h1><p>The tunnel is up, but the app behind it is not answering. It may be restarting; try again in a moment.</p></body></html>';
+export const LOCAL_UNAVAILABLE_PAGE = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>This page isn’t answering right now</title>
+<style>:root{color-scheme:light}*{box-sizing:border-box;margin:0}body{min-height:100vh;display:flex;flex-direction:column;background:linear-gradient(90deg,#ffd84a 4.5%,#e8edef 4.5%) fixed;color:#14201c;font:400 18px/1.5 Archivo,"Helvetica Neue",Helvetica,Arial,sans-serif;-webkit-text-size-adjust:100%}a{color:inherit;text-underline-offset:.2em}a:focus-visible{outline:3px solid #14201c;outline-offset:3px;border-radius:3px}header,main{padding:20px calc(7% + 40px) 0 max(56px,9vw)}header{display:flex;justify-content:space-between;align-items:center;gap:20px;font-size:16px;font-weight:500}header a{padding:9px 0;text-decoration:none}header a:hover{text-decoration:underline}.logo{display:flex;align-items:center;gap:10px;font-size:22px;font-weight:700}main{padding-top:clamp(28px,9vh,90px);padding-bottom:60px}h1{max-width:15em;font-size:clamp(36px,4.2vw,66px);line-height:1.04;letter-spacing:-.035em;font-weight:750}p{max-width:31em;margin-top:22px;font-size:clamp(19px,1.45vw,23px);line-height:1.42}p.s{font-size:18px;color:#3f4c47}.b{display:inline-flex;align-items:center;justify-content:center;min-height:56px;margin-top:30px;padding:0 28px;border-radius:6px;background:#14201c;color:#fff;font-size:19px;font-weight:600;text-decoration:none}.b:hover{background:#2c3f38}@media(max-width:820px){body{background:linear-gradient(90deg,#ffd84a 10px,#e8edef 10px) fixed}header,main{padding-left:30px;padding-right:20px}header{padding-top:12px}.b{width:100%}}h1{text-wrap:balance}</style></head>
+<body>
+<header><a class="logo" href="https://www.asyx.ai/"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M1 1h12v24H1z" fill="currentColor"/><path d="M13 2h11v22H13" fill="none" stroke="currentColor" stroke-width="2"/></svg>Asyx</a><a href="https://www.asyx.ai/">What is Asyx?</a></header>
+<main><h1>This page isn’t answering right now.</h1>
+<p>It may be starting up, or switched off. Try again in a moment.</p>
+<a class="b" href="">Try again</a>
+<p class="s">Is this your page? Your tunnel is open. Check that your app is running on your computer.</p>
+</main>
+</body></html>
+`;
 export class HttpTunnel {
     constructor({ relayUrl, jwt, deviceId, requestId, localPort, log, coordinatorCore, coordinatorIngress, isControlPlaneConnected = () => true, waitForControlPlane = () => Promise.resolve(), getLastMqttError = () => null, getForceReconnect = () => null, controlPlaneTimeoutMs = 60000, secGroupSlug = null, instanceId = null, onFatal = null, onNotice = null, onLeaseClosed = null, requestSink = null, }) {
         this.requestSink = requestSink || new LocalPortSink(localPort);
@@ -528,7 +540,7 @@ export class HttpTunnel {
                 return null;
             }
             const expMs = parsed.exp * 1000;
-            const nowMs = Date.now();
+            const nowMs = serverNow();
             const issuedAtMs = parsed.iat ? parsed.iat * 1000 : null;
             const skewMs = expMs - nowMs;
             return { expMs, issuedAtMs, skewMs };
@@ -565,7 +577,7 @@ export class HttpTunnel {
             return;
         }
         const { expMs, issuedAtMs, skewMs } = decoded;
-        const nowMs = Date.now();
+        const nowMs = serverNow();
         const ttlMs = expMs - (issuedAtMs ?? expMs - this.LEAD_MS);
         if (ttlMs <= this.LEAD_MS) {
             const adjusted = Math.max(30000, Math.floor(ttlMs / 4));
@@ -628,7 +640,7 @@ export class HttpTunnel {
             return false;
         }
         const decoded = this._decodeJwtExp(newJwt);
-        const leadSeconds = decoded ? Math.floor((decoded.expMs - Date.now()) / 1000) : undefined;
+        const leadSeconds = decoded ? Math.floor((decoded.expMs - serverNow()) / 1000) : undefined;
         const payload = JSON.stringify({
             op: 'reauth',
             leaseId: assignment.leaseId,
@@ -654,7 +666,7 @@ export class HttpTunnel {
                     };
                     this.scheduleRefresh(this.jwt, 'reauth_success');
                     const ackLeadSeconds = ack.active?.exp
-                        ? Math.floor((ack.active.exp * 1000 - Date.now()) / 1000)
+                        ? Math.floor((ack.active.exp * 1000 - serverNow()) / 1000)
                         : leadSeconds;
                     this.log.info('jwt.reauth.ok', {
                         leadSeconds: ackLeadSeconds,
@@ -691,7 +703,7 @@ export class HttpTunnel {
         if (!this.jwtMeta || !this.jwtMeta.expMs) {
             return false;
         }
-        const nowMs = Date.now();
+        const nowMs = serverNow();
         const { expMs } = this.jwtMeta;
         if (nowMs + this.LEAD_MS >= expMs) {
             this.log.info('jwt.refresh.schedule.immediate', {
@@ -853,7 +865,7 @@ export class HttpTunnel {
         }
     }
     async open() {
-        return this._attemptConnect();
+        return new Promise((resolve, reject) => { this._rejectOpen = reject; this._attemptConnect().then(resolve, reject); });
     }
     async _attemptConnect() {
         return new Promise((resolve, reject) => {
@@ -885,6 +897,8 @@ export class HttpTunnel {
                 rejectUnauthorized: true
             });
             this.ws.on('open', () => {
+                this._opened = true;
+                this._clockError = null;
                 this.log.info({ relayUrl: this.relayUrl, localPort: this.localPort }, 'Tunnel WS open - proxy mode active');
                 this.retryCount = 0;
                 for (const notify of (this._openWaiters || []).splice(0))
@@ -897,10 +911,10 @@ export class HttpTunnel {
                 this.startHeartbeat();
                 resolve();
             });
-            this.ws.on('pong', () => { this.lastInboundMs = Date.now(); });
+            this.ws.on('pong', () => { this.lastInboundMs = steadyNow(); });
             this.ws.on('message', (data, isBinary) => {
                 this.lastActivityMs = Date.now();
-                this.lastInboundMs = this.lastActivityMs;
+                this.lastInboundMs = steadyNow();
                 if (isBinary && data[0] === HTTP_BODY_CHUNK && this._offered.has(PIECES_CAPABILITY)) {
                     this._handleRequestPiece((data));
                     return;
@@ -979,7 +993,7 @@ export class HttpTunnel {
                     this.log.debug({ code, reason: reasonStr }, 'Tunnel WS closed');
                 }
                 else {
-                    this.log.warn({ code, reason: reasonStr }, 'Tunnel WS closed');
+                    this.log[this._clockError ? 'debug' : 'warn']({ code, reason: reasonStr }, 'Tunnel WS closed');
                 }
                 this.stopHeartbeat();
                 clearAllWaiters();
@@ -994,7 +1008,14 @@ export class HttpTunnel {
                 this.scheduleReconnect(code, reason);
             });
             this.ws.on('error', (err) => {
-                this.log.error({ err }, 'Tunnel WS error');
+                this._clockError = clockErrorFor(err);
+                this.log[this._clockError ? 'debug' : 'error']({ err }, 'Tunnel WS error');
+                if (this._clockError && !this._opened) {
+                    this.shouldReconnect = false;
+                    reject(this._clockError);
+                    this._rejectOpen?.(this._clockError);
+                    return;
+                }
                 this.stopHeartbeat();
                 this.scheduleReconnect(null, err.message);
             });
@@ -1048,8 +1069,8 @@ export class HttpTunnel {
             return;
         }
         if (this.retryCount >= this.maxRetries) {
-            this.log.error({ retryCount: this.retryCount, maxRetries: this.maxRetries }, "Control-plane reconnect attempts exhausted; please restart the CLI");
-            return this._fatal('reconnect_exhausted');
+            this.log[this._clockError ? 'debug' : 'error']({ retryCount: this.retryCount, maxRetries: this.maxRetries }, "Control-plane reconnect attempts exhausted; please restart the CLI");
+            return this._fatal('reconnect_exhausted', this._clockError ? { error: this._clockError } : {});
         }
         const reasonStr = reason?.toString() || '';
         const lower = reasonStr.toLowerCase();
@@ -1102,7 +1123,7 @@ export class HttpTunnel {
             }
         }
         catch (error) {
-            this.log.error({ error: error.message, retryCount: this.retryCount }, 'Reconnect attempt failed');
+            this.log[clockErrorFor(error) ? 'debug' : 'error']({ error: error.message, retryCount: this.retryCount }, 'Reconnect attempt failed');
         }
     }
     _scheduleRefreshRetry(reason) {
@@ -1110,12 +1131,12 @@ export class HttpTunnel {
             clearTimeout(this.refreshRetryTimer);
             this.refreshRetryTimer = null;
         }
-        if (this.refreshDeadline && Date.now() >= this.refreshDeadline) {
+        if (this.refreshDeadline && serverNow() >= this.refreshDeadline) {
             if (!this.isControlPlaneConnected()) {
                 this.log.error('jwt.refresh.expired', {
                     retryCount: this.refreshRetryCount,
                     deadline: this.refreshDeadline,
-                    elapsed: Date.now() - (this.refreshDeadline - this.LEAD_MS)
+                    elapsed: serverNow() - (this.refreshDeadline - this.LEAD_MS)
                 });
                 this.refreshState = 'failed';
                 this._notice('jwt_expired_offline');
@@ -1126,7 +1147,7 @@ export class HttpTunnel {
                     retryCount: this.refreshRetryCount,
                     oldDeadline: this.refreshDeadline
                 });
-                this.refreshDeadline = Date.now() + 90000;
+                this.refreshDeadline = serverNow() + 90000;
             }
         }
         this.refreshRetryCount += 1;
@@ -1184,7 +1205,7 @@ export class HttpTunnel {
                 return this._fatal('refresh_no_coordinator');
             }
             const { getAssignment } = await import('../state/assignment.js');
-            const { getFpHash } = await import('../lib/fingerprint.js');
+            const { getOpenFields } = await import('../lib/open-fields.js');
             const currentAssignment = getAssignment(this.instanceId);
             if (!currentAssignment) {
                 this.log.error('jwt.refresh.no_current_assignment', { instanceId: this.instanceId });
@@ -1196,7 +1217,7 @@ export class HttpTunnel {
                 this.log.error('jwt.refresh.no_lease_id');
                 return this._fatal('refresh_no_lease_id');
             }
-            const fingerprint = await getFpHash(this.deviceId);
+            const openFields = getOpenFields(this.deviceId);
             const refreshPayload = {
                 requestId: refreshRequestId,
                 refreshOf: leaseId,
@@ -1204,7 +1225,7 @@ export class HttpTunnel {
                 proto: 'http',
                 localPort: this.localPort,
                 clientId: this.deviceId,
-                ...fingerprint
+                ...openFields
             };
             if (this.secGroupSlug) {
                 refreshPayload.secGroupSlug = this.secGroupSlug;
@@ -1379,8 +1400,8 @@ export class HttpTunnel {
                         return;
                     }
                 }
-                const { getFpHash } = await import('../lib/fingerprint.js');
-                const fingerprint = await getFpHash(this.deviceId);
+                const { getOpenFields } = await import('../lib/open-fields.js');
+                const openFields = getOpenFields(this.deviceId);
                 const refreshRequestId = `refresh-${crypto.randomUUID()}`;
                 const refreshPayload = {
                     requestId: refreshRequestId,
@@ -1390,7 +1411,7 @@ export class HttpTunnel {
                     proto: 'http',
                     localPort: this.localPort,
                     clientId: this.deviceId,
-                    ...fingerprint
+                    ...openFields
                 };
                 const cmdOpenTopic = `asyx/tunnel/clients/${this.deviceId}/cmd/open`;
                 const ackPromise = this.coordinatorIngress.registerAwaiter((message) => {
@@ -1917,7 +1938,7 @@ export class HttpTunnel {
             this.log.debug('Heartbeat disabled (ASYX_TUNNEL_HEARTBEAT_SEC <= 0)');
             return;
         }
-        this.lastInboundMs = Date.now();
+        this.lastInboundMs = steadyNow();
         this.heartbeatTimer = setInterval(() => {
             this.sendHeartbeat();
         }, interval);
@@ -1928,7 +1949,7 @@ export class HttpTunnel {
             return;
         }
         const interval = this.getHeartbeatInterval();
-        const silentMs = Date.now() - (this.lastInboundMs || 0);
+        const silentMs = steadyNow() - (this.lastInboundMs || 0);
         if (silentMs > 3 * interval) {
             this.log.warn({ silentMs }, 'http.ws.liveness_timeout');
             this.stopHeartbeat();

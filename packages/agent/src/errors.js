@@ -9,10 +9,12 @@ class AsyxAgentError extends Error {
                 this[k] = v;
     }
 }
+const here = (text, platform = process.platform) => (platform !== 'win32' ? text : text
+    .replace(/\b([Tt])h(?:e|is) Mac's (?:chip|Secure Enclave)/g, "$1his computer's chip").replace(/\b([Tt])his Mac\b/g, '$1his computer'));
 const MESSAGES = Object.freeze({
     not_set_up: 'This computer is not set up yet. Run asyx setup.',
-    key_try_again: "The Mac's chip does not answer now: try again.",
-    key_run_setup: 'This key does not work on this Mac: run asyx setup.',
+    key_try_again: here("The Mac's chip does not answer now: try again."),
+    key_run_setup: here('This key does not work on this Mac: run asyx setup.'),
     key_reinstall_asyx: 'The asyx key helper is missing, does not start or is too old: install asyx again.',
     incomplete: 'Files that asyx setup keeps on this computer are missing. Run asyx setup again.',
     not_approved: "Asyx did not accept this computer's certificate. If the computer was removed from your account, run asyx setup again.",
@@ -24,7 +26,7 @@ const MESSAGES = Object.freeze({
     no_answer_asked: 'Asyx did not answer in time. Try again.',
     key_missing: "Onty's key is missing on this computer, so its identity cannot be used here. Remove this Onty in the Asyx console and create it again. Removing it also removes its agents.",
     app_not_here: 'This app is not on this computer. asyx app list shows the ones that are.',
-    chip_not_available: "The Mac's chip cannot keep a key here now, so nothing was changed: --key file gives the app a key in a file.",
+    chip_not_available: here("The Mac's chip cannot keep a key here now, so nothing was changed: --key file gives the app a key in a file."),
     module_too_old: "The app's key is kept in a newer form than this program can read: upgrade the program.",
     app_files_missing: "Files of this Onty's identity are missing or broken on this computer. Run asyx app create again with the same ref: it gives the same identity and puts them back.",
     app_stopped: "Asyx does not accept Onty's certificate now. Agents are off for this computer, or the computer or this Onty was removed. asyx status says how the computer stands, and asyx app list shows its apps.",
@@ -77,4 +79,4 @@ function refusalFrom(data) {
     const said = (k) => (typeof data?.[k] === 'string' ? data[k] : undefined);
     return new AsyxAgentError(code, message, { reason, asyxCode: said('error'), link: said('link'), approvalCode: said('code'), planKind: said('kind'), limit: data?.limit, plan: data?.plan, ontys: data?.ontys, computerId: data?.computerId, computerName: data?.computerName });
 }
-module.exports = { AsyxAgentError, MESSAGES, problem, refusalFrom };
+module.exports = { AsyxAgentError, MESSAGES, problem, refusalFrom, here };

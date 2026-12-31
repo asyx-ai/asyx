@@ -7,6 +7,8 @@ import { keepPrivate, setMode } from '../lib/private-modes.js';
 import { asyxFolder, withFolderLock, writeSafely } from '@asyx/agent/folder';
 import { KEY_WORDS, cmdNewCertificate, failed, parse as parseOptions, waiting, wrongKeyWord } from './agent.js';
 import { credentialsFor, copyForExport, keyStorageOf, keptInChip } from '../lib/keys.js';
+import { here } from '../lib/key-storage.js';
+import { rmSync } from '../lib/remove.js';
 const LABEL_RE = /^[a-z0-9](?:[a-z0-9-]{1,28}[a-z0-9])$/;
 const CA_URL = 'https://www.amazontrust.com/repository/AmazonRootCA1.pem';
 export const appsDir = (home = os.homedir()) => path.join(home, '.asyx', 'apps');
@@ -137,7 +139,7 @@ export async function reconcileApps({ home = os.homedir(), credentials = deviceC
         if (s.status === 'deleted') {
             if (!quiet)
                 out(`App ${app.name} was deleted${s.deletedAt ? ` on ${day(s.deletedAt)}` : ''}. Removing its credentials from this machine (${app.dir}).`);
-            fs.rmSync(app.dir, { recursive: true, force: true });
+            rmSync(app.dir, { recursive: true, force: true });
             result.removed.push(app.name);
         }
         else if (s.status === 'revoked' && app.status !== 'revoked') {
@@ -219,7 +221,7 @@ export async function cmdAppCreate(args, { home = os.homedir(), cwd = process.cw
         return EXIT.FAILED;
     }
     if (r?.ok && r.exists) {
-        fs.rmSync(dir, { recursive: true, force: true });
+        rmSync(dir, { recursive: true, force: true });
         say({ ...r, credentials: 'another_machine' }, `App ${name} already exists (${r.appId}, ${r.hostname}). Its credentials are on another machine${r.createdBy ? ` (created from device ${r.createdBy})` : ''}; export them there with asyx app export ${name}.`);
         return EXIT.OK;
     }
@@ -238,7 +240,7 @@ export async function cmdAppCreate(args, { home = os.homedir(), cwd = process.cw
     }
     const e = r?.error || 'refused';
     if (!['create_in_progress', 'app_exists_other_request'].includes(e))
-        fs.rmSync(dir, { recursive: true, force: true });
+        rmSync(dir, { recursive: true, force: true });
     if (o.json)
         out(JSON.stringify(r));
     if (/^hostname_/.test(e)) {
@@ -327,7 +329,7 @@ export function cmdAppForget(args, { home = os.homedir(), out = console.log, err
         err(`No app named ${o.rest[0]} on this machine. asyx app list shows the apps kept here.`);
         return EXIT.FAILED;
     }
-    fs.rmSync(app.dir, { recursive: true, force: true });
+    rmSync(app.dir, { recursive: true, force: true });
     out(`Removed ${app.name}'s credentials from this machine (${app.dir}).${app.status === 'active' ? ' The app still exists on your account; delete it in the console to stop it everywhere.' : ''}`);
     return EXIT.OK;
 }
@@ -392,7 +394,7 @@ export async function cmdAppCreateAccepting(args, { home = os.homedir(), transpo
             out(JSON.stringify({ ok: true, appId: app.id, ref: app.ref, name: app.name, ...(app.own ? { own: true } : {}), computerId: app.computerId, dir: app.dir, key_storage: keyStorageOf(app.dir), agents: app.agents, repeated: app.repeated === true }));
         else {
             out(`${app.repeated ? `${thisApp(app.own)} was made already` : 'App created'}: ${app.name} (${app.id}). ${app.own ? 'It is an app of your own that accepts agents.' : 'It accepts agents.'}\nIts key and certificate: ${app.dir} (only on this computer)`);
-            out(keyStorageOf(app.dir) === 'enclave' ? "Its key is in this Mac's Secure Enclave." : 'Its key is in a file.');
+            out(keyStorageOf(app.dir) === 'enclave' ? here("Its key is in this Mac's Secure Enclave.") : 'Its key is in a file.');
             if (app.agents.length)
                 out(`Agents that belong to it: ${app.agents.join(', ')}`);
         }

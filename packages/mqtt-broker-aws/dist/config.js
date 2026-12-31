@@ -6,7 +6,7 @@ export function loadAwsIotConfig() {
     const dev = existsSync(devPath) ? JSON.parse(readFileSync(devPath, "utf8")) : {};
     const clientId = process.env.ASYX_CLIENT_ID || dev.clientId;
     if (!clientId)
-        throw new Error("missing clientId (ASYX_CLIENT_ID or ~/.asyx/device.json)");
+        throw new Error(`missing clientId (ASYX_CLIENT_ID or ${process.platform === "win32" ? devPath : "~/.asyx/device.json"})`);
     if (!/^(cli|app)_[A-F0-9]{12}$/.test(clientId))
         throw new Error(`invalid clientId format: ${clientId}`);
     const isApp = /^app_[A-F0-9]{12}$/.test(clientId);

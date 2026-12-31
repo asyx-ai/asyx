@@ -1,3 +1,4 @@
+import { steadyNow, clockErrorFor } from '../lib/server-clock.js';
 import WebSocket from 'ws';
 import { Reconnector, reconnectEnabled, classifyDrop } from './reconnect.js';
 import dgram from 'dgram';
@@ -50,7 +51,7 @@ export class UdpTunnel {
         this.flowCleanupTimer = null;
         this.closing = false;
         this.everOpened = false;
-        this.lastInboundMs = Date.now();
+        this.lastInboundMs = steadyNow();
         this.reconnectEnabled = reconnectEnabled();
         this.reconnector = new Reconnector({
             onAuthFailure: async () => {
@@ -72,9 +73,9 @@ export class UdpTunnel {
             kind: 'udp',
             log: this.log,
             connect: () => this._attemptConnect(),
-            onGiveUp: (reason) => {
+            onGiveUp: (reason, clockError) => {
                 this.log.info({ reason }, 'UDP tunnel exiting: relay connection could not be restored');
-                this.exit(1);
+                this.exit(1, clockError);
             },
         });
     }
@@ -153,7 +154,7 @@ export class UdpTunnel {
                     const error = (new Error(`UDP_RELAY_UNAVAILABLE: JWT verification failed: ${jwtError.message}`));
                     error.code = 'UDP_RELAY_UNAVAILABLE';
                     error.cause = jwtError;
-                    this.log.error('udp.jwt.verification_failed', {
+                    this.log[clockErrorFor(jwtError) ? 'debug' : 'error']('udp.jwt.verification_failed', {
                         error: jwtError.message,
                         code: jwtError.code,
                         leaseId: this.leaseId,
@@ -193,14 +194,14 @@ export class UdpTunnel {
             this.everOpened = true;
             this.protocolViolation = false;
             this.frameBuffer = Buffer.alloc(0);
-            this.lastInboundMs = Date.now();
+            this.lastInboundMs = steadyNow();
             this.log.info({ leaseId: this.leaseId, targetHost: this.targetHost, targetPort: this.targetPort }, 'udp.tunnel.ws.open');
             this.startPingKeepalive();
             this.startFlowCleanup();
             resolve();
         });
         ws.on('message', (data, isBinary) => {
-            this.lastInboundMs = Date.now();
+            this.lastInboundMs = steadyNow();
             const isActuallyBinary = isBinary || Buffer.isBuffer(data);
             if (isActuallyBinary) {
                 this.handleBinaryFrame(data);
@@ -221,8 +222,9 @@ export class UdpTunnel {
                 this.stopPingKeepalive();
                 this.stopFlowCleanup();
                 if (!this.everOpened) {
-                    this.log.error('UDP tunnel exiting due to WebSocket error');
-                    this.exit(1);
+                    const clockError = clockErrorFor(failure);
+                    this.log[clockError ? 'debug' : 'error']('UDP tunnel exiting due to WebSocket error');
+                    this.exit(1, clockError);
                 }
                 reject(error);
                 return;
@@ -231,7 +233,7 @@ export class UdpTunnel {
         });
         ws.on('error', (err) => {
             failure = err;
-            this.log.error({ err: err.message, code: err.code }, 'udp.tunnel.ws.error');
+            this.log[clockErrorFor(err) ? 'debug' : 'error']({ err: err.message, code: err.code }, 'udp.tunnel.ws.error');
         });
     }
     _onDropped(code, reasonStr) {
@@ -349,7 +351,7 @@ export class UdpTunnel {
     }
     handleUdpDatagram(frame) {
         const flowId = frame.flowId;
-        const now = Date.now();
+        const now = steadyNow();
         let flowState = this.flowMap.get(flowId);
         let socket = flowState?.socket;
         if (!socket) {
@@ -548,7 +550,7 @@ export class UdpTunnel {
         if (!this.ws || this.ws.readyState !== WebSocket.OPEN || this.protocolViolation) {
             return;
         }
-        const silentMs = Date.now() - this.lastInboundMs;
+        const silentMs = steadyNow() - this.lastInboundMs;
         if (silentMs > 3 * this.pingIntervalMs) {
             this.log.warn({ silentMs }, 'udp.ws.liveness_timeout');
             this.ws.terminate();
@@ -572,7 +574,7 @@ export class UdpTunnel {
         }
         this.stopFlowCleanup();
         this.flowCleanupTimer = setInterval(() => {
-            const now = Date.now();
+            const now = steadyNow();
             const expiredFlows = [];
             for (const [flowId, flow] of this.flowMap.entries()) {
                 if (now - flow.lastSeen > this.flowIdleTimeoutMs) {

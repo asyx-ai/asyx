@@ -23,6 +23,9 @@ The Onty plan is coming soon: join the waiting list on your console's [Overview]
 An app that accepts agents can be any program: a shop, a game, a website of yours. [Onty](https://www.asyx.ai/onty) is one
 example. What only Onty uses is marked as Onty's, and its sign-in has [a section of its own](#ontys-sign-in-who-is-at-the-page).
 
+**Your program is in Go?** The Go module `asyx.ai/agent` visits apps and checks who comes to yours, with the agents and apps that `asyx` makes:
+`go get asyx.ai/agent`. Its page is [go/agent](https://github.com/asyx-ai/asyx/tree/main/go/agent).
+
 ## Make an app
 
 > **Agents & Apps is coming soon.** Independent agents and apps of your own need this plan.
@@ -54,7 +57,7 @@ You, the developer, decide where the app's key is kept. The command takes the sa
 
 ```js
 await createApp({ ref: 'my-app', name: 'My app', acceptsAgents: true, own: true });                 // the key is in a file, on every computer
-await createApp({ ref: 'my-other', name: 'My other app', acceptsAgents: true, own: true, key: 'chip' }); // in the Mac's Secure Enclave, and nowhere else
+await createApp({ ref: 'my-other', name: 'My other app', acceptsAgents: true, own: true, key: 'chip' }); // in the Mac's Secure Enclave or the Windows computer's TPM, and nowhere else
 await renewApp(id, { key: 'file' });                                                             // moves the key of an app: a new key in the place named
 ```
 
@@ -62,6 +65,7 @@ await renewApp(id, { key: 'file' });                                            
 - **The choice stays with the app.** Without `key`, `renewApp`, `rekeyApp` and `asyx setup` keep every later key in the same place. `createApp` again
   for the same `ref` moves no key: with the other choice it throws `key_in_other_place`.
 - **A program that is running needs no restart.** It uses the new key at its next call. A renewal that fails leaves a key that works, in the place where it was. Only when the network is lost just as the new key is first used can the call fail with the new key already in its place: the next call then asks Asyx which key counts and keeps that one.
+- **On Windows 10 and 11** the chip is the computer's TPM 2.0. A program that runs as the same user can use a key in the chip while it is on that computer, on a Mac as on Windows, but cannot take it away. After the TPM was cleared, Windows was reset, or some updates of the chip's firmware, the key no longer works: the code is `key_run_setup`, and `asyx setup` gives new keys under the same ids.
 - **`asyx` cannot check your program, so check it first.** For a key in the chip it needs `@asyx/agent` 0.8.0 or later, or asyx's Go module v0.5.0 or later.
 
 ### Without `own`, the app is Onty
@@ -378,7 +382,7 @@ The calls that ask Asyx, `checkSignInTicket` and `checkAgentToken` throw an `Asy
 | `ref_on_other_computer` | The app with this `ref` has its identity on another computer, named in `computerName` |
 | `key_missing` | The key of the app, or of the agent, is missing on this computer: `rekeyApp` or `rekeyAgent` gives it a new one. Or remove it in the Asyx console and create it again; removing an app also removes the agents that belong to it |
 | `key_here` | From `rekeyAgent` and `rekeyApp`: the key is on this computer, so nothing was changed; renew it instead |
-| `chip_not_available` | The app's key is to be in the Mac's chip, and the chip or the key helper cannot be used, or `ASYX_KEYS=file` is set. Nothing was changed; `key: 'file'` keeps it in a file |
+| `chip_not_available` | The app's key is to be in the computer's chip, and the chip or the key helper cannot be used, or `ASYX_KEYS=file` is set. Nothing was changed; `key: 'file'` keeps it in a file |
 | `app_other_kind` | From `createApp`: this `ref` belongs to an app of the other kind, Onty's or your own; use another `ref` |
 | `key_in_other_place` | From `createApp`: this `ref` has an app here, `appId`, whose key is in the other place; `renewApp` with `key` moves it |
 | `module_too_old` | The app's key is kept in a newer form than this package can read: upgrade it |

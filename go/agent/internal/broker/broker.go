@@ -30,7 +30,7 @@ import (
 const Endpoint = "asyx.example"
 
 // Step is what one connection does. At names the step at which it does something else than AWS when all is well, and Does what: the words
-// of packages/agent-contract, section 7. "alert after the handshake" at tls is TLS 1.3's way to refuse a certificate.
+// of the shared cases. "alert after the handshake" at tls is TLS 1.3's way to refuse a certificate.
 type Step struct {
 	At, Does string
 	InPieces bool

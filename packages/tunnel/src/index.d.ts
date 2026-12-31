@@ -39,6 +39,11 @@ export declare class AddressInUseError extends AsyxError {}
 export declare class CapExceededError extends AsyxError {}
 export declare class RevokedError extends AsyxError {}
 export declare class RefusedError extends AsyxError {}
+/** A certificate was refused for its dates because this computer's clock is, or may be, wrong (code `computer_clock_wrong`). */
+export declare class ClockError extends AsyxError {
+  /** offsetMs: how far the clock is ahead of the server in ms (behind: negative), null when not known. certain: false when the certificate may really have ended. */
+  readonly details: { offsetMs: number | null; certain: boolean };
+}
 export declare class CredentialsError extends AsyxError {}
 export declare class ConnectionError extends AsyxError {}
 export default Asyx;

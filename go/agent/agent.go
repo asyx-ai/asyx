@@ -1,7 +1,7 @@
 // Package agent is for a program that is an app which accepts agents, or that works for an agent: an agent visits an app with it, and
-// the app checks who the agent is. For Onty it also signs a person in. What it keeps to is written in packages/agent-contract, where this module is made.
+// the app checks who the agent is. For Onty it also signs a person in. It keeps to the same shared cases as @asyx/agent (testdata/cases).
 //
-// It is published only on the owner's word; README.md shows how it is used. It only reads under ~/.asyx, prints nothing, and
+// README.md shows how it is added to a program and used. It only reads under ~/.asyx, prints nothing, and
 // keeps tokens and keys in memory alone.
 package agent
 

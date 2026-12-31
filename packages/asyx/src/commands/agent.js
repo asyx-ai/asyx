@@ -2,6 +2,7 @@ import { EXIT } from '../lib/naming.js';
 import { atTerminal, codeInWords, openPage } from '../lib/approval-page.js';
 import { keepPrivate } from '../lib/private-modes.js';
 import { keyStorageOf } from '../lib/keys.js';
+import { here } from '../lib/key-storage.js';
 const USAGE = 'Usage: asyx agent create [--slug <slug>] [--app <id>] [--request-id <id>] [--json]\n       asyx agent list [--json]\n       asyx agent rename <id|slug|name> (<slug> | --clear) [--json]\n       asyx agent renew <id|slug|name> [--json]\n       asyx agent rekey <id|slug|name> [--json]';
 const STATUS_USAGE = 'Usage: asyx status [--json]';
 export function parse(args, valued = []) {
@@ -148,7 +149,7 @@ export async function cmdNewCertificate(word, what, usage, args, { home, transpo
         else {
             const { isOwnApp, isIndependent } = await import('./app.js');
             const same = (word === 'app' ? isOwnApp(home, c.id) : isIndependent(c.dir)) ? kind.alone : kind.same;
-            out(`${kind.who(c.id)} has a new key, made on this computer, and a new ${certificateLine(c)}.\nThe certificate before it no longer works. ${same}${o.key === undefined ? '' : `\nIts key is ${keyStorageOf(c.dir) === 'enclave' ? "in this Mac's Secure Enclave" : 'in a file'}, and stays there at each renewal.`}`);
+            out(`${kind.who(c.id)} has a new key, made on this computer, and a new ${certificateLine(c)}.\nThe certificate before it no longer works. ${same}${o.key === undefined ? '' : `\nIts key is ${keyStorageOf(c.dir) === 'enclave' ? here("in this Mac's Secure Enclave") : 'in a file'}, and stays there at each renewal.`}`);
         }
         return EXIT.OK;
     }
@@ -185,10 +186,10 @@ async function appKeyRefusal(e, home, id) {
     if (e?.code !== 'key_run_setup' || e.appKeyHere !== true)
         return e;
     const { isOwnApp, thisApp } = await import('./app.js');
-    return Object.assign(new Error(`${thisApp(isOwnApp(home, id))}'s key does not work on this Mac. Run asyx setup: it gives the app a new key under the same id.`), { code: 'app_not_here', reason: 'key_run_setup' });
+    return Object.assign(new Error(here(`${thisApp(isOwnApp(home, id))}'s key does not work on this Mac. Run asyx setup: it gives the app a new key under the same id.`)), { code: 'app_not_here', reason: 'key_run_setup' });
 }
 const WORDS = { yes: 'yes', no: 'no', unknown: 'not known' };
-export const KEY_WORDS = { enclave: "key in this Mac's Secure Enclave", file: 'key in a file' };
+export const KEY_WORDS = { enclave: here("key in this Mac's Secure Enclave"), file: 'key in a file' };
 export async function cmdStatus(args, { home, transport, timeoutMs, waitForAgentsMs, out = console.log, err = console.error } = {}) {
     const o = parse(args);
     if (o.error) {
@@ -214,7 +215,7 @@ export async function cmdStatus(args, { home, transport, timeoutMs, waitForAgent
         return EXIT.OK;
     }
     out(`Computer:              ${s.computerId}\nApproved:              ${WORDS[s.approved]}\nAgents on:             ${WORDS[s.agents]}\nOnty plan:             ${WORDS[s.ontyPlan]}`);
-    out(s.key_storage === 'enclave' ? "Keys: in this Mac's Secure Enclave" : 'Keys: in files');
+    out(s.key_storage === 'enclave' ? `${here("Keys: in this Mac's Secure Enclave")}${process.platform === 'win32' ? ' (TPM)' : ''}` : 'Keys: in files');
     for (const o of kept)
         out(`${identityLine(o)}  ${KEY_WORDS[keyStorageOf(o.dir)]}`);
     if (stale && agents.some((a) => a.state === 'made'))

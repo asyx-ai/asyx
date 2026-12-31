@@ -81,6 +81,8 @@ type rig struct {
 	dialed []string
 	server net.Listener
 	maxTLS uint16 // the test server's highest TLS version; 0 is Go's own
+	// how far from now the test server's certificate begins and ends; both 0 is an hour before and an hour after
+	begins, ends time.Duration
 }
 
 func newRig(t *testing.T) *rig {
@@ -153,7 +155,10 @@ func (r *rig) issue(identity, csrPEM string) {
 	dir := filepath.Join(r.folder, identity)
 	write(r.t, filepath.Join(dir, certFile), pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}))
 	write(r.t, filepath.Join(dir, caFile), pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: root.Raw}))
-	r.server = serveTLS(r.t, root, rootKey, r.maxTLS)
+	if r.begins == 0 && r.ends == 0 {
+		r.begins, r.ends = -time.Hour, time.Hour
+	}
+	r.server = serveTLS(r.t, root, rootKey, r.maxTLS, r.begins, r.ends)
 }
 
 func newCA(t *testing.T) (*x509.Certificate, *ecdsa.PrivateKey) {
@@ -169,11 +174,11 @@ func newCA(t *testing.T) (*x509.Certificate, *ecdsa.PrivateKey) {
 	return cert, key
 }
 
-func serveTLS(t *testing.T, root *x509.Certificate, rootKey *ecdsa.PrivateKey, maxTLS uint16) net.Listener {
+func serveTLS(t *testing.T, root *x509.Certificate, rootKey *ecdsa.PrivateKey, maxTLS uint16, begins, ends time.Duration) net.Listener {
 	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	der, err := x509.CreateCertificate(rand.Reader, &x509.Certificate{
 		SerialNumber: big.NewInt(3), Subject: pkix.Name{CommonName: iotHost}, DNSNames: []string{iotHost},
-		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour), ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+		NotBefore: time.Now().Add(begins), NotAfter: time.Now().Add(ends), ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
 	}, root, &key.PublicKey, rootKey)
 	if err != nil {
 		t.Fatal(err)
@@ -234,10 +239,7 @@ func TestThreeOperations(t *testing.T) {
 		t.Fatalf("make: %v", a)
 	}
 	ref := filepath.Join(r.folder, id, refFile)
-	info, err := os.Stat(ref)
-	if err != nil || info.Mode().Perm() != 0o600 {
-		t.Fatalf("reference file: %v %v", info, err)
-	}
+	onlyMine(t, ref)
 	if _, err := os.Stat(filepath.Join(r.folder, id, "private.pem.key")); !os.IsNotExist(err) {
 		t.Fatal("the helper wrote private.pem.key")
 	}
@@ -395,7 +397,7 @@ func TestEachRefusalAndCode(t *testing.T) {
 	t.Run("chip busy gives try_again", func(t *testing.T) {
 		r := newRig(t)
 		r.chip.fail = refusal{codeTryAgain, sayTryAgain, "not now"}
-		if a := r.refused(`{"form":1,"op":"make","identity":"a"}`, codeTryAgain); a["say"] != "The Mac's chip does not answer now: try again." {
+		if a := r.refused(`{"form":1,"op":"make","identity":"a"}`, codeTryAgain); a["say"] != saysHere("The Mac's chip does not answer now: try again.") {
 			t.Fatal(a)
 		}
 	})
@@ -403,7 +405,7 @@ func TestEachRefusalAndCode(t *testing.T) {
 		r := newRig(t)
 		r.okay(`{"form":1,"op":"make","identity":"a"}`)
 		write(t, filepath.Join(r.folder, "a", refFile), []byte("from another Mac"))
-		if a := r.refused(`{"form":1,"op":"csr","identity":"a","name":"a"}`, codeRunSetup); a["say"] != "This key does not work on this Mac: run asyx setup." {
+		if a := r.refused(`{"form":1,"op":"csr","identity":"a","name":"a"}`, codeRunSetup); a["say"] != saysHere("This key does not work on this Mac: run asyx setup.") {
 			t.Fatal(a)
 		}
 		r.refused(`{"form":1,"op":"csr","identity":"b","name":"b"}`, codeNotInAsyx)
@@ -434,8 +436,8 @@ func TestEachRefusalAndCode(t *testing.T) {
 	t.Run("an identity outside the asyx folder", func(t *testing.T) {
 		r := newRig(t)
 		outside := t.TempDir()
-		_ = os.Symlink(outside, filepath.Join(r.folder, "link"))
-		for _, id := range []string{"", "..", "../x", "a/../../x", "/tmp/x", outside, "./a", "a/", "a//b", "link", "link/x", `a\b`} {
+		linkFolder(t, outside, filepath.Join(r.folder, "link"))
+		for _, id := range []string{"", "..", "../x", "a/../../x", "/tmp/x", outside, filepath.ToSlash(outside), "./a", "a/", "a//b", "link", "link/x", `a\b`} {
 			b, _ := json.Marshal(id)
 			r.refused(`{"form":1,"op":"make","identity":`+string(b)+`}`, codeNotInAsyx)
 		}
@@ -463,7 +465,44 @@ func TestEachRefusalAndCode(t *testing.T) {
 		r.issue("a", r.okay(`{"form":1,"op":"csr","identity":"a","name":"a"}`)["csr"].(string))
 		r.server.Close()
 		r.server = nil
-		r.refused(`{"form":1,"op":"connect","identity":"a","host":"`+iotHost+`"}`, codeUnreachable)
+		a := r.refused(`{"form":1,"op":"connect","identity":"a","host":"`+iotHost+`"}`, codeUnreachable)
+		if _, there := a["certificate"]; there || len(a) != 4 {
+			t.Fatalf("a refused connection names a certificate: %v", a)
+		}
+	})
+	// The code and the sentence stay those of any other server that cannot be reached; one field more names the date, and nothing else.
+	for _, c := range []struct {
+		name, says   string
+		begins, ends time.Duration
+	}{
+		{"AWS IoT's certificate has ended", certificateEnded, -48 * time.Hour, -time.Hour},
+		{"AWS IoT's certificate has not begun", certificateNotBegun, time.Hour, 48 * time.Hour},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			r := newRig(t)
+			r.begins, r.ends = c.begins, c.ends
+			r.okay(`{"form":1,"op":"make","identity":"a"}`)
+			r.issue("a", r.okay(`{"form":1,"op":"csr","identity":"a","name":"a"}`)["csr"].(string))
+			want := map[string]any{"form": 1.0, "id": 7.0, "ok": false, "code": codeUnreachable, "say": sayUnreachable, "certificate": c.says}
+			if a := r.ask(`{"form":1,"id":7,"op":"connect","identity":"a","host":"` + iotHost + `"}`); !reflect.DeepEqual(a, want) {
+				t.Fatalf("want %v, got %v", want, a)
+			}
+			want["form"] = 2.0
+			if a := r.inForm2(`{"form":2,"id":7,"op":"connect","identity":"a","host":"` + iotHost + `"}`); !reflect.DeepEqual(a, want) {
+				t.Fatalf("want %v, got %v", want, a)
+			}
+		})
+	}
+	t.Run("a certificate refused for another reason names no date", func(t *testing.T) {
+		r := newRig(t)
+		r.okay(`{"form":1,"op":"make","identity":"a"}`)
+		r.issue("a", r.okay(`{"form":1,"op":"csr","identity":"a","name":"a"}`)["csr"].(string))
+		other, _ := newCA(t)
+		write(t, filepath.Join(r.folder, "a", caFile), pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: other.Raw}))
+		a := r.refused(`{"form":1,"op":"connect","identity":"a","host":"`+iotHost+`"}`, codeUnreachable)
+		if _, there := a["certificate"]; there {
+			t.Fatalf("an unknown root names a date: %v", a)
+		}
 	})
 	t.Run("a name that is not plain", func(t *testing.T) {
 		r := newRig(t)
@@ -537,7 +576,7 @@ func TestFormIsWrittenDown(t *testing.T) {
 	for _, s := range []string{codeTryAgain, codeRunSetup, codeInstallAgain, codeNoChip, codeKeysInFiles, codeNotAWSIoT, codeNotInAsyx, codeKeyThere,
 		codeNoCert, codeUnreachable, codeBadMessage, sayTryAgain, sayRunSetup, sayInstallAgain, sayNoChip, sayKeysInFiles, sayNotAWSIoT,
 		sayNotInAsyx, sayKeyThere, sayNoCert, sayUnreachable, sayBadMessage, strings.Replace(sayTooOld, "%d", "<form>", 1),
-		filesVariable, `"keys": "files"`, "~/.asyx-runtime/settings.json", refFile, `"form":1`} {
+		"`certificate`", "`" + certificateEnded + "`", "`" + certificateNotBegun + "`", filesVariable, `"keys": "files"`, "~/.asyx-runtime/settings.json", refFile, `"form":1`} {
 		if !strings.Contains(text, s) {
 			t.Fatalf("FORM.md does not name %q", s)
 		}

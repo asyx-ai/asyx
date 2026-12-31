@@ -3,7 +3,6 @@ const os = require('node:os');
 const { randomUUID } = require('node:crypto');
 const { readComputer } = require('./computer.js');
 const { AGENT, createIdentity, connectsAs, keptHere, newKey, hasKey, SAYS_NOTHING } = require('./create.js');
-const fs = require('node:fs');
 const path = require('node:path');
 const { askOnce, openLink } = require('./connection.js');
 const { withFolderLock, asyxFolder } = require('./folder.js');
@@ -11,8 +10,9 @@ const { inTurn } = require('./turns.js');
 const { renew, rekey, settle, newKeysFor, SETTLE_MS } = require('./renew.js');
 const { chipKeyWorks } = require('./keys.js');
 const { FORM_OF, checkForm, placeOf, placeNamed } = require('./app-key.js');
-const { AsyxAgentError, problem, refusalFrom } = require('./errors.js');
+const { AsyxAgentError, problem, refusalFrom, here } = require('./errors.js');
 const { moveToRemoved } = require('./removed.js');
+const { rmSync } = require('./remove.js');
 const ASK_TIMEOUT_MS = 60_000;
 const REMOVE_TIMEOUT_MS = 20_000;
 const WAIT_MS = 20_000;
@@ -71,7 +71,7 @@ async function createApp({ ref, name, acceptsAgents, own, key, ...options } = {}
     return createIdentity(kind, asked, options);
 }
 function inOtherPlace({ id, dir, kept }, key) {
-    const has = `${kept.own === true ? OWN_APP.called : APP.called} is on this computer already (${id}), with its key in ${key === 'chip' ? 'a file' : "the Mac's chip"}, and creating it again moves no key.`;
+    const has = `${kept.own === true ? OWN_APP.called : APP.called} is on this computer already (${id}), with its key in ${key === 'chip' ? 'a file' : here("the Mac's chip")}, and creating it again moves no key.`;
     let how = `To move it, run asyx app renew ${id} --key ${key}.`;
     if (kept.status !== 'active')
         how = `Its creation did not end: run asyx app create again without --key, and then asyx app renew ${id} --key ${key}.`;
@@ -167,7 +167,7 @@ async function removeApp(appId, { home = os.homedir(), timeoutMs = REMOVE_TIMEOU
             }
         }
         if (!notMoved.length)
-            fs.rmSync(found.dir, { recursive: true, force: true });
+            rmSync(found.dir, { recursive: true, force: true });
     }, { dir: asyxFolder(home) });
     if (notMoved.length)
         throw new AsyxAgentError('agents_not_moved', `Asyx removed the app, but the files of ${notMoved.join(', ')} could not be moved to ${path.join(asyxFolder(home), 'old', 'agents')}. Run asyx app remove again to move them.`);

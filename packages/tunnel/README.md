@@ -31,7 +31,8 @@ process.on('SIGTERM', () => tunnel.close()); // also done for you on SIGINT/SIGT
 ```
 
 Errors are typed: `HostnameNotAssignedError`, `AddressInUseError` (pass `replace: true` to take over),
-`RevokedError`, `SetupRequiredError`, `CapExceededError`, `CredentialsError`, `ConnectionError`.
+`RevokedError`, `SetupRequiredError`, `CapExceededError`, `CredentialsError`, `ConnectionError`,
+`ClockError` (this computer's clock is, or may be, wrong; `details.offsetMs` when known).
 
 Keep the credentials out of your repository; see AGENTS.md and https://www.asyx.ai/docs.
 
@@ -48,6 +49,15 @@ const fresh = await asyx.rotate({
 The new key is made on this machine and never leaves it. The old certificate keeps working until the
 first request over the new one, then it is switched off. If `save` throws, nothing changes and the
 unused new certificate expires after about 10 minutes. `rotate()` without `save` refuses.
+
+## What's new in 0.2.10
+
+**A friendlier page while your app isn't answering** — when a tunnel is open and the app behind it doesn't answer, visitors now see
+"This page isn't answering right now", with a button to try again and a hint for you.
+
+**A wrong clock no longer ends a tunnel** — when the computer's date or time is wrong, tunnels now open, renew and keep working. If a
+secure connection is refused because of the clock, you get a `ClockError` (code `computer_clock_wrong`): `details.offsetMs` says how
+far the clock is ahead of the server (behind: negative), or is `null` when that isn't known.
 
 ## What's new in 0.2.9
 

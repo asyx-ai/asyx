@@ -1,3 +1,4 @@
+import { steadyNow, clockErrorFor } from '../lib/server-clock.js';
 import WebSocket from 'ws';
 import { Reconnector, reconnectEnabled, classifyDrop } from './reconnect.js';
 import net from 'net';
@@ -29,7 +30,7 @@ export class TcpTunnel {
         this.headers = null;
         this.closing = false;
         this.everOpened = false;
-        this.lastInboundMs = Date.now();
+        this.lastInboundMs = steadyNow();
         this.reconnectEnabled = reconnectEnabled();
         this.reconnector = new Reconnector({
             onAuthFailure: async () => {
@@ -51,9 +52,9 @@ export class TcpTunnel {
             kind: 'tcp',
             log: this.log,
             connect: () => this._attemptConnect(),
-            onGiveUp: (reason) => {
+            onGiveUp: (reason, clockError) => {
                 this.log.info({ reason }, 'TCP tunnel exiting: relay connection could not be restored');
-                this.exit(1);
+                this.exit(1, clockError);
             },
         });
         this.activeStreams = new Map();
@@ -124,14 +125,14 @@ export class TcpTunnel {
                 this.everOpened = true;
                 this.protocolViolation = false;
                 this.frameBuffer = Buffer.alloc(0);
-                this.lastInboundMs = Date.now();
+                this.lastInboundMs = steadyNow();
                 this.log.info({ relayUrl: this.relayUrl, localPort: this.localPort }, 'Tunnel WS open - TCP proxy mode active');
                 this.startPingKeepalive();
                 resolve();
             });
             ws.on('message', (data, isBinary) => {
                 this.lastActivityMs = Date.now();
-                this.lastInboundMs = this.lastActivityMs;
+                this.lastInboundMs = steadyNow();
                 const isActuallyBinary = isBinary || Buffer.isBuffer(data);
                 if (isActuallyBinary) {
                     this.handleBinaryFrame(data);
@@ -149,7 +150,7 @@ export class TcpTunnel {
                     this.stopPingKeepalive();
                     if (!this.everOpened) {
                         this.log.info('TCP tunnel exiting due to WebSocket error');
-                        this.exit(1);
+                        this.exit(1, clockErrorFor(failure));
                     }
                     reject(err);
                     return;
@@ -158,7 +159,7 @@ export class TcpTunnel {
             });
             ws.on('error', (err) => {
                 failure = err;
-                this.log.error({ err }, 'Tunnel WS error');
+                this.log[clockErrorFor(err) ? 'debug' : 'error']({ err }, 'Tunnel WS error');
                 this.stopPingKeepalive();
             });
         });
@@ -606,7 +607,7 @@ export class TcpTunnel {
         if (!this.ws || this.ws.readyState !== WebSocket.OPEN || this.protocolViolation) {
             return;
         }
-        const silentMs = Date.now() - this.lastInboundMs;
+        const silentMs = steadyNow() - this.lastInboundMs;
         if (silentMs > 3 * this.pingIntervalMs) {
             this.log.warn({ silentMs }, 'tcp.ws.liveness_timeout');
             this.ws.terminate();

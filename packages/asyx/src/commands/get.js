@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { EXIT } from '../lib/naming.js';
 import { askAsComputer, askOnIdentityTopic, RequestFailed } from '../lib/agents-request.js';
 import { ensureLauncher } from '../lib/launcher.js';
+import { rmSync } from '../lib/remove.js';
 import { SignatureRefused, VERSION_RE, checkChannel, checkSigned, sha256 } from '../lib/release-signature.js';
 import { SIGNING_KEYS } from '../lib/onty-signing-keys.js';
 import { ArchiveRefused, checkArchive, unpack } from '../lib/onty-archive.js';
@@ -272,14 +273,14 @@ async function keepArchive(P, version, archive, url, fetchImpl) {
 }
 async function unpackAnew(file, folder) {
     await checkArchive(file);
-    fs.rmSync(folder, { recursive: true, force: true });
+    rmSync(folder, { recursive: true, force: true });
     await unpack(file, folder);
     return folder;
 }
 async function unpackWhole(file, folder) {
     const work = `${folder}.partial`;
     await unpackAnew(file, work);
-    fs.rmSync(folder, { recursive: true, force: true });
+    rmSync(folder, { recursive: true, force: true });
     await new Promise((resolve, reject) => execFile('/bin/mv', ['-n', work, folder], (e) => (e ? reject(new Error(`${work} could not be renamed to ${folder}.`)) : resolve())));
     return folder;
 }

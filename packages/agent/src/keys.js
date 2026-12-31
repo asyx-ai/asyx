@@ -6,7 +6,8 @@ const { spawn } = require('node:child_process');
 const { Duplex } = require('node:stream');
 const { webcrypto, createPrivateKey, createPublicKey, X509Certificate, generateKeyPairSync, sign, randomBytes } = require('node:crypto');
 const { writeSafely } = require('./folder.js');
-const { problem } = require('./errors.js');
+const { rmSync } = require('./remove.js');
+const { problem, here } = require('./errors.js');
 const ALGORITHM = { name: 'ECDSA', namedCurve: 'P-256', hash: 'SHA-256' };
 const KEY = 'private.pem.key';
 const CERT = 'device.pem.crt';
@@ -131,7 +132,7 @@ function retire(dir, name, which) {
     if (!fs.existsSync(file))
         return;
     if (which || ['old-', 'new-'].some((w) => sameBytes(file, path.join(dir, `${w}${name}`))))
-        fs.rmSync(file, { force: true });
+        rmSync(file, { force: true });
     else
         moveTo(file, oldPlace(dir));
 }
@@ -193,7 +194,7 @@ function removeAside(dir) {
             if (which === 'old-' && keepOld)
                 moveTo(file, to, name);
             else
-                fs.rmSync(file, { force: true });
+                rmSync(file, { force: true });
         }
     }
     let names = [];
@@ -204,7 +205,7 @@ function removeAside(dir) {
     for (const n of names) {
         const f = path.join(dir, n);
         if (/^\.(view|making)-[0-9a-f]+$/.test(n) && Date.now() - (fs.statSync(f, { throwIfNoEntry: false })?.mtimeMs ?? 0) > 600_000)
-            fs.rmSync(f, { recursive: true, force: true });
+            rmSync(f, { recursive: true, force: true });
     }
 }
 async function readPair({ certPath }) {
@@ -284,7 +285,7 @@ function viewConnection(identity, { ref, cert }) {
     writeSafely(path.join(view, CERT), cert);
     writeSafely(path.join(view, CA), fs.readFileSync(identity.caPath));
     const stream = helperConnection(dir, identity.endpoint, 443, sub);
-    stream.once('close', () => fs.rmSync(view, { recursive: true, force: true }));
+    stream.once('close', () => rmSync(view, { recursive: true, force: true }));
     return stream;
 }
 function connectionFor(cfg) {
@@ -292,8 +293,8 @@ function connectionFor(cfg) {
 }
 const FORM = 1;
 const KEY_SAYS = Object.freeze({
-    key_try_again: "The Mac's chip does not answer now: try again.",
-    key_run_setup: 'This key does not work on this Mac: run asyx setup.',
+    key_try_again: here("The Mac's chip does not answer now: try again."),
+    key_run_setup: here('This key does not work on this Mac: run asyx setup.'),
     key_reinstall_asyx: 'The asyx key helper is missing, does not start or is too old: install asyx again.',
 });
 class KeyError extends Error {
@@ -310,13 +311,16 @@ const keyErrorOf = (a) => new KeyError(a.code === 'try_again' || a.code === 'unr
 const keysInFilesOnly = (env = process.env) => String(env.ASYX_KEYS ?? '').trim() === 'file';
 const HELPER_RECORD = 'keys-helper.json';
 const NPM_HELPER = /^\/.*\/node_modules\/@asyx\/keys-darwin-arm64\/libexec\/asyx-keys$/;
-function helperPath(env = process.env, home = require('node:os').homedir(), folder = path.join(home, '.asyx')) {
+const runtimeOf = (env, home, platform) => (platform === 'win32' ? path.join(env.LOCALAPPDATA || path.join(home, 'AppData', 'Local'), 'asyx-runtime') : path.join(home, '.asyx-runtime'));
+const helperFile = (platform) => (platform === 'win32' ? 'asyx-keys.exe' : 'asyx-keys');
+const NPM_HELPER_WINDOWS = /^(?:[A-Za-z]:|\\\\[^\\]+)\\(?:.*\\)?node_modules\\@asyx\\keys-win32-(?:x64|arm64)\\libexec\\asyx-keys\.exe$/;
+function helperPath(env = process.env, home = require('node:os').homedir(), folder = path.join(home, '.asyx'), platform = process.platform) {
     if (env.ASYX_KEYS_HELPER)
         return env.ASYX_KEYS_HELPER;
-    const runtime = path.join(home, '.asyx-runtime');
+    const runtime = runtimeOf(env, home, platform);
     const current = read(path.join(runtime, 'current'))?.trim();
     if (current && /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(current)) {
-        const file = path.join(runtime, 'versions', current, 'libexec', 'asyx-keys');
+        const file = path.join(runtime, 'versions', current, 'libexec', helperFile(platform));
         if (fs.existsSync(file))
             return file;
     }
@@ -325,16 +329,16 @@ function helperPath(env = process.env, home = require('node:os').homedir(), fold
         recorded = JSON.parse(read(path.join(folder, HELPER_RECORD)) ?? 'null')?.helper;
     }
     catch { }
-    return typeof recorded === 'string' && NPM_HELPER.test(recorded) ? recorded : null;
+    return typeof recorded === 'string' && (platform === 'win32' ? NPM_HELPER_WINDOWS : NPM_HELPER).test(recorded) ? recorded : null;
 }
-const usesHelper = (env = process.env, platform = process.platform) => !keysInFilesOnly(env) && (platform === 'darwin' || Boolean(env.ASYX_KEYS_HELPER));
+const usesHelper = (env = process.env, platform = process.platform) => !keysInFilesOnly(env) && (platform === 'darwin' || platform === 'win32' || Boolean(env.ASYX_KEYS_HELPER));
 const whereIs = (dir, sub = '') => ({ folder: path.dirname(path.dirname(dir)), identity: `${path.basename(path.dirname(dir))}/${path.basename(dir)}${sub ? `/${sub}` : ''}` });
 const speaksForm = (a) => a.ok === true && Array.isArray(a.forms) && a.forms.includes(FORM);
 function startHelper(folder) {
     const file = helperPath(process.env, require('node:os').homedir(), folder);
     if (!file)
         throw new KeyError('key_reinstall_asyx', 'install_again', 'no asyx key helper found');
-    return spawn(file, [], { stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, ASYX_CONFIG_DIR: folder } });
+    return spawn(file, [], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, ASYX_CONFIG_DIR: folder } });
 }
 function linesOf(child, onLine, onRest) {
     let buffered = Buffer.alloc(0);
@@ -495,7 +499,7 @@ async function chipKeyAndRequest(id, dir) {
         return { key: new Key(null, { ref: fs.readFileSync(path.join(making, REF)), pub: publicOfRequest(csrPem) }), csrPem };
     }
     finally {
-        fs.rmSync(making, { recursive: true, force: true });
+        rmSync(making, { recursive: true, force: true });
         if (!was) {
             try {
                 fs.rmdirSync(dir);
@@ -518,7 +522,7 @@ async function chipRequest(id, dir, chip) {
         return `${asked.csr.trim()}\n`;
     }
     finally {
-        fs.rmSync(making, { recursive: true, force: true });
+        rmSync(making, { recursive: true, force: true });
     }
 }
 async function chipKeyWorks(id, dir) {

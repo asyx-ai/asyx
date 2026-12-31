@@ -1,6 +1,6 @@
 {
   "name": "@asyx/tunnel",
-  "version": "0.2.9",
+  "version": "0.2.10",
   "description": "Open an Asyx HTTP tunnel from a Node.js app with the app's own identity (asyx app create).",
   "type": "module",
   "main": "src/index.js",
@@ -35,7 +35,6 @@
   "dependencies": {
     "@asyx/mqtt-core": "0.1.3",
     "@peculiar/x509": "^1.14.0",
-    "hw-fingerprint": "^3.2.0",
     "jose": "^5.10.0",
     "mqtt": "^5.3.4",
     "ulid": "^2.4.0",

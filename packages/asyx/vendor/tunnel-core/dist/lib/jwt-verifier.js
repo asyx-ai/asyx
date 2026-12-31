@@ -1,5 +1,6 @@
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import logger from './logger.js';
+import { serverNow, clockErrorFor } from './server-clock.js';
 const JWKS_URL = 'https://auth.asyx.ai/.well-known/jwks.json';
 let keySourceForTests = null;
 const EXPECTED_ISSUER = 'https://auth.asyx.ai';
@@ -47,6 +48,7 @@ export async function verifyAssignmentJWT(token, expectedClaims = ({})) {
         const { payload, protectedHeader } = await jwtVerify(token, jwksCache, {
             issuer: EXPECTED_ISSUER,
             audience: EXPECTED_AUDIENCE,
+            currentDate: new Date(serverNow()),
         });
         logger.debug('jwt.verification.signature_verified', {
             kid: protectedHeader.kid,
@@ -130,7 +132,7 @@ export async function verifyAssignmentJWT(token, expectedClaims = ({})) {
             expiredError.code = 'JWT_EXPIRED';
             logger.error('jwt.verification.expired', {
                 exp: error.claims?.exp,
-                now: Math.floor(Date.now() / 1000)
+                now: Math.floor(serverNow() / 1000)
             });
             throw expiredError;
         }
@@ -157,7 +159,7 @@ export async function verifyAssignmentJWT(token, expectedClaims = ({})) {
         const unknownError = (new Error(`JWT verification failed: ${error.message}`));
         unknownError.code = 'JWT_VERIFICATION_FAILED';
         unknownError.originalError = error;
-        logger.error('jwt.verification.unknown_error', {
+        logger[clockErrorFor(error) ? 'debug' : 'error']('jwt.verification.unknown_error', {
             error: error.message,
             code: error.code
         });

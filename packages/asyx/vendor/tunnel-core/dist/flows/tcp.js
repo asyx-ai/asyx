@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { ReopenLimiter, reopenPayload } from './reopen.js';
 import { sayGoodbye } from './goodbye.js';
+import { steadyNow, clockErrorFor } from '../lib/server-clock.js';
 import { LifecycleEmitter } from '../lifecycle.js';
 import { ConnectionError, SetupRequiredError, RefusedError, InternalError } from '../errors.js';
 import { createControlPlaneSession } from '../control-plane/session.js';
@@ -44,7 +45,7 @@ export class TcpTunnelHandle extends LifecycleEmitter {
             }
             const refreshInstanceId = mqttClient.getClientId();
             const { getAssignment, takeRefusedAnswer } = await import('../state/assignment.js');
-            const { getFpHash } = await import('../lib/fingerprint.js');
+            const { getOpenFields } = await import('../lib/open-fields.js');
             const currentAssignment = getAssignment(refreshInstanceId);
             if (!currentAssignment) {
                 throw new Error(`No current assignment for refresh (instanceId: ${refreshInstanceId})`);
@@ -54,7 +55,7 @@ export class TcpTunnelHandle extends LifecycleEmitter {
                 throw new Error("No leaseId in current assignment");
             }
             const refreshRequestId = `refresh-${randomUUID()}`;
-            const fingerprint = await getFpHash(deviceIdRef);
+            const openFields = getOpenFields(deviceIdRef);
             const refreshPayload = {
                 requestId: refreshRequestId,
                 instanceId: refreshInstanceId,
@@ -62,7 +63,7 @@ export class TcpTunnelHandle extends LifecycleEmitter {
                 proto: 'tcp',
                 localPort: localPortRef,
                 clientId: deviceIdRef,
-                ...fingerprint
+                ...openFields
             };
             const ackTopic = `asyx/tunnel/clients/${deviceIdRef}/evt/ack`;
             const cancelled = coordinatorIngressRef.cancelAwaitersByCriteria((awaiter) => {
@@ -87,15 +88,15 @@ export class TcpTunnelHandle extends LifecycleEmitter {
             if (!subscriptionReadyRef.ready) {
                 logger.debug('jwt.refresh.waiting_for_subscription', { refreshRequestId });
                 const maxWait = 2000;
-                const startWait = Date.now();
-                while (!subscriptionReadyRef.ready && (Date.now() - startWait) < maxWait) {
+                const startWait = steadyNow();
+                while (!subscriptionReadyRef.ready && (steadyNow() - startWait) < maxWait) {
                     await new Promise(resolve => setTimeout(resolve, 50));
                 }
                 if (!subscriptionReadyRef.ready) {
-                    logger.debug('jwt.refresh.subscription_not_ready', { refreshRequestId, waited: Date.now() - startWait });
+                    logger.debug('jwt.refresh.subscription_not_ready', { refreshRequestId, waited: steadyNow() - startWait });
                 }
                 else {
-                    logger.debug('jwt.refresh.subscription_ready', { refreshRequestId, waited: Date.now() - startWait });
+                    logger.debug('jwt.refresh.subscription_ready', { refreshRequestId, waited: steadyNow() - startWait });
                 }
             }
             const cmdOpenTopic = `asyx/tunnel/clients/${deviceIdRef}/cmd/open`;
@@ -235,7 +236,22 @@ export class TcpTunnelHandle extends LifecycleEmitter {
         mqttClient = cpSession.mqttClient;
         this.mqttClient = mqttClient;
         cpSession.events.on('connected', (e) => this.emit('control-connected', e));
-        cpSession.events.on('fatal', (e) => this.emit('control-fatal', e));
+        let endOpen = () => { };
+        const clockEnded = new Promise((_, reject) => { endOpen = reject; });
+        clockEnded.catch(() => { });
+        cpSession.events.on('fatal', (e) => {
+            const error = clockErrorFor(e?.error);
+            if (!error) {
+                this.emit('control-fatal', e);
+                return;
+            }
+            try {
+                this.tunnel?.close();
+            }
+            catch { }
+            this.setState('closed', { error });
+            endOpen(error);
+        });
         const transport = new MqttControlPlaneTransport(mqttClient);
         const core = new MqttCore(transport, { canPublish: () => true, canSubscribe: () => true });
         this.core = core;
@@ -243,14 +259,14 @@ export class TcpTunnelHandle extends LifecycleEmitter {
         const waitForControlPlane = () => {
             if (mqttClient.isOnline())
                 return Promise.resolve();
-            const start = Date.now();
+            const start = steadyNow();
             return new Promise((resolve, reject) => {
                 const interval = setInterval(() => {
                     if (mqttClient.isOnline()) {
                         clearInterval(interval);
                         resolve();
                     }
-                    else if (Date.now() - start >= CONTROL_PLANE_TIMEOUT_MS) {
+                    else if (steadyNow() - start >= CONTROL_PLANE_TIMEOUT_MS) {
                         clearInterval(interval);
                         reject(new Error('control_plane_timeout'));
                     }
@@ -268,6 +284,8 @@ export class TcpTunnelHandle extends LifecycleEmitter {
             await mqttClient.connect();
         }
         catch (e) {
+            if (clockErrorFor(e))
+                throw clockErrorFor(e);
             logger.error('mqtt.connect.failed', { error: e?.message || String(e) });
             throw new ConnectionError('control_plane_connect_failed', e?.message || String(e), { cause: e });
         }
@@ -276,7 +294,7 @@ export class TcpTunnelHandle extends LifecycleEmitter {
         logger.debug('cli.instance.registered', { instanceId, tunnelType: 'tcp', baseClientId });
         const evtWildcard = `asyx/tunnel/clients/${baseClientId}/evt/#`;
         const cmdOpenTopic = `asyx/tunnel/clients/${baseClientId}/cmd/open`;
-        await core.subscribe(evtWildcard, 0);
+        await Promise.race([core.subscribe(evtWildcard, 0), clockEnded]);
         const ingress = new MessageIngress({ maxAwaiters: 100, observability: process.env.ASYX_DEBUG === '1', logger, onObserve: this.opts.onObserve });
         ingress.setDispatcher(dispatchEvt);
         const { registerInstance, setExpectedRequestId } = await import('../state/instance-registry.js');
@@ -311,15 +329,15 @@ export class TcpTunnelHandle extends LifecycleEmitter {
             }
         });
         let requestId = '';
-        const { getFpHash } = await import('../lib/fingerprint.js');
-        const fingerprint = await getFpHash(credentials.clientId);
+        const { getOpenFields } = await import('../lib/open-fields.js');
+        const openFields = getOpenFields(credentials.clientId);
         const openPayload = {
             instanceId,
             tunnelSession: this.tunnelSession,
             proto: 'tcp',
             target,
             clientId: credentials.clientId,
-            ...fingerprint,
+            ...openFields,
         };
         if (this.opts.replace === true)
             openPayload.replace = true;
@@ -336,17 +354,17 @@ export class TcpTunnelHandle extends LifecycleEmitter {
         let reassignSamePort;
         try {
             const { openUntilFree } = await import('./in-use.js');
-            const opened = await openUntilFree({
-                send: async (rid) => {
-                    requestId = rid;
-                    setExpectedRequestId(instanceId, rid);
-                    await core.publish({ topic: cmdOpenTopic, payload: JSON.stringify({ requestId: rid, ...openPayload }), qos: 1, retain: false });
-                    logger.info('cli.cmd.open.sent', { requestId: rid, instanceId, tunnelType: 'tcp', protocol: 'tcp', target });
-                },
-                wait: (rid) => waitForAssignment(rid, ACK_TIMEOUT_MS),
-                waitIfInUse: this.opts.waitIfInUse === true,
-                onWaiting: (info) => this.emit('notice', { code: 'address_in_use_waiting', ...info }),
-            });
+            const opened = await Promise.race([openUntilFree({
+                    send: async (rid) => {
+                        requestId = rid;
+                        setExpectedRequestId(instanceId, rid);
+                        await core.publish({ topic: cmdOpenTopic, payload: JSON.stringify({ requestId: rid, ...openPayload }), qos: 1, retain: false });
+                        logger.info('cli.cmd.open.sent', { requestId: rid, instanceId, tunnelType: 'tcp', protocol: 'tcp', target });
+                    },
+                    wait: (rid) => waitForAssignment(rid, ACK_TIMEOUT_MS),
+                    waitIfInUse: this.opts.waitIfInUse === true,
+                    onWaiting: (info) => this.emit('notice', { code: 'address_in_use_waiting', ...info }),
+                }), clockEnded]);
             assignment = opened.assignment;
             logger.info('cli.ack.wait.resolved', { requestId, instanceId, tunnelType: 'tcp' });
             logger.info('cli.assignment.received', { relayId: assignment.relayId, leaseId: assignment.leaseId, instanceId, tunnelType: 'tcp', tcpAliasFqdn: assignment.tcpAliasFqdn, publicPort: assignment.publicPort });
@@ -409,6 +427,8 @@ export class TcpTunnelHandle extends LifecycleEmitter {
                 catch { }
                 throw error;
             }
+            if (error?.code === 'computer_clock_wrong')
+                throw error;
             const errorCode = error.code || error.reason || error.data?.reason;
             const lc = String(errorCode || '').toLowerCase();
             const refused = (code, details, logMsg) => {
@@ -480,16 +500,17 @@ export class TcpTunnelHandle extends LifecycleEmitter {
             getForceReconnect,
             controlPlaneTimeoutMs: CONTROL_PLANE_TIMEOUT_MS,
             log: adaptLogger(logger),
-            exit: (code) => this.setState('closed', { error: new ConnectionError('tunnel_ended', `tunnel ended (exit code ${code})`, { details: { exitCode: code } }) }),
+            exit: (code, clockError) => this.setState('closed', { error: clockError ?? new ConnectionError('tunnel_ended', `tunnel ended (exit code ${code})`, { details: { exitCode: code } }) }),
         });
         this.tunnel = tunnel;
         try {
-            await tunnel.open();
+            await Promise.race([tunnel.open(), clockEnded]);
             scheduleInitialTcpRefresh(mqttClient, assignment, logger);
             logger.info('tunnel.active', { target: `tcp://127.0.0.1:${localPort}`, relayId: assignment.relayId, leaseMs: assignment.leaseMs });
         }
         catch (error) {
-            logger.error('tunnel.open.failed', { error: error.message });
+            const clockError = clockErrorFor(error);
+            logger[clockError ? 'debug' : 'error']('tunnel.open.failed', { error: error.message });
             try {
                 tunnel.close();
             }
@@ -502,6 +523,8 @@ export class TcpTunnelHandle extends LifecycleEmitter {
             catch (e) {
                 logger.debug('mqtt.control_plane.disconnect.error', { error: e.message });
             }
+            if (clockError)
+                throw clockError;
             throw new ConnectionError('tunnel_connect_failed', error.message, { cause: error });
         }
         this.assignment = assignment;

@@ -2,6 +2,14 @@
 
 Every release of the `@asyx/agent` package, newest first. How to use it: [README](./README.md).
 
+## 0.12.0
+
+**The README names the Go module** — a program in Go uses `asyx.ai/agent`: `go get asyx.ai/agent`.
+
+**Keys in the chip of a Windows computer** — on Windows 10 and 11 with a TPM 2.0, `createAgent`, `renewAgent` and `rekeyAgent` make an agent's key in the computer's chip, as on a Mac, and `key: 'chip'` works for an app. It needs asyx's key helper, which comes with asyx. The codes are the same; on Windows their messages say "this computer" where a Mac's say "this Mac".
+
+**A repair on Windows** — in a home folder with a letter such as ë or ł in its name, what this package removes is really gone.
+
 ## 0.11.0
 
 This version is for any app that accepts agents, and for agents that belong to no app. **Agents & Apps is coming soon.** Independent agents and apps of your own need this plan. What Onty uses works as before.

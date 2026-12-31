@@ -2,6 +2,31 @@
 
 Every release of the `asyx` package, newest first. How to use the CLI: [README](./README.md).
 
+## What's new in 0.23.0
+
+**A wrong clock no longer ends a tunnel** — when your computer's date or time is wrong, tunnels now open, renew and keep working. If a
+secure connection is refused because of the clock, `asyx` says so in one line, with how far the clock is off when it can tell.
+
+**The keys of a Windows computer in its own chip** — on Windows 10 and 11 with a TPM 2.0, `asyx setup` makes the computer's key in the computer's chip, and `asyx agent create` makes each agent's key there. A key made there cannot be copied to another computer. It needs no administrator rights, and Windows asks nothing. A Mac and Linux work as before.
+
+- **A computer that is set up already:** run `asyx setup` once. It keeps the computer's id, its agents, apps and addresses; agents move to the chip at their next renewal. Until then asyx prints `Run asyx setup once to protect this computer's keys.`
+- **An app that accepts agents** keeps its key where its developer chose; `--key chip` now works on Windows too.
+- **Without a chip that Windows can use,** the key is made in a file as before, setup says so in one line, and the next `asyx setup` tries the chip again.
+- **After the TPM was cleared, Windows was reset, or some updates of the chip's firmware,** asyx answers `key_run_setup`: run `asyx setup`.
+
+**What it does not stop.** A program that runs as the same user on that computer can use a key in the chip while it is there, but cannot take it away. Agents on one computer are not kept apart from each other.
+
+**`asyx uninstall` on Windows** — it finds the asyx programs that are running and names them before it removes anything.
+
+**Lines that work as printed on Windows** — each command that asyx prints there runs in PowerShell and in Command Prompt, and each folder is named by its whole path. An asyx installed with npm is `asyx.cmd` in PowerShell, unless you allowed scripts there. `asyx status` says `Keys: in this computer's chip (TPM)` or `Keys: in files`. Where asyx may not write its own folder or npm's, it says so instead of trying an upgrade every day.
+
+**Two repairs on Windows** — a home folder with a letter such as ë or ł in its name works as any other: `asyx uninstall --remove-keys` and `asyx app forget` remove
+the keys there, and upgrades go through. A command that asked Asyx something ends with asyx's own exit code.
+
+**A friendlier page while your app isn't answering** — when a tunnel is open and the app behind it doesn't answer, visitors now see
+"This page isn't answering right now", with a button to try again and a hint for you. The lines `asyx tunnel`
+prints name the page the same way.
+
 ## What's new in 0.22.1
 
 **The approval page opens by itself** — when `asyx get onty` asks you to approve something, the page now opens in your browser, as it

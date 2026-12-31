@@ -29,10 +29,10 @@ import type { Transport } from '@asyx/mqtt-core';
  * - `folder_busy`: another asyx command is writing in ~/.asyx, or renewing the same certificate; try again
  * - `agents_not_moved`: from removeApp: Asyx removed the app, but the files of an agent of it could not be moved here; call it again
  * - `refused`: any other refusal; `reason` and `message` are Asyx's own
- * - `key_try_again`: this Mac's chip, which keeps the computer's key, does not answer now; try again
- * - `key_run_setup`: the computer's key does not work on this Mac; run asyx setup
+ * - `key_try_again`: this computer's chip (a Mac's or a Windows computer's), which keeps the computer's key, does not answer now; try again
+ * - `key_run_setup`: the computer's key does not work on this computer; run asyx setup
  * - `key_reinstall_asyx`: the asyx key helper is missing, does not start or is too old; install asyx again
- * - `chip_not_available`: from createApp, renewApp and rekeyApp: the app's key is to be in the Mac's chip, and it cannot be there now (no
+ * - `chip_not_available`: from createApp, renewApp and rekeyApp: the app's key is to be in the computer's chip, and it cannot be there now (no
  *   chip or no key helper, the chip fails, or ASYX_KEYS=file). Nothing was changed; `key: 'file'` gives it a key in a file
  * - `app_other_kind`: from createApp: this ref belongs to an app of the other kind, Onty's or one's own; use another ref. Nothing was changed
  * - `key_in_other_place`: from createApp: this ref has an app here (`appId`) whose key is in the other place; renewApp with `key` moves it
@@ -48,7 +48,7 @@ export type AsyxAgentErrorCode =
   | 'chip_not_available' | 'key_in_other_place' | 'module_too_old' | 'app_other_kind';
 
 /**
- * Where an app's key is kept, as its developer chooses: `'file'`, or `'chip'` for the Mac's Secure Enclave, through the asyx key helper.
+ * Where an app's key is kept, as its developer chooses: `'file'`, or `'chip'` for the Mac's Secure Enclave or the TPM of a Windows computer, through the asyx key helper.
  * Who says nothing gets a file. A program that uses an app whose key is in the chip needs @asyx/agent 0.8.0 or later, or the Go module
  * v0.5.0 or later; asyx cannot check the program.
  */
@@ -272,7 +272,7 @@ export interface RenewedCertificate {
 }
 
 /**
- * Gives an agent a new key and certificate, under the same id. The key is made on this computer: on a Mac in its Secure Enclave through
+ * Gives an agent a new key and certificate, under the same id. The key is made on this computer: on a Mac in its Secure Enclave, on Windows in its TPM, through
  * the asyx key helper when it can (an agent whose key was in a file moves there; its old key file goes to ~/.asyx/old/agent-keys/), else
  * in a file. With ASYX_KEYS=file every key is in a file and the helper is not started. The new certificate is used at once, in
  * this call, and that ends the one before it. A refusal is thrown as AsyxAgentError and leaves the agent's key and certificate as they
@@ -305,7 +305,7 @@ export function rekeyApp(appId: string, options?: CallOptions & { key?: AppKeyPl
 
 /**
  * For asyx setup on a Mac whose keys do not work (restored or moved to another Mac): gives each agent of this computer whose key does
- * not work here, a key in the Mac's chip that the key helper says does not work, or no key at all, a new key and certificate under the
+ * not work here, a key in the computer's chip that the key helper says does not work, or no key at all, a new key and certificate under the
  * same id, as rekeyAgent does, with no approval of its own. Its key in the chip is moved to ~/.asyx/old/agent-keys/<agentId>/ first,
  * never deleted. Agents whose keys work are left as they are. One entry per agent it gave a new key, or the error it met for it.
  */
@@ -535,7 +535,7 @@ export interface ComputerStatus {
   /** asyx setup was finished here: the computer's certificate and key are in ~/.asyx/certs/<id>/. */
   setUp: boolean;
   computerId: string | null;
-  /** Only when set up: where the computer's key is kept, in this Mac's Secure Enclave or in a file. */
+  /** Only when set up: where the computer's key is kept, in this computer's chip (`enclave`) or in a file. */
   key_storage?: 'enclave' | 'file';
   approved: Known;
   /** Agents is on for this computer. */

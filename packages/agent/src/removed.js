@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { asyxFolder, withFolderLock, writeSafely } = require('./folder.js');
+const { rmSync } = require('./remove.js');
 const { AsyxAgentError, MESSAGES } = require('./errors.js');
 const REMOVED = Object.freeze(['app_removed', 'agent_removed']);
 const FILE = 'removed.json';
@@ -61,7 +62,7 @@ function moveToRemoved(id, code, { home = os.homedir(), at = new Date() } = {}) 
                 if (before)
                     writeSafely(path.join(from, FILE), before);
                 else
-                    fs.rmSync(path.join(from, FILE), { force: true });
+                    rmSync(path.join(from, FILE), { force: true });
             }
             catch { }
             throw e;

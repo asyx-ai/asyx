@@ -1,5 +1,6 @@
 import mqtt from 'mqtt';
 import { ulid } from 'ulid';
+import { serverNow, steadyNow, requestSent, messageArrived, clockErrorFor } from '../lib/server-clock.js';
 import { openMqtt, tlsPresent } from '../keys.js';
 export class MqttControlPlaneClient {
     constructor(opts) {
@@ -26,6 +27,8 @@ export class MqttControlPlaneClient {
         this.transientErrorCount = 0;
         this.reconnectTimer = null;
         this.connectStartTime = null;
+        this.everConnected = false;
+        this.clockRefusal = null;
         this.reconnectAttempts = 0;
         this.maxReconnectAttempts = parseInt(process.env.ASYX_MQTT_MAX_RECONNECT_ATTEMPTS || '20', 10);
         this.refreshTimer = null;
@@ -79,6 +82,7 @@ export class MqttControlPlaneClient {
             if (!this.client || !this.mqttOnline) {
                 return reject(new Error("MQTT offline"));
             }
+            requestSent(payload);
             this.client.publish(topic, payload, opts, (err) => {
                 if (err)
                     reject(err);
@@ -106,7 +110,7 @@ export class MqttControlPlaneClient {
             this.currentLeaseId = leaseId;
         }
         this.clearRefreshTimer();
-        const now = Date.now();
+        const now = serverNow();
         const triggerAt = expMs - this.refreshEarlySeconds * 1000;
         const delayMs = Math.max(0, triggerAt - now);
         this.logger?.debug('mqtt.control_plane.refresh.scheduled', {
@@ -122,7 +126,7 @@ export class MqttControlPlaneClient {
             this.logger?.debug('mqtt.control_plane.refresh.timer_fired', {
                 expEpochMs: expMs,
                 leaseId: this.currentLeaseId,
-                now: Date.now()
+                now: serverNow()
             });
             void this.refreshLeaseToken("scheduled");
         }, delayMs);
@@ -144,6 +148,7 @@ export class MqttControlPlaneClient {
     }
     setMessageHandler(handler) {
         const wrappedHandler = (topic, payload, packet) => {
+            messageArrived(payload, { retained: packet?.retain === true });
             const payloadBytes = payload instanceof Buffer
                 ? new Uint8Array(payload.buffer, payload.byteOffset, payload.byteLength)
                 : payload instanceof Uint8Array
@@ -204,7 +209,7 @@ export class MqttControlPlaneClient {
         const client = openMqtt(this.mqtt, this.url, options, this.mqttOptions);
         this.client = client;
         this.mqttOnline = false;
-        this.connectStartTime = Date.now();
+        this.connectStartTime = steadyNow();
         this.startWatchdog();
         return new Promise((resolve, reject) => {
             let resolvedOrRejected = false;
@@ -212,6 +217,8 @@ export class MqttControlPlaneClient {
             let lastError = null;
             const onConnect = async () => {
                 hasConnected = true;
+                this.everConnected = true;
+                this.clockRefusal = null;
                 this.clearWatchdog();
                 this.mqttOnline = true;
                 this.hardErrorCount = 0;
@@ -237,7 +244,7 @@ export class MqttControlPlaneClient {
                     resolve();
                 }
                 if (this.refreshPending) {
-                    const now = Date.now();
+                    const now = serverNow();
                     const gracePeriodMs = 30000;
                     const timeUntilExpiry = this.refreshDeadlineMs ? (this.refreshDeadlineMs - now) : Infinity;
                     if (timeUntilExpiry < gracePeriodMs && timeUntilExpiry > 0) {
@@ -267,9 +274,21 @@ export class MqttControlPlaneClient {
                 }, 1000);
                 this.rearmTimeout?.unref();
             };
+            const endForClock = (err) => {
+                const clockError = clockErrorFor(err);
+                if (!clockError || this.shuttingDown || this.everConnected)
+                    return false;
+                this.handleFatal(clockError.code, clockError);
+                if (!resolvedOrRejected) {
+                    resolvedOrRejected = true;
+                    reject(clockError);
+                }
+                return true;
+            };
             const onError = (err) => {
                 if (this.forceClosing === client || this.client !== client)
                     return;
+                this.clockRefusal = clockErrorFor(err);
                 if (err?.name === 'KeyError' && err.code && err.code !== 'key_try_again') {
                     this.handleFatal(err.code, err);
                     if (!resolvedOrRejected) {
@@ -278,6 +297,8 @@ export class MqttControlPlaneClient {
                     }
                     return;
                 }
+                if (endForClock(err))
+                    return;
                 lastError = err;
                 let socketError = null;
                 let streamError = null;
@@ -328,6 +349,8 @@ export class MqttControlPlaneClient {
                 }
             };
             const onClose = (...args) => {
+                if (this.client === client && endForClock(lastError))
+                    return;
                 const closeCode = args[0] !== undefined && typeof args[0] === 'number' ? args[0] : undefined;
                 const closeReason = args[1] !== undefined ? String(args[1]) : undefined;
                 const hadError = args[0] === true || (closeCode === undefined && args[0] === true);
@@ -528,7 +551,7 @@ export class MqttControlPlaneClient {
                     baseClientId: this.baseClientId,
                     policyInfo: `Check AWS IoT policy for clientId pattern: ${this.baseClientId}*`
                 };
-                this.logger?.error('mqtt.control_plane.fatal', errorDetails);
+                this.logger?.[this.clockRefusal ? 'debug' : 'error']('mqtt.control_plane.fatal', errorDetails);
                 this.handleFatal('max_reconnect_attempts', new Error(`MQTT connection failed after ${this.reconnectAttempts} attempts. ` +
                     `Last error: ${err?.message || err?.code || 'unknown'}. ` +
                     `Check AWS IoT policy for clientId pattern: ${this.baseClientId}*`));
@@ -559,7 +582,7 @@ export class MqttControlPlaneClient {
                     clientId: this.currentClientId,
                     baseClientId: this.baseClientId
                 };
-                this.logger?.error('mqtt.control_plane.fatal', errorDetails);
+                this.logger?.[this.clockRefusal ? 'debug' : 'error']('mqtt.control_plane.fatal', errorDetails);
                 this.handleFatal('max_reconnect_attempts', new Error(`MQTT connection failed after ${this.reconnectAttempts} attempts. ` +
                     `Last error: ${err?.message || err?.code || 'unknown'}`));
                 return;
@@ -635,9 +658,9 @@ export class MqttControlPlaneClient {
     startWatchdog() {
         this.clearWatchdog();
         this.watchdogTimer = setTimeout(() => {
-            if (this.connectStartTime && Date.now() - this.connectStartTime > this.WATCHDOG_TIMEOUT_MS) {
+            if (this.connectStartTime && steadyNow() - this.connectStartTime > this.WATCHDOG_TIMEOUT_MS) {
                 this.logger?.debug('mqtt.control_plane.watchdog', {
-                    elapsed: Date.now() - this.connectStartTime,
+                    elapsed: steadyNow() - this.connectStartTime,
                     clientId: this.currentClientId
                 });
                 this.handleFault("hard", new Error("Watchdog timeout: connection stuck in CONNECTING"));
@@ -684,7 +707,7 @@ export class MqttControlPlaneClient {
     async refreshLeaseToken(reason) {
         if (this.shuttingDown)
             return;
-        if (this.refreshDeadlineMs && Date.now() > this.refreshDeadlineMs) {
+        if (this.refreshDeadlineMs && serverNow() > this.refreshDeadlineMs) {
             this.handleFatal("jwt_expired_before_refresh");
             return;
         }
@@ -738,7 +761,7 @@ export class MqttControlPlaneClient {
                 });
                 return;
             }
-            if (this.refreshDeadlineMs && Date.now() > this.refreshDeadlineMs) {
+            if (this.refreshDeadlineMs && serverNow() > this.refreshDeadlineMs) {
                 this.handleFatal("jwt_expired_before_refresh", err);
                 return;
             }
@@ -771,7 +794,7 @@ export class MqttControlPlaneClient {
             });
             return;
         }
-        const now = Date.now();
+        const now = serverNow();
         const expEpochMs = this.refreshDeadlineMs;
         const timeUntilExpiry = expEpochMs - now;
         if (timeUntilExpiry <= 0) {
@@ -833,6 +856,8 @@ export class MqttControlPlaneClient {
         }
     }
     handleFatal(reason, err) {
+        if (this.clockRefusal)
+            err = this.clockRefusal;
         const errorDetails = {
             reason,
             error: err?.message || String(err),
@@ -844,7 +869,10 @@ export class MqttControlPlaneClient {
             hardErrorCount: this.hardErrorCount,
             policyInfo: `Check AWS IoT policy for clientId pattern: ${this.baseClientId}*`
         };
-        this.logger?.error('mqtt.control_plane.fatal', errorDetails);
+        if (clockErrorFor(err))
+            this.logger?.debug('mqtt.control_plane.fatal', errorDetails);
+        else
+            this.logger?.error('mqtt.control_plane.fatal', errorDetails);
         this.onFatalError?.(reason, err);
         void this.disconnect();
     }

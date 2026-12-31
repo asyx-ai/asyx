@@ -3,9 +3,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
+import { here } from './key-storage.js';
 import { helperConnection, usesHelper, keyStorageOf, chipKeys } from './keys.js';
 const PACKAGE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-export async function openTunnels({ list, home = os.homedir(), not = [process.pid, process.ppid] } = {}) {
+export async function openTunnels({ list, home = os.homedir(), not = [process.pid, process.ppid], platform = process.platform } = {}) {
     const { processes, ownProcesses } = await import('../commands/uninstall.js');
     let all;
     try {
@@ -15,8 +16,9 @@ export async function openTunnels({ list, home = os.homedir(), not = [process.pi
         return [];
     }
     const runtime = path.join(home, '.asyx-runtime');
-    const own = ownProcesses(all, { folders: [runtime, PACKAGE], files: [path.join(home, '.local', 'bin', 'asyx')], not });
-    return own.filter((p) => p.mine && / tunnel(?: |$)/.test(p.command)).map(({ pid, command }) => ({ pid, command: command.length > 120 ? `${command.slice(0, 119)}…` : command }));
+    const own = ownProcesses(all, { folders: [runtime, PACKAGE], files: [path.join(home, '.local', 'bin', platform === 'win32' ? 'asyx.cmd' : 'asyx')], not, platform });
+    const waits = (p) => platform === 'win32' && /^"?(?:[^"]*\\)?cmd(?:\.exe)?"?(?: |$)/i.test(p.command);
+    return own.filter((p) => p.mine && !waits(p) && / tunnel(?: |$)/.test(p.command)).map(({ pid, command }) => ({ pid, command: command.length > 120 ? `${command.slice(0, 119)}…` : command }));
 }
 export async function firstConnection({ dir, endpoint, clientId, timeoutMs = 20_000, connection = helperConnection }) {
     const { default: mqtt } = await import('mqtt');
@@ -38,7 +40,7 @@ export async function firstConnection({ dir, endpoint, clientId, timeoutMs = 20_
         client.once('close', () => end(new Error('the connection closed before AWS IoT took it')));
     });
 }
-export const PROTECT_LINE = "Run asyx setup once to protect this Mac's keys.";
+export const PROTECT_LINE = here("Run asyx setup once to protect this Mac's keys.");
 export async function protectLine({ home = os.homedir(), env = process.env, tunnels = () => openTunnels({ home }), chip = (dir) => chipKeys(dir, { timeoutMs: 3000 }) } = {}) {
     if (!usesHelper(env))
         return null;

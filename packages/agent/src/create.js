@@ -4,6 +4,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { X509Certificate, randomBytes, randomUUID } = require('node:crypto');
 const { asyxFolder, withFolderLock, writeSafely } = require('./folder.js');
+const { rmSync } = require('./remove.js');
 const { readComputer } = require('./computer.js');
 const { makeKeyAndRequest, requestFor, hasKey, usableKeyIn, writeKey, fitsKeyIn, identityFiles, keyStorageOfKey } = require('./keys.js');
 const { openLink, askAgentsStatus, askOntyApproval, sleep } = require('./connection.js');
@@ -157,7 +158,7 @@ catch {
 const ifMine = (kind, home, request, change) => { if (!request.whole)
     withFolderLock(() => { if (stateOf(kind, request)?.asking?.by === request.kept.asking.by)
         change(); }, lockOf(home)); };
-const remove = (kind, home, request) => ifMine(kind, home, request, () => fs.rmSync(request.dir, { recursive: true, force: true }));
+const remove = (kind, home, request) => ifMine(kind, home, request, () => rmSync(request.dir, { recursive: true, force: true }));
 const keepForLater = (kind, home, request) => ifMine(kind, home, request, () => writeSafely(fileOf(kind, request.dir), json({ ...request.kept, asking: null })));
 function store(kind, home, computer, request, data) {
     return withFolderLock(() => {
@@ -181,11 +182,11 @@ function store(kind, home, computer, request, data) {
             return made(now || request.kept);
         const stored = { [kind.idField]: request.id, status: 'active', name: typeof data.name === 'string' ? data.name : request.kept.name, ...kind.stored(data, request.kept), computerId: computer.id, createdAt: new Date().toISOString() };
         writeSafely(fileOf(kind, request.dir), json(stored));
-        fs.rmSync(csrOf(kind, request.dir), { force: true });
+        rmSync(csrOf(kind, request.dir), { force: true });
         if (kind.once)
             for (const o of keptHere(kind, home))
                 if (o.id !== request.id && o.kept.computerId === computer.id && (kind.replaces ?? kind.fits)(o.kept, stored))
-                    fs.rmSync(o.dir, { recursive: true, force: true });
+                    rmSync(o.dir, { recursive: true, force: true });
         return made(stored);
     }, lockOf(home));
 }

@@ -82,7 +82,7 @@ asyx app remove --app app_AAAAAAAAAAAA           # gives the app back to Asyx
 - **`--ref` is the program's own id for its installation.** Run the command again with the same one and you get the same app, with `"repeated":true`, never a second one. On another computer of your account it is refused, and the answer names the computer that has it.
 - **Your program does the rest** with [`@asyx/agent`](https://www.npmjs.com/package/@asyx/agent) or asyx's Go module: it shows the app's card and checks the token that an agent brings.
 - **Its key** is made on this computer and stays there, in `~/.asyx/apps/<id>/`, beside its certificate. Such an app cannot be exported.
-- **Its developer decides where the key is kept.** `--key file` keeps it in a file, and so does saying nothing, on every computer. `--key chip` makes it in the Mac's Secure Enclave, where it cannot be copied out. When the chip cannot be used, the command is refused with `chip_not_available` and no app is made.
+- **Its developer decides where the key is kept.** `--key file` keeps it in a file, and so does saying nothing, on every computer. `--key chip` makes it in the Mac's Secure Enclave, or in the chip of a Windows computer, where it cannot be copied out. When the chip cannot be used, the command is refused with `chip_not_available` and no app is made.
   - **Check your program first: `asyx` cannot.** A program with asyx's Go module needs v0.5.0 or later for a key in the chip, and one with `@asyx/agent` needs 0.8.0 or later.
   - **The choice stays with the app.** `asyx app renew`, `asyx app rekey` and `asyx setup` keep every later key in the same place.
   - **To move the key,** run `asyx app renew <id> --key chip`, or `--key file`. The app stays the same, a running program uses the new key at its next call, and when the renewal fails the key it had goes on working. Only when the network is lost just as the new key is first used can the command fail with the new key already in its place: the next command then asks Asyx which key counts and keeps that one. `asyx app create` again with the other choice moves nothing and is refused with `key_in_other_place`.
@@ -222,21 +222,25 @@ asyx setup
 - Prints an approval link and a short code, and opens your browser. Sign in, type the code from your terminal, and press **Approve computer**. Only approve a setup you started yourself—never a link someone sent you.
 - The terminal does not ask for the approval; it waits up to 10 minutes for it, then reports the device's hostname. The one question it may ask comes before the link, and only while tunnels of this computer are open: it names them and asks whether to go on, since they stop while the key changes. `--yes` answers it; with `--json` or no terminal it stops instead (exit 1, `tunnels_open`).
 - Provisions a device certificate and client ID under `~/.asyx/certs/<clientId>/`. The private key never leaves the machine; on a Mac, see [Where the computer's key is kept](#where-the-computers-key-is-kept).
-- Hardware fingerprint is hashed locally; its raw attributes never leave the device. The computer's name is sent, so that you can recognise it in the console.
+- The computer is known by its certificate and key alone; asyx reads nothing about its hardware. The computer's name is sent, so that you can recognise it in the console.
 - Running `asyx setup` again on the same machine keeps the same device and hostname (it renews the certificate).
 - Run `asyx setup` on each host you want to trust—certificates are single-device.
 
 ### Where the computer's key is kept
 
 - **On a Mac with a Secure Enclave,** `asyx setup` makes the computer's key in that chip. The key cannot be read or copied out of the Mac: `~/.asyx/certs/<clientId>/` keeps only a reference to it, `enclave-key.ref`, beside the certificate, readable by you only. Every connection made with it, tunnels and the making of agents and apps, goes through `asyx-keys`, the small helper that ships with asyx.
-- **A computer set up before** keeps its id, its agents, apps and addresses. Until it is done, asyx prints once per command `Run asyx setup once to protect this Mac's keys.` (never with `--json`, never while a tunnel is open). After the new key has connected, the old key file is moved to `~/.asyx/old/computer/`; nothing is deleted.
-- **Where the chip is missing or fails,** the key is made in a file as before, setup says so in one line, and the next `asyx setup` tries the chip again. Windows and Linux keep their keys in files. The key of an app with an address stays in a file, and that of [an app that accepts agents](#an-app-that-accepts-agents) is where its developer chose.
-- **Agents' keys** are kept the same way: on a Mac with a Secure Enclave, `asyx agent create` makes the agent's key in the chip, and `~/.asyx/agents/<agentId>/` keeps its reference, `enclave-key.ref`, beside its certificate, readable by you only. both agent libraries, `@asyx/agent` and its Go counterpart, reach these keys only through the same helper, which they start themselves. An agent made before moves to the chip at its next renewal, under the same id; its old key file is moved to `~/.asyx/old/agent-keys/<agentId>/`, and nothing is deleted. Where the chip is missing or fails, the agent's key is made in a file, and the next renewal or `asyx setup` tries the chip again. On a Mac whose keys do not work, for example one restored or moved to another Mac, one `asyx setup` with one approval gives the computer and its agents new keys under the same ids.
-- **`asyx status`** says `Keys: in this Mac's Secure Enclave` or `Keys: in files`, and names where each agent's key is; every `--json` answer that makes or gives a key (`asyx setup`, `asyx status`, `asyx agent create`, `asyx app create`, renew and rekey) carries `key_storage`: `enclave` or `file`.
+- **On Windows 10 and 11,** `asyx setup` makes the computer's key in the computer's own chip, its TPM 2.0. It needs no administrator rights, and Windows asks nothing. The files are in the same places as on a Mac, in `%USERPROFILE%\.asyx\certs\<clientId>\`: `enclave-key.ref` holds the key locked by that chip, so it opens on no other computer, and Windows refuses to export the key. Only you, administrators and Windows itself can read the file.
+- **A computer set up before** keeps its id, its agents, apps and addresses. Until it is done, asyx prints once per command `Run asyx setup once to protect this Mac's keys.` (on Windows, `this computer's keys`; never with `--json`, never while a tunnel is open). After the new key has connected, the old key file is moved to `~/.asyx/old/computer/`; nothing is deleted.
+- **Where the chip is missing or fails,** the key is made in a file as before, setup says so in one line, and the next `asyx setup` tries the chip again. That is also how it is on a Windows computer without a TPM 2.0 that Windows can use, like some virtual machines. Linux keeps its keys in files. The key of an app with an address stays in a file, and that of [an app that accepts agents](#an-app-that-accepts-agents) is where its developer chose.
+- **Agents' keys** are kept the same way: on a Mac with a Secure Enclave, `asyx agent create` makes the agent's key in the chip, and `~/.asyx/agents/<agentId>/` keeps its reference, `enclave-key.ref`, beside its certificate, readable by you only. both agent libraries, `@asyx/agent` and its Go counterpart, reach these keys only through the same helper, which they start themselves. An agent made before moves to the chip at its next renewal, under the same id; its old key file is moved to `~/.asyx/old/agent-keys/<agentId>/`, and nothing is deleted. Where the chip is missing or fails, the agent's key is made in a file, and the next renewal or `asyx setup` tries the chip again. On Windows agents' keys are in the computer's chip in the same way. On a Mac whose keys do not work, for example one restored or moved to another Mac, one `asyx setup` with one approval gives the computer and its agents new keys under the same ids.
+- **When a Windows computer's chip no longer opens its keys,** asyx answers `key_run_setup`. This happens when the TPM was cleared, when Windows was reset or installed again, sometimes after an update of the chip's own firmware, and when the `.asyx` folder was copied to another computer. One `asyx setup` with one approval gives the computer and its agents new keys under the same ids.
+- **`asyx status`** says `Keys: in this Mac's Secure Enclave` (on Windows, `Keys: in this computer's chip (TPM)`) or `Keys: in files`, and names where each agent's key is; every `--json` answer that makes or gives a key (`asyx setup`, `asyx status`, `asyx agent create`, `asyx app create`, renew and rekey) carries `key_storage`: `enclave` or `file`.
 - **When a key does not work,** asyx says which of three it is and makes no new key by itself: `key_try_again` (the chip does not answer now: try again), `key_run_setup` (run `asyx setup`), `key_reinstall_asyx` (the key helper is missing, does not start or is too old: install asyx again).
 - **`ASYX_KEYS=file`** keeps every key in a file and never asks the chip; tests and trials use it.
 
 **What it does not stop.** A bad program that runs as the same user on that Mac can ask the chip to sign while it is there. It can use a key on that Mac, but it cannot take it away. For the same reason it does not keep two agents on one Mac apart from each other. Asking for Touch ID at each use would stop it, but then no agent or tunnel could work unattended.
+
+**On Windows the chip does not stop it either.** A program that runs as the same user on that computer can use the keys in its chip while it is there, and a program with administrator rights can too. None of them can take a key away, and agents on one computer are not kept apart from each other.
 
 **Agents on one Mac are not kept apart.** In this first release, a program that runs as the same user on that Mac can ask the key helper to sign with any agent's key kept there, so one agent could use another agent's key while it runs on that Mac. No agent can take any key away. Keeping agents apart is a later step.
 
@@ -285,7 +289,7 @@ asyx tunnel --http --port 3000 --to orders-api.tunnel.asyx.ai
 
 - Forwards to your app on localhost (loopback only; works whether it listens on IPv4 `127.0.0.1` or IPv6 `::1`).
 - Prints the address's stable `https://<hostname>.tunnel.asyx.ai` URL (the same on every start, from any of your devices).
-- If your app stops answering, the tunnel stays up: the terminal says so, visitors see a "not reachable" page, and the terminal tells you when the app is answering again.
+- If your app stops answering, the tunnel stays up: the terminal says so, visitors see "This page isn't answering right now", and the terminal tells you when the app is answering again.
 - TLS and token refresh handled automatically; your app keeps its port.
 - If the connection drops (network loss, laptop wake, Asyx server maintenance), the CLI reconnects on its own and the same URL comes back.
 
@@ -408,10 +412,12 @@ asyx tunnel --minecraft --to <hostname> [--port <n>] [--name <alias>]
 
 ---
 
-## What's new in 0.22.1
+## What's new in 0.23.0
 
-- When `asyx get onty` asks you to approve something, the page opens in your browser by itself. The link is still printed.
-- The code that the approval page asks for stands alone on its line, where it is easy to see.
+- On Windows 10 and 11, the keys of the computer and its agents are kept in the computer's own chip (TPM 2.0). On a computer that is set up already, run `asyx setup` once.
+- A tunnel opens, renews and keeps working when the computer's date or time is wrong.
+- When a tunnel is open and your app doesn't answer, visitors see a friendlier page, with a button to try again.
+- On Windows, `asyx uninstall` works, and every command that asyx prints runs in PowerShell and in Command Prompt.
 
 Every release: [CHANGELOG.md](./CHANGELOG.md).
 
@@ -462,15 +468,15 @@ Levels: `error` | `warn` | `info` | `debug` (default `warn`).
 | "Onty's key is missing on this computer", or "This app's key is missing on this computer" | The files in `~/.asyx/apps/` are gone. For an app of your own, run `asyx app rekey <id>`: it gives the app a new key. For Onty, remove that Onty under Apps in the Asyx console and run `asyx app create --accepts-agents` again with the same `--ref`; removing it also removes its agents |
 | "This is an independent agent and belongs to no app." | A token is for one app. Your program names the app and its address: `visitApp` of [`@asyx/agent`](https://www.npmjs.com/package/@asyx/agent) does it. To have an agent that belongs to an app such as Onty, create one with `asyx agent create --app <id>` |
 | Windows PowerShell: "running scripts is disabled on this system" | Run `asyx.cmd` instead of `asyx` (or use Command Prompt), or allow local scripts once: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` |
-| Tunnel stops right after starting with `jwt_expired_before_refresh` | Your computer's clock is wrong; turn on automatic time and try again |
+| "This computer's clock is off by about … hours", or "… is wrong" (in older versions: `jwt_expired_before_refresh`) | Set the computer's date and time, or turn on automatic time, and run the command again |
 | Tunnel URL 502 / unreachable | Dev server not running on the same port |
 | Link stops while the computer sleeps | Expected—the tunnel serves only while the CLI runs and the machine is awake; when it wakes, the tunnel reconnects (and reopens its lease if needed) on the same address |
 | TCP/UDP tunnel ended after an outage | It retries for 15 minutes, then exits; run the same command again (raise `ASYX_TUNNEL_RECONNECT_MAX_MS` for longer outages) |
 | External port rejected | `--external-port` must be inside your account's 10-port block; a port in use by a running tunnel, or held by an app's address, is refused with where it is |
 | "… is not an address of this account" | Check the `--to` hostname; it must be one of your account's addresses (see the console) |
 | "This device is not set up for your account yet" | Run `asyx setup` again on that computer; if it persists, contact support@asyx.ai |
-| "The Mac's chip does not answer now: try again." (`key_try_again`) | Run the command again |
-| "This key does not work on this Mac: run asyx setup." (`key_run_setup`) | Run `asyx setup`; it keeps the computer's id, agents, apps and addresses |
+| "The Mac's chip does not answer now: try again.", on Windows "This computer's chip does not answer now: try again." (`key_try_again`) | Run the command again |
+| "This key does not work on this Mac: run asyx setup.", on Windows "This key does not work on this computer: run asyx setup." (`key_run_setup`) | Run `asyx setup`; it keeps the computer's id, agents, apps and addresses |
 | "The asyx key helper is missing, does not start or is too old: install asyx again." (`key_reinstall_asyx`) | Install asyx again with the one command; the keys stay where they are |
 | Windows: secure connection fails at startup | Run `asyx setup` again: it puts the computer's key in the form Windows needs and renews the certificate |
 
@@ -478,7 +484,7 @@ Levels: `error` | `warn` | `info` | `debug` (default `warn`).
 
 ## Security
 
-- An identity for each computer, app and agent, each with its own key and certificate; hardware fingerprint hashed locally.
+- An identity for each computer, app and agent, each with its own key and certificate, which alone say who it is.
 - Human approval for every new device, confirmed with a one-time code from your terminal.
 - Mutual TLS with a per-device certificate; short-lived signed tunnel tokens.
 - Forward-only proxy—your app stays isolated; no direct inbound to your host.

@@ -4,6 +4,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { X509Certificate, randomUUID } = require('node:crypto');
 const { withFolderLock, writeSafely, asyxFolder } = require('./folder.js');
+const { rmSync } = require('./remove.js');
 const { readComputer } = require('./computer.js');
 const { makeKeyAndRequest, requestFor, fits, pairIn, putPair, putCertThenKey, putCert, removeAside, keyIn, writeKey, sameKey, filledKey, identityWith, keyStorageOfKey, chipKeyWorks, setChipKeyAside } = require('./keys.js');
 const { openLink, askOnce, sleep } = require('./connection.js');
@@ -46,7 +47,7 @@ function clean(dir) {
     if (fs.existsSync(path.join(dir, STATE)))
         keep(dir, { step: 'aside', asking: null });
     removeAside(dir);
-    fs.rmSync(path.join(dir, STATE), { force: true });
+    rmSync(path.join(dir, STATE), { force: true });
 }
 const datesIn = (cert) => { const c = new X509Certificate(cert); return { notBefore: new Date(c.validFrom).toISOString(), notAfter: new Date(c.validTo).toISOString() }; };
 function certificateDates(id, { home = os.homedir() } = {}) {

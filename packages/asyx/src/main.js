@@ -1,9 +1,11 @@
 #!/usr/bin/env node
+import { exitForClock } from './lib/clock-words.js';
 import { createRequire } from 'node:module';
 import cmdSetup from "./commands/setup.js";
 import cmdSts from "./commands/sts.js";
 import { startDailyCheck, statusLines } from "./lib/upgrade.js";
 import { recordHelper } from "./lib/keys.js";
+import { endWith } from "./lib/end.js";
 const require = createRequire(import.meta.url);
 const pkg = require("../package.json");
 export const CLI_VERSION = pkg.version;
@@ -15,8 +17,9 @@ process.on('unhandledRejection', (err) => {
     process.exit(1);
 });
 const handleFailure = (label) => (err) => {
+    exitForClock(err);
     console.error(`${label} failed:`, err?.message ?? err);
-    process.exit(1);
+    endWith(1);
 };
 async function run() {
     const cmd = process.argv[2];
@@ -41,7 +44,7 @@ Usage: asyx <command>
     app export <name>    Hand an app's credentials over (--out <path>, a pipe, or --print)
     app create --ref <id> --accepts-agents
                          Create an app that accepts agents, such as Onty (--name <name>; the same --ref gives the same app)
-                         --key file|chip: where its key is kept, in a file (what you get without it) or in the Mac's
+                         --key file|chip: where its key is kept, in a file (what you get without it) or in ${process.platform === "win32" ? "this computer's" : "the Mac's"}
                          chip. asyx cannot check your program: with asyx's Go module it needs v0.5.0 or later for chip
                          --own: an app of your own, made without Onty; it needs --name
     app list             The apps kept on this machine
@@ -98,11 +101,11 @@ Usage: asyx <command>
     }
     else if (cmd === "name") {
         const { default: cmdName } = await import("./commands/name.js");
-        cmdName(process.argv.slice(3)).then((code) => process.exit(code), handleFailure('Name'));
+        cmdName(process.argv.slice(3)).then(endWith, handleFailure('Name'));
     }
     else if (cmd === "port") {
         const { cmdPort } = await import("./commands/account.js");
-        cmdPort(process.argv.slice(3)).then((code) => process.exit(code), handleFailure('Port release'));
+        cmdPort(process.argv.slice(3)).then(endWith, handleFailure('Port release'));
     }
     else if (cmd === "sts") {
         cmdSts(process.argv.slice(2)).catch(handleFailure('STS'));
@@ -113,33 +116,33 @@ Usage: asyx <command>
     }
     else if (cmd === "app") {
         const { default: cmdApp } = await import("./commands/app.js");
-        cmdApp(process.argv.slice(3)).then((code) => process.exit(code), handleFailure('App'));
+        cmdApp(process.argv.slice(3)).then(endWith, handleFailure('App'));
     }
     else if (cmd === "agent") {
         const { default: cmdAgent } = await import("./commands/agent.js");
-        cmdAgent(process.argv.slice(3)).then((code) => process.exit(code), handleFailure('Agent'));
+        cmdAgent(process.argv.slice(3)).then(endWith, handleFailure('Agent'));
     }
     else if (cmd === "service") {
         const { default: cmdService } = await import("./commands/service.js");
-        cmdService(process.argv.slice(3)).then((code) => process.exit(code), handleFailure('Command'));
+        cmdService(process.argv.slice(3)).then(endWith, handleFailure('Command'));
     }
     else if (cmd === "get") {
         const { default: cmdGet } = await import("./commands/get.js");
-        cmdGet(process.argv.slice(3)).then((code) => process.exit(code), handleFailure('Get'));
+        cmdGet(process.argv.slice(3)).then(endWith, handleFailure('Get'));
     }
     else if (cmd === "upgrade") {
         const { default: cmdUpgrade } = await import("./commands/upgrade.js");
-        cmdUpgrade(process.argv.slice(3)).then((code) => process.exit(code), handleFailure('Upgrade'));
+        cmdUpgrade(process.argv.slice(3)).then(endWith, handleFailure('Upgrade'));
     }
     else if (cmd === "uninstall") {
         const { default: cmdUninstall } = await import("./commands/uninstall.js");
-        cmdUninstall(process.argv.slice(3)).then((code) => process.exit(code), handleFailure('Uninstall'));
+        cmdUninstall(process.argv.slice(3)).then(endWith, handleFailure('Uninstall'));
     }
     else if (cmd === "status") {
         const { cmdStatus } = await import("./commands/agent.js");
         if (process.argv.length === 3)
             console.log(statusLines().join("\n"));
-        cmdStatus(process.argv.slice(3)).then((code) => process.exit(code), handleFailure('Status'));
+        cmdStatus(process.argv.slice(3)).then(endWith, handleFailure('Status'));
     }
     else if (cmd === "tunnel") {
         let args = process.argv.slice(3);

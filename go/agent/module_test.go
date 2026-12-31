@@ -8,8 +8,11 @@ import (
 	"errors"
 	"net"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
+	"runtime"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -63,7 +66,9 @@ func TestOneConnectionForAnIdentity(t *testing.T) {
 	for name, k := range map[string]*kind{"onty": &onty, "agent": &anAgent} {
 		b, who, dir := brokerFor(t, name, "{}")
 		link := filepath.Join(t.TempDir(), "link")
-		if err := os.Symlink(dir, link); err != nil {
+		if runtime.GOOS == "windows" { // a link needs a right there that a person's own account has not; other letters are a second path
+			link = strings.ToUpper(dir)
+		} else if err := os.Symlink(dir, link); err != nil {
 			t.Fatal(err)
 		}
 		b.Next = func() broker.Step { return broker.Step{Answers: yes, ClosesLate: 10 * time.Millisecond} }
@@ -308,8 +313,18 @@ func TestOnlyReads(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	set(0o500, 0o400)
-	defer set(0o700, 0o600)
+	if runtime.GOOS == "windows" { // a mode holds nobody back there: every right to write is refused to everyone (S-1-1-0)
+		icacls := func(args ...string) {
+			if out, err := exec.Command("icacls", append([]string{dir}, args...)...).CombinedOutput(); err != nil {
+				t.Fatalf("%v: %s", err, out)
+			}
+		}
+		icacls("/deny", "*S-1-1-0:(OI)(CI)(WD,AD,WEA,WA,DE,DC)")
+		defer icacls("/remove:d", "*S-1-1-0")
+	} else {
+		set(0o500, 0o400)
+		defer set(0o700, 0o600)
+	}
 	if os.WriteFile(filepath.Join(dir, ".asyx", "x"), nil, 0o600) == nil {
 		t.Fatal("the folder can be written to, so this shows nothing")
 	}

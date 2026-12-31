@@ -2,8 +2,8 @@
 
 **Give an AI agent its own Asyx identity, and share what it builds through a tunnel.**
 
-This repository mirrors the Asyx packages published on npm, so anyone can read the code and compare
-releases. Each folder holds a package exactly as npm serves it. Development happens privately, and
+This repository mirrors the Asyx packages published on npm, and holds the Go module, so anyone can read the code and compare
+releases. Each folder in `packages` holds a package exactly as npm serves it. Development happens privately, and
 every npm release updates this repository from the same build.
 
 Pull requests are not accepted: the next release would overwrite them. To report a security issue,
@@ -19,7 +19,11 @@ see [SECURITY.md](SECURITY.md).
 | [packages/mqtt-broker-aws](packages/mqtt-broker-aws) | [`@asyx/mqtt-broker-aws`](https://www.npmjs.com/package/@asyx/mqtt-broker-aws) | AWS IoT connection settings used by the client |
 | [examples/hello-world](examples/hello-world) | | A web server that opens its own tunnel when it starts |
 
-The code is the published build, with comments removed at packing time. It does not by itself prove
+| Folder | Go module | What it is |
+| --- | --- | --- |
+| [go/agent](go/agent) | `asyx.ai/agent` | The Go library for agent identities: visit an app that accepts agents, and check which agent comes to yours. Add it with `go get asyx.ai/agent` |
+
+The code in `packages` is the published build, with comments removed at packing time. It does not by itself prove
 that a package was built from readable source; publishing the commented source with builds linked
 to it is the next step.
 

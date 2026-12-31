@@ -1,5 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { MqttControlPlaneClient } from './MqttControlPlaneClient.js';
+import { clockErrorFor } from '../lib/server-clock.js';
 import { connectionTls } from '../keys.js';
 class SessionEvents extends EventEmitter {
     emit(name, ...args) {
@@ -62,7 +63,8 @@ export function createControlPlaneSession(o) {
             }
         },
         onFatalError: (reason, err) => {
-            logger.error('mqtt.control_plane.fatal', { reason, error: err?.message || String(err) });
+            const say = clockErrorFor(err) ? 'debug' : 'error';
+            logger[say]('mqtt.control_plane.fatal', { reason, error: err?.message || String(err) });
             events.emit('fatal', { reason, error: err });
         },
         onRefreshLease: onRefreshLease,

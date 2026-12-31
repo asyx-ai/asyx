@@ -26,6 +26,8 @@ export class RevokedError extends AsyxError {
 }
 export class RefusedError extends AsyxError {
 }
+export class ClockError extends AsyxError {
+}
 export class CredentialsError extends AsyxError {
 }
 export class ConnectionError extends AsyxError {
@@ -39,6 +41,8 @@ export function toSdkError(e) {
     const code = String(e?.code || e?.reason || 'error');
     const details = e?.details;
     const msg = e?.message && e.message !== code ? e.message : undefined;
+    if (code === 'computer_clock_wrong')
+        return new ClockError(code, msg, details);
     if (code === 'address_in_use')
         return new AddressInUseError(code, msg || 'The address already has a live HTTP tunnel; pass replace: true to take over.', details);
     if (HOSTNAME_REASONS.has(code))
@@ -112,12 +116,18 @@ export class Tunnel {
         this._handle = handle;
         this._onClose = onClose;
         this._closed = false;
+        this._listeners = new WeakMap();
         this.hostname = hostname;
         this.url = `https://${hostname}`;
         this.leaseId = info?.assignment?.leaseId || handle.assignment?.leaseId || null;
     }
-    on(event, fn) { this._handle.on(event, fn); return this; }
-    off(event, fn) { this._handle.off(event, fn); return this; }
+    on(event, fn) { this._handle.on(event, this._typed(fn)); return this; }
+    off(event, fn) { this._handle.off(event, this._typed(fn)); return this; }
+    _typed(fn) {
+        if (!this._listeners.has(fn))
+            this._listeners.set(fn, (e, ...rest) => fn(e?.error?.code === 'computer_clock_wrong' ? { ...e, error: toSdkError(e.error) } : e, ...rest));
+        return this._listeners.get(fn);
+    }
     async close() {
         if (this._closed)
             return;
@@ -155,7 +165,7 @@ export class Asyx {
     async _coreModules() {
         if (this._core)
             return this._core;
-        const [{ createHttpTunnel }, { setOpenFields }] = await Promise.all([import('#tunnel-core/flows/http.js'), import('#tunnel-core/lib/fingerprint.js')]);
+        const [{ createHttpTunnel }, { setOpenFields }] = await Promise.all([import('#tunnel-core/flows/http.js'), import('#tunnel-core/lib/open-fields.js')]);
         return { createHttpTunnel, setOpenFields };
     }
     async _rotateModules() {
@@ -178,6 +188,8 @@ export class Asyx {
             r = await sendAppRotate({ credentials: asCore(c), command: { csrPem }, logger: this.logger });
         }
         catch (e) {
+            if (e?.code === 'computer_clock_wrong')
+                throw toSdkError(e);
             throw new RotateError('rotate_unreachable', `Could not reach the service: ${e.message}. Nothing was changed.`);
         }
         if (!r?.ok || !r.certificatePem)

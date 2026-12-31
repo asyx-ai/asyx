@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -25,7 +26,7 @@ import (
 	"asyx.ai/agent/internal/broker"
 )
 
-// The shared cases of packages/agent-contract, with the calls of this package. Its README says how a case is read.
+// The shared cases (testdata/cases), which @asyx/agent passes too, with the calls of this package.
 
 type shared struct {
 	Name     string
@@ -158,6 +159,14 @@ var contract = func() string {
 	return "../agent-contract/cases/"
 }()
 
+// saysHere gives a case's words as this system says them: the cases have a Mac's, and Windows names this computer and its chip.
+func saysHere(words string) string {
+	if runtime.GOOS != "windows" {
+		return words
+	}
+	return strings.NewReplacer("The Mac's chip", "This computer's chip", "this Mac", "this computer").Replace(words)
+}
+
 func readCases(t *testing.T, file string, into any) {
 	t.Helper()
 	content, err := os.ReadFile(contract + file)
@@ -271,7 +280,7 @@ func everyFile(t *testing.T, dir string) map[string]string {
 		if err != nil {
 			return err
 		}
-		info, err := d.Info()
+		info, err := os.Lstat(path) // not d.Info(): a folder read on Windows gives its folders' times late
 		if err != nil {
 			return err
 		}
@@ -386,7 +395,7 @@ func (s step) calls(t *testing.T, c *Client) {
 			want := s.Expect
 			switch {
 			case want.Refusal != nil:
-				if !refused || string(refusal.Code) != want.Refusal.Code || refusal.Reason != want.Refusal.Reason || refusal.Message != want.Refusal.Words || string(refusal.Kind) != want.Refusal.Kind || refusal.PlanKind != want.Refusal.PlanKind {
+				if !refused || string(refusal.Code) != want.Refusal.Code || refusal.Reason != want.Refusal.Reason || refusal.Message != saysHere(want.Refusal.Words) || string(refusal.Kind) != want.Refusal.Kind || refusal.PlanKind != want.Refusal.PlanKind {
 					t.Errorf("got %v, %#v\nwant the refusal %+v", result, err, *want.Refusal)
 				}
 			case want.Missing != "":

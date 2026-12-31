@@ -1,3 +1,4 @@
+import { steadyNow } from '../lib/server-clock.js';
 export class ReopenLimiter {
     max;
     windowMs;
@@ -6,7 +7,7 @@ export class ReopenLimiter {
         this.max = max;
         this.windowMs = windowMs;
     }
-    allow(now = Date.now()) {
+    allow(now = steadyNow()) {
         this.times = this.times.filter((t) => now - t < this.windowMs);
         if (this.times.length >= this.max)
             return false;

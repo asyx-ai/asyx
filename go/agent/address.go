@@ -6,8 +6,8 @@ import (
 	"strings"
 )
 
-// What an app's address is, and when two are the same. The rule is written once, in packages/agent-contract (section 8), with its cases
-// (cases/addresses.json); @asyx/agent and Asyx keep the same one. It reads the text itself, and what it does not know is no address: a
+// What an app's address is, and when two are the same. The rule has its shared cases in
+// testdata/cases/addresses.json; @asyx/agent and Asyx keep the same one. It reads the text itself, and what it does not know is no address: a
 // parser that forgives would find another host in it than the one the request goes to.
 var (
 	addressForm = regexp.MustCompile(`^([Hh][Tt][Tt][Pp][Ss]?)://(\[::1\]|[A-Za-z0-9._-]+)(?::([1-9][0-9]{0,4}))?(?:[/?#][!-\[\]-~]*)?$`) // (?i) would take the Kelvin sign for a k

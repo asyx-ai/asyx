@@ -9,6 +9,7 @@ work=$(mktemp -d); trap 'chmod -R u+w "$work"; rm -rf "$work"' EXIT
 export GOTOOLCHAIN=local GOWORK=off GOFLAGS= ASYX_KEYS_IN_FILES=1
 cd "$here"
 go vet ./...
+for arch in amd64 arm64; do GOOS=windows GOARCH=$arch go vet ./...; done # Windows' own part, which README.md says how to run there
 go test -count=1 ./...
 case ${1:-} in
   chip)

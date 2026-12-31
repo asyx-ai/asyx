@@ -8,6 +8,7 @@ import { Duplex } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { withFolderLock, writeSafely } from '@asyx/agent/folder';
+import { here } from './key-storage.js';
 import { holdTls, holdConnection, connectionOf, secureContextOf } from '#tunnel-core/keys.js';
 const KEY = 'private.pem.key';
 const CERT = 'device.pem.crt';
@@ -39,8 +40,8 @@ export function identityFiles(dir) {
 }
 const FORM = 1;
 export const KEY_SAYS = Object.freeze({
-    key_try_again: "The Mac's chip does not answer now: try again.",
-    key_run_setup: 'This key does not work on this Mac: run asyx setup.',
+    key_try_again: here("The Mac's chip does not answer now: try again."),
+    key_run_setup: here('This key does not work on this Mac: run asyx setup.'),
     key_reinstall_asyx: 'The asyx key helper is missing, does not start or is too old: install asyx again.',
 });
 export class KeyError extends Error {
@@ -55,36 +56,43 @@ export class KeyError extends Error {
 }
 function keyErrorOf(answer) {
     const code = answer.code === 'try_again' || answer.code === 'unreachable' ? 'key_try_again' : answer.code === 'install_again' ? 'key_reinstall_asyx' : 'key_run_setup';
-    return new KeyError(code, answer.code, answer.say);
+    const error = new KeyError(code, answer.code, answer.say);
+    if (answer.certificate)
+        error.certificate = answer.certificate;
+    return error;
 }
 export function keysInFilesOnly(env = process.env) {
     return String(env.ASYX_KEYS ?? '').trim() === 'file';
 }
 export const HELPER_PACKAGE = '@asyx/keys-darwin-arm64';
+export const helperPackageFor = (platform = process.platform, arch = process.arch) => (platform === 'win32' ? `@asyx/keys-win32-${arch}` : HELPER_PACKAGE);
+const helperFile = (platform) => (platform === 'win32' ? 'asyx-keys.exe' : 'asyx-keys');
 export const HELPER_RECORD = 'keys-helper.json';
 const ASYX_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const archiveHelperOf = (from) => path.resolve(from, '..', '..', '..', 'libexec', 'asyx-keys');
-export function npmHelperPath(from = ASYX_ROOT) {
+const archiveHelperOf = (from, platform = process.platform) => path.resolve(from, '..', '..', '..', 'libexec', helperFile(platform));
+const inArchive = (from, platform = process.platform) => (platform !== 'win32' || path.basename(path.resolve(from, '..', '..')) === 'lib') && fs.existsSync(archiveHelperOf(from, platform));
+export function npmHelperPath(from = ASYX_ROOT, platform = process.platform, arch = process.arch) {
+    if (platform === 'win32')
+        return [path.join(from, 'node_modules'), path.dirname(from)].map((d) => path.join(d, ...helperPackageFor(platform, arch).split('/'), 'libexec', helperFile(platform))).find((f) => fs.existsSync(f)) ?? null;
     let pj;
     try {
-        pj = createRequire(path.join(from, 'package.json')).resolve(`${HELPER_PACKAGE}/package.json`);
+        pj = createRequire(path.join(from, 'package.json')).resolve(`${helperPackageFor(platform, arch)}/package.json`);
     }
     catch {
         return null;
     }
-    const file = path.join(path.dirname(pj), 'libexec', 'asyx-keys');
+    const file = path.join(path.dirname(pj), 'libexec', helperFile(platform));
     return fs.existsSync(file) ? file : null;
 }
-export function helperPath(env = process.env, home = os.homedir(), from = ASYX_ROOT) {
+export function helperPath(env = process.env, home = os.homedir(), from = ASYX_ROOT, platform = process.platform, arch = process.arch) {
     if (env.ASYX_KEYS_HELPER)
         return env.ASYX_KEYS_HELPER;
-    const beside = archiveHelperOf(from);
-    if (fs.existsSync(beside))
-        return beside;
-    const npm = npmHelperPath(from);
+    if (inArchive(from, platform))
+        return archiveHelperOf(from, platform);
+    const npm = npmHelperPath(from, platform, arch);
     if (npm)
         return npm;
-    const runtime = path.join(home, '.asyx-runtime');
+    const runtime = platform === 'win32' ? path.join(env.LOCALAPPDATA || path.join(home, 'AppData', 'Local'), 'asyx-runtime') : path.join(home, '.asyx-runtime');
     let current = null;
     try {
         current = fs.readFileSync(path.join(runtime, 'current'), 'utf8').trim();
@@ -92,13 +100,13 @@ export function helperPath(env = process.env, home = os.homedir(), from = ASYX_R
     catch { }
     if (!current || !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(current))
         return null;
-    const installed = path.join(runtime, 'versions', current, 'libexec', 'asyx-keys');
+    const installed = path.join(runtime, 'versions', current, 'libexec', helperFile(platform));
     return fs.existsSync(installed) ? installed : null;
 }
-export function recordHelper({ folder = configFolder(), from = ASYX_ROOT } = {}) {
-    if (fs.existsSync(archiveHelperOf(from)))
+export function recordHelper({ folder = configFolder(), from = ASYX_ROOT, platform = process.platform, arch = process.arch } = {}) {
+    if (inArchive(from, platform))
         return null;
-    const file = npmHelperPath(from);
+    const file = npmHelperPath(from, platform, arch);
     if (!file || !fs.existsSync(folder))
         return null;
     const record = path.join(folder, HELPER_RECORD);
@@ -113,7 +121,7 @@ export function recordHelper({ folder = configFolder(), from = ASYX_ROOT } = {})
 }
 const configFolder = () => process.env.ASYX_CONFIG_DIR?.trim() || path.join(os.homedir(), '.asyx');
 export function usesHelper(env = process.env, platform = process.platform) {
-    return !keysInFilesOnly(env) && (platform === 'darwin' || Boolean(env.ASYX_KEYS_HELPER));
+    return !keysInFilesOnly(env) && (platform === 'darwin' || platform === 'win32' || Boolean(env.ASYX_KEYS_HELPER));
 }
 function whereIs(dir) {
     return { folder: path.dirname(path.dirname(dir)), identity: `${path.basename(path.dirname(dir))}/${path.basename(dir)}` };
@@ -122,7 +130,7 @@ function startHelper(folder) {
     const file = helperPath();
     if (!file)
         throw new KeyError('key_reinstall_asyx', 'install_again', 'no helper beside this asyx');
-    return spawn(file, [], { stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, ASYX_CONFIG_DIR: folder } });
+    return spawn(file, [], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, ASYX_CONFIG_DIR: folder } });
 }
 function linesOf(child, onLine, onRest) {
     let buffered = Buffer.alloc(0);

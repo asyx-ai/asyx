@@ -1,3 +1,4 @@
+import { clockLine } from '../lib/clock-words.js';
 import { codeInWords, openPage } from '../lib/approval-page.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -6,16 +7,17 @@ import crypto from 'node:crypto';
 import { withFolderLock, writeSafely } from '@asyx/agent/folder';
 import { ensureKeyAndCsr } from '../lib/csr.js';
 import { loadOrCreateClientId } from '../lib/device.js';
-import { withKeyStorage } from '../lib/key-storage.js';
+import { here, withKeyStorage } from '../lib/key-storage.js';
 import { chipKeys, chipKeyAndRequest, chipStaging, takeChipKey, setChipKeyAside, keysInFilesOnly, keyStorageOf, KEY_SAYS, recordHelper } from '../lib/keys.js';
 import { appsInChip } from './app.js';
+import { endWith } from '../lib/end.js';
 import { openTunnels, firstConnection } from '../lib/computer-key.js';
 import { parseSetupArgs, approvalUrl, checkName, describeAnswer, setupCode, EXIT } from '../lib/naming.js';
 const CONSOLE_URL = process.env.ASYX_CONSOLE_URL || 'https://www.asyx.ai/console/devices';
 const STS_URL = process.env.ASYX_STS_URL || 'https://www.asyx.ai/www/sts';
 const APPROVAL_DEADLINE_MS = Number(process.env.ASYX_SETUP_TIMEOUT_MS || 10 * 60_000);
 const USAGE = 'Usage: asyx setup [--hostname <name> | --random | --address <name>] [--onty] [--yes] [--json]';
-const IN_A_FILE = "This Mac's chip did not make the key, so it is kept in a file; the next asyx setup tries the chip again.";
+const IN_A_FILE = here("This Mac's chip did not make the key, so it is kept in a file; the next asyx setup tries the chip again.");
 async function askTerminal(question) {
     const { createInterface } = await import('node:readline/promises');
     const io = createInterface({ input: process.stdin, output: process.stderr });
@@ -34,7 +36,7 @@ function isJsonResponse(res) {
     return ct.toLowerCase().includes('application/json');
 }
 export async function runSetup(argv = [], deps = {}) {
-    const { fetchImpl = fetch, openImpl, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = () => Date.now(), stdout = (s) => process.stdout.write(s + '\n'), stderr = (s) => process.stderr.write(s + '\n'), clientIdImpl = loadOrCreateClientId, csrImpl = ensureKeyAndCsr, writeFiles = writeCertificateFiles, deadlineMs = APPROVAL_DEADLINE_MS, system = `${process.platform}-${process.arch}`, getOnty = async (args, io) => (await import('./get.js')).default(args, io), home = os.homedir(), chipKeysImpl = chipKeys, chipKeyImpl = chipKeyAndRequest, tunnelsImpl = () => openTunnels({ home }), firstConnectionImpl = firstConnection, askImpl = askTerminal, interactive = Boolean(process.stdin.isTTY && process.stderr.isTTY), onMac = process.platform === 'darwin', agentKeysImpl = async (o) => (await import('@asyx/agent')).newKeysForAgents(o), appKeysImpl = async (o) => (await import('@asyx/agent')).newKeysForApps(o), recordHelperImpl = recordHelper, } = deps;
+    const { fetchImpl = fetch, openImpl, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = () => Date.now(), stdout = (s) => process.stdout.write(s + '\n'), stderr = (s) => process.stderr.write(s + '\n'), clientIdImpl = loadOrCreateClientId, csrImpl = ensureKeyAndCsr, writeFiles = writeCertificateFiles, deadlineMs = APPROVAL_DEADLINE_MS, system = `${process.platform}-${process.arch}`, getOnty = async (args, io) => (await import('./get.js')).default(args, io), home = os.homedir(), chipKeysImpl = chipKeys, chipKeyImpl = chipKeyAndRequest, tunnelsImpl = () => openTunnels({ home }), firstConnectionImpl = firstConnection, askImpl = askTerminal, interactive = Boolean(process.stdin.isTTY && process.stderr.isTTY), onMac = process.platform === 'darwin' || process.platform === 'win32', agentKeysImpl = async (o) => (await import('@asyx/agent')).newKeysForAgents(o), appKeysImpl = async (o) => (await import('@asyx/agent')).newKeysForApps(o), recordHelperImpl = recordHelper, } = deps;
     const opts = parseSetupArgs(argv);
     const say = (s) => (opts.json ? stderr(s) : stdout(s));
     const emit = (o) => { if (opts.json)
@@ -162,7 +164,10 @@ export async function runSetup(argv = [], deps = {}) {
                 body: JSON.stringify(withKeyStorage({ ticket, clientId, csrPem }, keyStorage)),
             });
         }
-        catch {
+        catch (e) {
+            const clock = clockLine(e);
+            if (clock)
+                return fail(EXIT.FAILED, 'computer_clock_wrong', clock);
             await sleep(backoff);
             continue;
         }
@@ -201,6 +206,9 @@ export async function runSetup(argv = [], deps = {}) {
             await firstConnectionImpl({ dir: staging, endpoint: issued.endpoint, clientId });
         }
         catch (e) {
+            const clock = clockLine(e, 'asyx setup');
+            if (clock)
+                return fail(EXIT.FAILED, 'computer_clock_wrong', clock);
             return fail(EXIT.FAILED, 'key_run_setup', `${KEY_SAYS.key_run_setup} (The new key did not connect: ${e?.message || e}.)`);
         }
         takeChipKey(keyDir, staging);
@@ -230,12 +238,12 @@ export async function runSetup(argv = [], deps = {}) {
     return EXIT.OK;
 }
 export function agentKeyLines(done) {
-    return done.map((a) => (a.error ? `Agent ${a.id} did not get a new key: ${a.error.message}` : `Agent ${a.id} has a new key, ${a.dir && keyStorageOf(a.dir) === 'enclave' ? "in this Mac's Secure Enclave" : 'in a file'}; its id is the same.`));
+    return done.map((a) => (a.error ? `Agent ${a.id} did not get a new key: ${a.error.message}` : `Agent ${a.id} has a new key, ${a.dir && keyStorageOf(a.dir) === 'enclave' ? here("in this Mac's Secure Enclave") : 'in a file'}; its id is the same.`));
 }
 const inAFile = (appId) => `asyx app rekey ${appId} --key file`;
 export function appKeyLines(done) {
-    return done.map((a) => (a.error?.code === 'chip_not_available' ? `App ${a.id} did not get a new key: its key is kept in this Mac's chip, which cannot be used now. Run ${inAFile(a.id)} to give it one in a file, or asyx setup again when the chip works.`
-        : a.error ? `App ${a.id} did not get a new key: ${a.error.message}` : `App ${a.id} has a new key, ${a.dir && keyStorageOf(a.dir) === 'enclave' ? "in this Mac's Secure Enclave" : 'in a file'}; its id is the same.`));
+    return done.map((a) => (a.error?.code === 'chip_not_available' ? `App ${a.id} did not get a new key: its key is kept in ${here("this Mac's chip")}, which cannot be used now. Run ${inAFile(a.id)} to give it one in a file, or asyx setup again when the chip works.`
+        : a.error ? `App ${a.id} did not get a new key: ${a.error.message}` : `App ${a.id} has a new key, ${a.dir && keyStorageOf(a.dir) === 'enclave' ? here("in this Mac's Secure Enclave") : 'in a file'}; its id is the same.`));
 }
 async function writeCertificateFiles(clientId, issued, dir = path.join(os.homedir(), '.asyx', 'certs', clientId)) {
     const manifest = { clientId, endpoint: issued.endpoint, region: issued.region, issuedAt: Date.now(), hostname: issued.identity?.hostname || undefined };
@@ -247,6 +255,5 @@ async function writeCertificateFiles(clientId, issued, dir = path.join(os.homedi
     });
 }
 export default async function cmdSetup(argv = process.argv.slice(2)) {
-    const code = await runSetup(argv);
-    process.exit(code);
+    endWith(await runSetup(argv));
 }

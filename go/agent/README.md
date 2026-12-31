@@ -7,42 +7,57 @@ command makes the apps and the agents, and this module uses them.
 An app that accepts agents can be any program, such as a shop, a game or a website of yours. [Onty](https://www.asyx.ai/onty)
 is one example. What only Onty uses is marked as Onty's: its sign-in has sections of its own.
 
-**This module is published only on the owner's word.** Until that word it stays private to Asyx: not in a public repository, not in
-a package, not on a website, and people who use a program that is made with it get the program, never this source. It goes public only
-in the public repository's go/ folder, with the key helper, file by file as the release tool's publish set names them. It holds no
-licence text here: the owner gives it.
+```sh
+go get asyx.ai/agent
+```
+
+It needs **Go 1.27 or later**, and no login: the source is public, in the folder [go/agent of github.com/asyx-ai/asyx](https://github.com/asyx-ai/asyx/tree/main/go/agent).
+Its licence is **Apache-2.0**, the file [LICENSE](https://github.com/asyx-ai/asyx/blob/main/LICENSE) there. What each version changed is in the
+[release notes](./CHANGELOG.md). It is below version 1.0, so a new version may ask for a change in your program: see [Versions](#versions).
 
 It runs on **macOS on Apple silicon only**. It uses nothing but Go's own library, and no C code.
 
 Checked with: go1.27.5
 
 These are the Go versions that this release was checked with. Whoever builds with another one runs the tests first; they are part of
-this folder. Go has no exported type for the alerts by which AWS refuses a certificate, so the module knows them by their text, and the
+this folder. From your program that is `go test asyx.ai/agent/...`. Go has no exported type for the alerts by which AWS refuses a certificate, so the module knows them by their text, and the
 six tests named `TestAlert…` fail when a version of Go words one differently.
 
 ## Put it into a program
 
-The folder is used as it is, as one folder of the program's own repository. A new version replaces the whole folder. The program's
+In the folder of your program, which has a `go.mod` (`go mod init` makes one):
+
+| To do | Command |
+| --- | --- |
+| Add the newest version, or move to it | `go get asyx.ai/agent` |
+| Take one version | `go get asyx.ai/agent@v0.7.0` |
+| See which versions there are | `go list -m -versions asyx.ai/agent` |
+| Run its tests from the program, with the Go that builds it | `go test asyx.ai/agent/...` |
+| Build the program that people get | `CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" .` |
+
+The stand-in for your tests, `asyx.ai/agent/agenttest`, comes with it.
+
+Build the program that people get with exactly those options: without `-trimpath` it carries the paths of the source on the computer
+that built it, and without `-s -w` the tables for a debugger.
+
+A program that is given to people carries **Go's own licence notice**: the file `LICENSE` of the Go release it was built with, in the folder that `go env GOROOT` prints or the one above it. Its
+text goes with the program, because Go's library is in it.
+
+### As a folder of the program's own repository
+
+**For Onty alone:** Onty takes the module as a numbered copy that Asyx hands over, one folder of its own repository. A new version replaces the whole folder. The program's
 `go.mod` names the folder with a `replace`, so Go never asks a server for `asyx.ai/agent`:
 
 ```sh
 go mod edit -require=asyx.ai/agent@v0.1.0 -replace=asyx.ai/agent=./third_party/asyx-agent-go
 ```
 
-`VERSION` has the number to write there. The program's own `go` line is 1.27 or later. Nothing is fetched.
+`VERSION` in that folder has the number to write there. Nothing is fetched.
 
 | To do | Command |
 | --- | --- |
 | Check that the folder is as it was prepared | `sh third_party/asyx-agent-go/check.sh` |
-| Run its tests from the program | `go test asyx.ai/agent/...` |
 | Run its tests from its own folder, with the Go that is installed | `GOTOOLCHAIN=local go test ./...` |
-| Build the program that people get | `CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" .` |
-
-Build the program that people get with exactly those options: without `-trimpath` it carries the paths of this source on the computer
-that built it, and without `-s -w` the tables for a debugger.
-
-A program that is given to people carries **Go's own licence notice**: the file `LICENSE` of the Go release it was built with, in the folder that `go env GOROOT` prints or the one above it. Its
-text goes with the program, because Go's library is in it.
 
 ## Files and secrets
 
@@ -56,9 +71,10 @@ time: AWS keeps one connection for it, and a second one closes the first.
 
 On a Mac, an agent's key, or the key of an app that accepts agents, may be in the Mac's Secure Enclave. `asyx agent create` puts an agent's
 key there when it can. An app's key is there when the app's developer asked for it with `--key chip`, or when asyx 0.19.0 or 0.20.0 made the app: those put it
-there without being asked, and it stays there until you run `asyx app renew <id> --key file`. The module holds no chip code: it starts
+there without being asked, and it stays there until you run `asyx app renew <id> --key file`. On Windows 10 and 11 the chip is the computer's TPM 2.0,
+and everything here is the same. The module holds no chip code: it starts
 asyx's key helper as a child and talks to it over the child's input and output, with no socket file, in the numbered form of
-[the contract](../agent-contract/README.md). With `ASYX_KEYS=file` it never starts the helper and reads every key from a file.
+[the helper's own page](https://github.com/asyx-ai/asyx/blob/main/go/keys/FORM.md). With `ASYX_KEYS=file` it never starts the helper and reads every key from a file.
 
 ## Make an app
 
@@ -81,7 +97,7 @@ You, the developer of the app, decide it:
 | Command | What it does |
 | --- | --- |
 | `asyx app create --ref <id> --accepts-agents --own --name <name>` | the key is in a file, on every computer |
-| `asyx app create --ref <id> --accepts-agents --own --name <name> --key chip` | the key is in the Mac's chip; without a chip it is refused with `chip_not_available`, and no app is made |
+| `asyx app create --ref <id> --accepts-agents --own --name <name> --key chip` | the key is in the computer's chip, on a Mac or on Windows; without a chip it is refused with `chip_not_available`, and no app is made |
 | `asyx app renew <id> --key chip`, or `--key file` | a new key in the other place, for the same app |
 
 - **Use `--key chip` only when your program has this module at `v0.5.0` or later.** An older module reads an app's key only from a file, and
@@ -403,8 +419,8 @@ func isStopped(err error) bool {
 | `agents_off` | agents are off for this computer |
 | `no_plan` | the account has no plan that includes this |
 | `version_too_old` | Asyx does not know this question |
-| `key_try_again` | the Mac's chip does not answer now: try again |
-| `key_run_setup` | this key does not work on this Mac: run `asyx setup` |
+| `key_try_again` | the computer's chip does not answer now: try again |
+| `key_run_setup` | this key does not work on this computer: run `asyx setup`. On Windows also after the TPM was cleared, Windows was reset, or some updates of the chip's firmware |
 | `key_reinstall_asyx` | the asyx key helper is missing, does not start or is too old: install asyx again |
 | `refused` | Asyx refused for another reason: read `Reason` |
 
@@ -469,5 +485,6 @@ After a change AWS needs a moment. So a connection that AWS refuses is tried aga
 ## Versions
 
 A version below 1.0 may change what a program has written against it: a name, a field or a refusal can be another one in the next
-number. Read this page again with each new version, build the program and run its tests. A number is used
-once: what was prepared as `v0.1.0` stays what it is, and a correction is a new number.
+number. Your program stays on the version its `go.mod` names until you change it. Before you do, read the [release notes](./CHANGELOG.md) and this page again,
+build the program and run its tests. A number is used once: a version stays what it is, and a correction is a new number. A version with a
+serious fault is withdrawn by a higher one: Go then no longer picks it by itself, and tells whoever uses it.

@@ -14,7 +14,7 @@ The helper answers messages in the order they come.
 
 | op | fields | the answer when it works |
 | --- | --- | --- |
-| `hello` | none | `forms` (the forms it speaks, `[1]`), `version`, `keys`: `"enclave"`, or `"file"` when it will make no key in the chip (the files setting is on, or the Mac has no Secure Enclave) |
+| `hello` | none | `forms` (the forms it speaks, `[1]`), `version`, `keys`: `"enclave"`, or `"file"` when it will make no key in the chip (the files setting is on, or the computer has no chip for keys) |
 | `make` | `identity` | `public_key` (PEM), `key_storage`: `"enclave"` |
 | `csr` | `identity`, `name` | `csr`: a PEM certificate request for the identity's key, with `name` as its common name |
 | `connect` | `identity`, `host`, `port` (443, the default, or 8883) | `connected` (the host), `tls` (the TLS version) |
@@ -28,8 +28,10 @@ Example:
 
 - `identity` is the identity's folder, a clean relative path inside the asyx folder: `ASYX_CONFIG_DIR` when it is set, otherwise
   `~/.asyx`. The helper refuses a path that leads out of the asyx folder, including through a link.
-- `make` makes a P-256 key in the Mac's Secure Enclave. It writes the key's locked reference to `enclave-key.ref` in the identity's
-  folder, beside the certificate, with mode 0600. The reference works only on the chip that made it. The helper never writes
+  Its parts are divided by `/` on every system, Windows too, where the helper makes its own path of them after it has checked them. A
+  backslash, a drive letter and a name that Windows would read as another one are refused.
+- `make` makes a P-256 key in the computer's chip: a Mac's Secure Enclave, or a Windows computer's TPM 2.0 (see "On Windows"). It writes the key's locked reference to `enclave-key.ref` in the identity's
+  folder, beside the certificate, with mode 0600 (on Windows, with the access list of the person's own folder). The reference works only on the chip that made it. The helper never writes
   `private.pem.key`, which is where a key kept in a file lives. `make` refuses when the identity has a reference already: removing the
   reference file destroys the key.
 - `connect` opens TLS to an AWS IoT endpoint, a host of the form `<name>.iot.<region>.amazonaws.com`, and to no other host. It uses the
@@ -58,6 +60,26 @@ the library. The first three codes are the answers to a key that does not work:
 | `unreachable` | AWS IoT cannot be reached now: try again. |
 | `bad_message` | The asyx key helper did not understand the message. |
 
+One refusal of `connect` can have one field more, `certificate`. It comes with the code `unreachable` when the server's certificate was
+refused for its dates, judged by this computer's clock:
+
+| certificate | meaning |
+| --- | --- |
+| `ended` | the certificate's last day is over |
+| `not_begun` | the certificate's first day has not come |
+
+A wrong clock makes a good certificate look so. Nothing else of the certificate is given, and any other failure has no such field. This
+field came after form 1 and form 2 were published and is no new form: `code` and `say` stay as they were, and a library ignores a field
+it does not know. An older helper never gives it.
+
+Three sentences name the Mac. On Windows they are, with the same codes:
+
+| code | say on Windows |
+| --- | --- |
+| `try_again` | This computer's chip does not answer now: try again. |
+| `run_setup` | This key does not work on this computer: run asyx setup. |
+| `no_chip` | This computer has no chip that Windows can keep keys in, so its keys are kept in files. |
+
 The helper answers a message in a form newer than it speaks with `install_again` (it is too old). It answers a message with no form, or
 a form below 1, with `bad_message`.
 
@@ -78,6 +100,19 @@ The helper makes no key in the chip while either of these is set. Then `make` is
 - `"keys": "files"` in `~/.asyx-runtime/settings.json`, the settings file of asyx (a file that cannot be read as JSON counts as not set)
 
 Tests, rehearsal and trial copies, and the trial of an asyx archive before it is signed set `ASYX_KEYS_IN_FILES=1`.
+
+On Windows the settings file of an asyx that the install script put there counts too: `%LOCALAPPDATA%\asyx-runtime\settings.json`.
+
+## On Windows
+
+The helper is `asyx-keys.exe`. The message form is the same, and so are its values: `"enclave"` means the computer's chip.
+
+- The key is made in the TPM 2.0 through Windows' own key service, the Microsoft Platform Crypto Provider. It needs no Administrator
+  rights and shows no window. The key gets no name in Windows and nothing of it is kept there: `enclave-key.ref` holds the SHA-256 of the locked form that
+  only this TPM opens, and then that form. A damaged file is refused with `run_setup`.
+- The reference is bound to the TPM, not to the person's Windows account. Another account that can read the file can ask the TPM to sign with
+  it, so the file belongs in the person's own profile, whose access list lets in that person, SYSTEM and the Administrators.
+- A cleared TPM, a reset Windows, a firmware change of the chip or another computer make the reference useless. The answer is `run_setup`.
 
 ## Message form 2
 

@@ -8,12 +8,14 @@ import os from 'node:os';
 import { withFolderLock, writeSafely } from '@asyx/agent/folder';
 import { ensureKeyAndCsr } from '../lib/csr.js';
 import { loadOrCreateClientId, getDeviceJsonPath } from '../lib/device.js';
+import { endWith } from '../lib/end.js';
 import { withKeyStorage } from '../lib/key-storage.js';
+import { inHome } from '../lib/printed-lines.js';
 const STS_URL = process.env.ASYX_STS_URL || 'https://www.asyx.ai/www/sts';
 export default async function cmdSts(argv = process.argv.slice(2)) {
     const deviceJsonPath = getDeviceJsonPath();
     await access(deviceJsonPath, fsConstants.F_OK).catch(() => {
-        console.error('This command is for dev use only. Missing ~/.asyx/device.json');
+        console.error(`This command is for dev use only. Missing ${inHome('.asyx/device.json')}`);
         process.exit(2);
     });
     const args = new Set(argv);
@@ -38,12 +40,12 @@ export default async function cmdSts(argv = process.argv.slice(2)) {
     });
     if (res.status === 202) {
         console.error('⏳ Not ready yet (202). Try again shortly.');
-        process.exit(2);
+        return endWith(2);
     }
     if (!res.ok) {
         const txt = await res.text();
         console.error(`STS failed: ${res.status} ${txt}`);
-        process.exit(1);
+        return endWith(1);
     }
     const bundle = await res.json();
     await fs.mkdir(dir, { recursive: true, mode: 0o700 });

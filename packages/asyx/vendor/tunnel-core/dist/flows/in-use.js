@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { steadyNow } from '../lib/server-clock.js';
 export const SAME_COMPUTER_WAIT_MS = 15_000;
 export const SAME_COMPUTER_STEP_MS = 3_000;
 export const WAIT_STEP_MS = 30_000;
@@ -11,7 +12,7 @@ export function inUseDelay(details, firstAt, now, waitIfInUse) {
 }
 export async function openUntilFree(o) {
     const sleep = o.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
-    const now = o.now ?? Date.now;
+    const now = o.now ?? steadyNow;
     let firstAt = 0;
     for (let attempt = 1;; attempt++) {
         const requestId = randomUUID();

@@ -16,36 +16,42 @@ import (
 	"time"
 )
 
-// An agent's key in the Mac's chip is used by the asyx key helper, which asyx installs: this module holds no chip code. It starts
+// An agent's key in the computer's chip (a Mac's Secure Enclave, a Windows computer's TPM) is used by the asyx key helper, which asyx installs: this module holds no chip code. It starts
 // the helper as a child and talks to it over the child's input and output, with no socket file, in message form 1 of
 // clients/asyx-keys/FORM.md: one JSON object a line, hello first, then connect, after which the same stream carries the bytes to and
 // from AWS IoT inside the helper's TLS.
 
 const helperForm = 1
 
-// The three answers when a key in the chip does not work, each with its fixed code, as @asyx/agent gives them.
+// The three answers when a key in the chip does not work, each with its fixed code, as @asyx/agent gives them. What differs on Windows, their
+// words and the helper's places, is in helper_mac.go and helper_windows.go.
 var (
-	keyTryAgain      = &Error{Code: CodeKeyTryAgain, Message: "The Mac's chip does not answer now: try again."}
-	keyRunSetup      = &Error{Code: CodeKeyRunSetup, Message: "This key does not work on this Mac: run asyx setup."}
+	keyTryAgain      = &Error{Code: CodeKeyTryAgain, Message: saysTryAgain}
+	keyRunSetup      = &Error{Code: CodeKeyRunSetup, Message: saysRunSetup}
 	keyReinstallAsyx = &Error{Code: CodeKeyReinstallAsyx, Message: "The asyx key helper is missing, does not start or is too old: install asyx again."}
 )
 
-// usesHelper says whether this computer asks the helper: on a Mac, or where a test names a stand-in; never with ASYX_KEYS=file.
+// usesHelper says whether this computer asks the helper: on a Mac or on Windows, or where a test names a stand-in; never with ASYX_KEYS=file.
 func usesHelper() bool {
 	if keys, _ := syscall.Getenv("ASYX_KEYS"); keys == "file" {
 		return false
 	}
 	_, standIn := syscall.Getenv("ASYX_KEYS_HELPER")
-	return runtime.GOOS == "darwin" || standIn
+	return runtime.GOOS == "darwin" || runtime.GOOS == "windows" || standIn
 }
 
 var versionOf = regexp.MustCompile(`^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$`)
 
-// helperRecord is the file in the asyx folder where an asyx from npm says where its helper is, and npmHelper the
+// helperRecord is the file in the asyx folder where an asyx from npm says where its helper is, and npmHelper (of each system) the
 // only kind of place it may name: the helper in npm's platform package beside that asyx.
 const helperRecord = "keys-helper.json"
 
-var npmHelper = regexp.MustCompile(`^/.*/node_modules/@asyx/keys-darwin-arm64/libexec/asyx-keys$`)
+// The helper's file (with .exe on Windows), and that only place on a Mac and on Windows.
+const (
+	helperName       = "asyx-keys"
+	npmHelperMac     = `^/.*/node_modules/@asyx/keys-darwin-arm64/libexec/asyx-keys$`
+	npmHelperWindows = `^(?:[A-Za-z]:|\\\\[^\\]+)\\(?:.*\\)?node_modules\\@asyx\\keys-win32-(?:x64|arm64)\\libexec\\asyx-keys\.exe$`
+)
 
 // helperPath is where the installed helper is: the stand-in a test names; else in the version of asyx that is current (the install
 // script's); else where the record in the asyx folder (folder) says an asyx from npm keeps it, even when it is no longer there, which
@@ -54,7 +60,7 @@ func helperPath(home, folder string) string {
 	if standIn, ok := syscall.Getenv("ASYX_KEYS_HELPER"); ok && standIn != "" {
 		return standIn
 	}
-	runtimeDir := filepath.Join(home, ".asyx-runtime")
+	runtimeDir := runtimeFolder(home)
 	current, _ := os.ReadFile(filepath.Join(runtimeDir, "current"))
 	version := string(current)
 	for len(version) > 0 && (version[len(version)-1] == '\n' || version[len(version)-1] == ' ') {
@@ -62,7 +68,7 @@ func helperPath(home, folder string) string {
 	}
 	installed := ""
 	if versionOf.MatchString(version) {
-		installed = filepath.Join(runtimeDir, "versions", version, "libexec", "asyx-keys")
+		installed = filepath.Join(runtimeDir, "versions", version, "libexec", helperFile)
 		if _, err := exec.LookPath(installed); err == nil { // a path with a slash: only checks that this file runs
 			return installed
 		}
@@ -101,6 +107,7 @@ type helperLink struct {
 	in    io.WriteCloser
 	out   *bufio.Reader
 	read  interface{ SetReadDeadline(time.Time) error }
+	ends  io.Closer // on a system whose pipes know no deadline: what carries the output instead
 }
 
 // linkThroughHelper starts the helper for the identity in dir and asks it to connect to the endpoint. A helper that is missing, does
@@ -113,6 +120,7 @@ func linkThroughHelper(ctx context.Context, home string, own *identity) (net.Con
 	}
 	child := exec.Command(file)
 	child.Env = append(syscall.Environ(), "ASYX_CONFIG_DIR="+folder)
+	child.SysProcAttr = helperAttributes()
 	in, err := child.StdinPipe()
 	if err != nil {
 		return nil, keyReinstallAsyx
@@ -126,6 +134,11 @@ func linkThroughHelper(ctx context.Context, home string, own *identity) (net.Con
 	}
 	l := &helperLink{child: child, in: in, out: bufio.NewReader(out)}
 	l.read, _ = out.(interface{ SetReadDeadline(time.Time) error })
+	if l.read == nil || l.read.SetReadDeadline(time.Time{}) != nil { // Windows: a read that waits could not be ended in time
+		ours, childs := net.Pipe()
+		go func() { io.Copy(childs, out); childs.Close() }()
+		l.out, l.read, l.ends = bufio.NewReader(ours), ours, ours
+	}
 	if end, ok := ctx.Deadline(); ok {
 		l.SetReadDeadline(end)
 	}
@@ -171,6 +184,9 @@ func (l *helperLink) Close() error {
 	l.in.Close()
 	if l.child.Process != nil {
 		l.child.Process.Kill()
+	}
+	if l.ends != nil {
+		l.ends.Close()
 	}
 	go l.child.Wait() // its end is not waited for here
 	return nil

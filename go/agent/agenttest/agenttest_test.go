@@ -127,6 +127,7 @@ func TestNoSecretIsShown(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer printed.Close() // Windows removes no file that is open
 	stdout, stderr := os.Stdout, os.Stderr
 	os.Stdout, os.Stderr = printed, printed
 	log.SetOutput(printed)

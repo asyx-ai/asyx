@@ -1,4 +1,4 @@
-//go:build !(darwin && enclave)
+//go:build !windows && !(darwin && enclave)
 
 package main
 

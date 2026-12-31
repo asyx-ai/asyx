@@ -1,5 +1,5 @@
-// The asyx key helper: for an identity in the asyx folder it makes a P-256 key in the Mac's Secure Enclave, signs a certificate request
-// with it, opens TLS to AWS IoT with it, and signs a given SHA-256 digest with it. It does these four things and nothing else. Libraries
+// The asyx key helper: for an identity in the asyx folder it makes a P-256 key in the computer's own chip (a Mac's Secure Enclave, a
+// Windows computer's TPM 2.0), signs a certificate request with it, opens TLS to AWS IoT with it, and signs a given SHA-256 digest with it. It does these four things and nothing else. Libraries
 // start it as a child and talk to it over its standard input and output in the message form of FORM.md. No answer carries the bytes of a
 // private key: the key never leaves the chip, and its locked reference stays in the identity's folder.
 package main
@@ -21,6 +21,7 @@ import (
 	"io"
 	"net"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -200,6 +201,10 @@ func (h *helper) refuse(in int, id json.RawMessage, err error) {
 		r = refusal{codeRunSetup, sayRunSetup, err.Error()}
 	}
 	fields := map[string]any{"form": in, "ok": false, "code": r.code, "say": r.say}
+	var c refusedCertificate
+	if errors.As(err, &c) {
+		fields["certificate"] = c.dates
+	}
 	if len(id) > 0 {
 		fields["id"] = id
 	}
@@ -210,29 +215,30 @@ func (h *helper) refuse(in int, id json.RawMessage, err error) {
 	}
 }
 
-// identity gives the folder of an identity: a clean relative path in the asyx folder, which stays in it after links are followed.
+// identity gives the folder of an identity: a clean relative path in the asyx folder, which stays in it after links are followed. Its
+// parts are divided by "/" on every system; what the system would read as another path is refused (IsLocal, oddPart).
 func (h *helper) identity(name string, create bool) (string, error) {
 	refuse := func(why string) (string, error) { return "", refusal{codeNotInAsyx, sayNotInAsyx, why} }
 	if h.folder == "" {
 		return refuse("there is no home folder")
 	}
-	if name == "" || len(name) > 255 || filepath.IsAbs(name) || filepath.Clean(name) != name || strings.ContainsAny(name, "\\\x00") {
+	if name == "" || len(name) > 255 || path.IsAbs(name) || path.Clean(name) != name || !filepath.IsLocal(name) || strings.ContainsAny(name, "\\\x00") {
 		return refuse("not a clean relative path: " + strconv.Quote(name))
 	}
 	for _, part := range strings.Split(name, "/") {
-		if part == ".." || part == "." {
+		if part == ".." || part == "." || oddPart(part) {
 			return refuse("not a clean relative path: " + strconv.Quote(name))
 		}
 	}
-	root, err := filepath.EvalSymlinks(h.folder)
+	root, err := realPath(h.folder)
 	if err != nil {
 		return refuse("the asyx folder is not there")
 	}
-	inside := func(path string) bool {
-		rel, err := filepath.Rel(root, path)
-		return err == nil && rel != ".." && !strings.HasPrefix(rel, "../")
+	inside := func(real string) bool {
+		rel, err := filepath.Rel(root, real)
+		return err == nil && filepath.IsLocal(rel)
 	}
-	dir := filepath.Join(h.folder, name)
+	dir := filepath.Join(h.folder, filepath.FromSlash(name))
 	if create {
 		// the deepest folder that is there already must be in the asyx folder before anything is made under it
 		there := dir
@@ -242,14 +248,14 @@ func (h *helper) identity(name string, create bool) (string, error) {
 			}
 			there = filepath.Dir(there)
 		}
-		if real, err := filepath.EvalSymlinks(there); err != nil || !inside(real) {
+		if real, err := realPath(there); err != nil || !inside(real) {
 			return refuse("the identity's folder is outside the asyx folder")
 		}
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			return refuse(err.Error())
 		}
 	}
-	real, err := filepath.EvalSymlinks(dir)
+	real, err := realPath(dir)
 	if err != nil {
 		return refuse("the identity's folder is not there")
 	}
@@ -271,8 +277,8 @@ func (h *helper) make(name string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	path := filepath.Join(dir, refFile)
-	if _, err := os.Lstat(path); err == nil {
+	ref := filepath.Join(dir, refFile)
+	if _, err := os.Lstat(ref); err == nil {
 		return "", refusal{codeKeyThere, sayKeyThere, ""}
 	}
 	blob, err := h.chip.make()
@@ -283,7 +289,7 @@ func (h *helper) make(name string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	f, err := os.OpenFile(ref, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		if os.IsExist(err) {
 			return "", refusal{codeKeyThere, sayKeyThere, ""}
@@ -295,10 +301,10 @@ func (h *helper) make(name string) (string, error) {
 		werr = cerr
 	}
 	if werr == nil {
-		werr = os.Chmod(path, 0o600)
+		werr = os.Chmod(ref, 0o600) // on Windows the access list of the person's folder holds, which the file takes over
 	}
 	if werr != nil {
-		_ = os.Remove(path)
+		_ = os.Remove(ref)
 		return "", refusal{codeRunSetup, sayRunSetup, werr.Error()}
 	}
 	return publicPEM(signer.Public())
@@ -450,9 +456,26 @@ func (h *helper) connect(name, host string, port int) (*tls.Conn, error) {
 		if failed != nil {
 			return nil, failed
 		}
-		return nil, refusal{codeUnreachable, sayUnreachable, err.Error()}
+		no := refusal{codeUnreachable, sayUnreachable, err.Error()}
+		if dates := refusedForDates(err, time.Now()); dates != "" {
+			return nil, refusedCertificate{no, dates}
+		}
+		return nil, no
 	}
 	return conn, nil
+}
+
+// refusedForDates says, of a TLS connection that failed, whether the server's certificate was refused because it has ended or has not
+// begun by this computer's clock; "" for every other failure.
+func refusedForDates(err error, now time.Time) string {
+	var invalid x509.CertificateInvalidError
+	if !errors.As(err, &invalid) || invalid.Reason != x509.Expired || invalid.Cert == nil {
+		return ""
+	}
+	if now.Before(invalid.Cert.NotBefore) {
+		return certificateNotBegun
+	}
+	return certificateEnded
 }
 
 func samePublic(a, b crypto.PublicKey) bool {

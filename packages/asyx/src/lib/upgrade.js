@@ -5,6 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { withFolderLock, writeSafely } from '@asyx/agent/folder';
+import { npmWord } from './printed-lines.js';
+import { rmSync } from './remove.js';
 import { CHANNELS, VERSION_RE, checkChannel, checkSigned, sha256 } from './release-signature.js';
 const HERE = fileURLToPath(import.meta.url);
 const DAY = 24 * 60 * 60 * 1000;
@@ -40,13 +42,24 @@ catch {
     return {};
 } };
 const writeWhole = (file, text) => writeSafely(file, text, { mode: 0o644 });
-const writable = (dir) => { try {
-    fs.accessSync(dir, fs.constants.W_OK);
-    return true;
-}
-catch {
-    return false;
-} };
+const writable = (dir) => {
+    try {
+        fs.accessSync(dir, fs.constants.W_OK);
+        if (process.platform === 'win32') {
+            const probe = path.join(dir, `.asyx-${process.pid}`);
+            fs.closeSync(fs.openSync(probe, 'w'));
+            try {
+                rmSync(probe, { force: true, maxRetries: 5 });
+            }
+            catch { }
+        }
+        return true;
+    }
+    catch {
+        return false;
+    }
+};
+const nodesOf = (dir) => [path.join(dir, 'node', 'bin', 'node'), path.join(dir, 'node', 'node.exe')];
 export function installOf({ file = HERE, home = os.homedir() } = {}) {
     const root = path.resolve(path.dirname(file), '..', '..');
     const version = readObject(path.join(root, 'package.json')).version;
@@ -57,7 +70,7 @@ export function installOf({ file = HERE, home = os.homedir() } = {}) {
         return { how: 'other', version, runtime };
     if (path.basename(above) === 'lib') {
         const prefix = path.dirname(above);
-        const ownNode = fs.existsSync(path.join(prefix, 'node', 'bin', 'node'));
+        const ownNode = nodesOf(prefix).some((f) => fs.existsSync(f));
         if (ownNode && path.basename(path.dirname(prefix)) === 'versions')
             return { how: 'script', version, runtime: path.dirname(path.dirname(prefix)) };
         if (!ownNode && fs.existsSync(path.join(prefix, 'bin', 'asyx')))
@@ -131,14 +144,14 @@ export function takeLock(runtime, now = Date.now()) {
         if (fs.existsSync(dir)) {
             if (now - since() <= LOCK_LEFT_BEHIND && !ended(readObject(owner).pid))
                 return false;
-            fs.rmSync(dir, { recursive: true, force: true });
+            rmSync(dir, { recursive: true, force: true });
         }
         fs.mkdirSync(dir);
         writeWhole(owner, JSON.stringify({ pid: process.pid, at: now }));
         return true;
     }, { dir: runtime });
     return taken ? () => { if (readObject(owner).pid === process.pid)
-        fs.rmSync(dir, { recursive: true, force: true }); } : null;
+        rmSync(dir, { recursive: true, force: true }); } : null;
 }
 const siteOf = (env) => `${env.ASYX_TEST_SITE || 'https://www.asyx.ai'}/releases/cli/`;
 async function get(url, minutes = 0.5) {
@@ -209,21 +222,36 @@ async function readRelease(version, c) {
         stop(`The release file of asyx ${version} is not the one Asyx signed.`, 'signature_invalid');
     const system = `${process.platform}-${process.arch}`;
     const archive = JSON.parse(bytes.toString('utf8')).archives?.find((a) => a.system === system);
-    if (!archive || archive.name !== `asyx-${version}-${system}.tar.gz`)
+    if (!archive || archive.name !== `asyx-${version}-${system}.${process.platform === 'win32' ? 'zip' : 'tar.gz'}`)
         stop(`asyx ${version} has no archive for this computer (${system}).`, 'no_release');
     return archive;
 }
-const TAR = ['/usr/bin/tar', '/bin/tar'].find((f) => fs.existsSync(f)) ?? '/usr/bin/tar';
+const TAR = process.platform === 'win32' ? path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe') : ['/usr/bin/tar', '/bin/tar'].find((f) => fs.existsSync(f)) ?? '/usr/bin/tar';
 const run = (cmd, args, opts = {}) => new Promise((resolve, reject) => { execFile(cmd, args, { encoding: 'utf8', timeout: 5 * 60_000, windowsHide: true, ...opts }, (e, out) => (e ? reject(e) : resolve(out))); });
 async function isRight(dir, version, env) {
     try {
-        const out = await run(path.join(dir, 'node', 'bin', 'node'), [path.join(dir, 'lib', 'node_modules', 'asyx', 'bin', 'asyx.js'), '--version'], { env: { ...env, ASYX_AUTO_UPGRADE: 'off' } });
+        const out = await run(nodesOf(dir)[process.platform === 'win32' ? 1 : 0], [path.join(dir, 'lib', 'node_modules', 'asyx', 'bin', 'asyx.js'), '--version'], { env: { ...env, ASYX_AUTO_UPGRADE: 'off' } });
         return out.trim() === `asyx ${version}`;
     }
     catch {
         return false;
     }
 }
+async function moveFolder(from, to) {
+    if (process.platform !== 'win32')
+        return run('/bin/mv', [from, to]);
+    for (let tries = 40;; tries--) {
+        try {
+            return await run(path.join(path.dirname(TAR), 'cmd.exe'), ['/d', '/v:off', '/c', 'move "%ASYX_MOVE_FROM%" "%ASYX_MOVE_TO%"'], { env: { ...process.env, ASYX_MOVE_FROM: from, ASYX_MOVE_TO: to }, windowsVerbatimArguments: true });
+        }
+        catch (e) {
+            if (tries <= 1)
+                throw e;
+            await new Promise((ok) => { setTimeout(ok, 250); });
+        }
+    }
+}
+const REMOVE = { recursive: true, force: true, maxRetries: 10, retryDelay: 100 };
 async function fetchVersion(version, c) {
     const { runtime } = c.install;
     const dir = path.join(runtime, 'versions', version);
@@ -233,8 +261,8 @@ async function fetchVersion(version, c) {
     const work = path.join(runtime, `.work-${process.pid}`);
     for (const f of fs.readdirSync(runtime))
         if (/^\.work-\d+$/.test(f) && ended(Number(f.slice(6))))
-            fs.rmSync(path.join(runtime, f), { recursive: true, force: true });
-    fs.rmSync(work, { recursive: true, force: true });
+            rmSync(path.join(runtime, f), { recursive: true, force: true });
+    rmSync(work, { recursive: true, force: true });
     fs.mkdirSync(path.join(work, 'version'), { recursive: true });
     try {
         c.say(`Getting asyx ${version}...`);
@@ -253,15 +281,15 @@ async function fetchVersion(version, c) {
         }
         if (size !== archive.size || hash.digest('hex') !== archive.sha256)
             stop(`The download ${archive.name} is not the file Asyx released, so it was deleted.`, 'signature_invalid');
-        await run(TAR, ['-xzf', file, '-C', path.join(work, 'version'), '--strip-components', '1']).catch(() => stop(`${archive.name} could not be unpacked. Is the disk full?`));
+        await run(TAR, [process.platform === 'win32' ? '-xf' : '-xzf', file, '-C', path.join(work, 'version'), '--strip-components', '1']).catch(() => stop(`${archive.name} could not be unpacked. Is the disk full?`));
         if (!await isRight(path.join(work, 'version'), version, c.env))
             stop(`asyx ${version} does not start on this computer.`);
         fs.mkdirSync(path.dirname(dir), { recursive: true });
-        fs.rmSync(dir, { recursive: true, force: true });
-        await run('/bin/mv', [path.join(work, 'version'), dir]);
+        rmSync(dir, REMOVE);
+        await moveFolder(path.join(work, 'version'), dir);
     }
     finally {
-        fs.rmSync(work, { recursive: true, force: true });
+        rmSync(work, REMOVE);
     }
 }
 function pointAt(version, c) {
@@ -278,10 +306,11 @@ function npmOf({ modules }) {
     return cli ? [process.execPath, [cli]] : ['npm', []];
 }
 const npmLine = (version) => `npm install -g asyx@${version}`;
+const npmLineToRun = (version) => `${npmWord()} install -g asyx@${version}`;
 async function npmInstall(version, c) {
     const { install } = c;
     if (!npmFolderWritable(install))
-        stop(`npm's folder ${install.modules} cannot be written by you, so asyx was not upgraded. Run this line:\n  ${process.platform === 'win32' ? '' : 'sudo '}${npmLine(version)}`, 'npm_folder');
+        stop(`npm's folder ${install.modules} cannot be written by you, so asyx was not upgraded. ${process.platform === 'win32' ? 'Run this line in a window opened as administrator:\n  ' : 'Run this line:\n  sudo '}${npmLineToRun(version)}`, 'npm_folder');
     const [cmd, before] = npmOf(install);
     c.say(`Running ${npmLine(version)}`);
     const code = await new Promise((resolve) => {
@@ -290,7 +319,7 @@ async function npmInstall(version, c) {
         p.on('close', resolve);
     });
     if (code !== 0 || currentOf(install) !== version)
-        stop(`npm did not install asyx ${version}. To see why, run: ${npmLine(version)}`, 'npm_failed');
+        stop(`npm did not install asyx ${version}. To see why, run: ${npmLineToRun(version)}`, 'npm_failed');
 }
 const take = async (version, c) => {
     if (c.install.how === 'npm')

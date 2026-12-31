@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { ReopenLimiter, reopenPayload } from './reopen.js';
 import { sayGoodbye } from './goodbye.js';
+import { steadyNow, clockErrorFor } from '../lib/server-clock.js';
 import { LifecycleEmitter } from '../lifecycle.js';
 import { ConnectionError, SetupRequiredError, RefusedError, InternalError } from '../errors.js';
 import { createControlPlaneSession } from '../control-plane/session.js';
@@ -44,13 +45,13 @@ export class UdpTunnelHandle extends LifecycleEmitter {
             }
             const refreshInstanceId = mqttClient.getClientId();
             const { getAssignment, takeRefusedAnswer } = await import('../state/assignment.js');
-            const { getFpHash } = await import('../lib/fingerprint.js');
+            const { getOpenFields } = await import('../lib/open-fields.js');
             const currentAssignment = getAssignment(refreshInstanceId);
             if (!currentAssignment?.leaseId) {
                 throw new Error(`No current assignment for refresh (instanceId: ${refreshInstanceId})`);
             }
             const refreshRequestId = `refresh-${randomUUID()}`;
-            const fingerprint = await getFpHash(deviceIdRef);
+            const openFields = getOpenFields(deviceIdRef);
             const refreshPayload = {
                 requestId: refreshRequestId,
                 instanceId: refreshInstanceId,
@@ -61,7 +62,7 @@ export class UdpTunnelHandle extends LifecycleEmitter {
                 targetHost,
                 targetPort,
                 clientId: deviceIdRef,
-                ...fingerprint,
+                ...openFields,
             };
             const cmdOpenTopic = `asyx/tunnel/clients/${deviceIdRef}/cmd/open`;
             const ACK_TIMEOUT_MS = parseInt(process.env.ASYX_CONTROL_PLANE_ACK_TIMEOUT_MS || '20000', 10);
@@ -132,7 +133,22 @@ export class UdpTunnelHandle extends LifecycleEmitter {
         this.mqttClient = mqttClient;
         cpSession.events.on('connected', (e) => this.emit('control-connected', e));
         cpSession.events.on('offline', (e) => this.emit('control-offline', e));
-        cpSession.events.on('fatal', (e) => this.emit('control-fatal', e));
+        let endOpen = () => { };
+        const clockEnded = new Promise((_, reject) => { endOpen = reject; });
+        clockEnded.catch(() => { });
+        cpSession.events.on('fatal', (e) => {
+            const error = clockErrorFor(e?.error);
+            if (!error) {
+                this.emit('control-fatal', e);
+                return;
+            }
+            try {
+                this.tunnel?.close();
+            }
+            catch { }
+            this.setState('closed', { error });
+            endOpen(error);
+        });
         const transport = new MqttControlPlaneTransport(mqttClient);
         const core = new MqttCore(transport, { canPublish: () => true, canSubscribe: () => true });
         this.core = core;
@@ -140,14 +156,14 @@ export class UdpTunnelHandle extends LifecycleEmitter {
         const waitForControlPlane = () => {
             if (mqttClient.isOnline())
                 return Promise.resolve();
-            const start = Date.now();
+            const start = steadyNow();
             return new Promise((resolve, reject) => {
                 const interval = setInterval(() => {
                     if (mqttClient.isOnline()) {
                         clearInterval(interval);
                         resolve();
                     }
-                    else if (Date.now() - start >= CONTROL_PLANE_TIMEOUT_MS) {
+                    else if (steadyNow() - start >= CONTROL_PLANE_TIMEOUT_MS) {
                         clearInterval(interval);
                         reject(new Error('control_plane_timeout'));
                     }
@@ -165,6 +181,8 @@ export class UdpTunnelHandle extends LifecycleEmitter {
             await mqttClient.connect();
         }
         catch (e) {
+            if (clockErrorFor(e))
+                throw clockErrorFor(e);
             logger.error('mqtt.connect.failed', { error: e?.message || String(e) });
             throw new ConnectionError('control_plane_connect_failed', e?.message || String(e), { cause: e });
         }
@@ -173,7 +191,7 @@ export class UdpTunnelHandle extends LifecycleEmitter {
         logger.debug('cli.instance.registered', { instanceId, tunnelType: 'udp', baseClientId });
         const evtWildcard = `asyx/tunnel/clients/${baseClientId}/evt/#`;
         const cmdOpenTopic = `asyx/tunnel/clients/${baseClientId}/cmd/open`;
-        await core.subscribe(evtWildcard, 0);
+        await Promise.race([core.subscribe(evtWildcard, 0), clockEnded]);
         subscriptionReadyRef.ready = true;
         const ingress = new MessageIngress({ maxAwaiters: 100, observability: process.env.ASYX_DEBUG === '1', logger, onObserve: this.opts.onObserve });
         ingress.setDispatcher(dispatchEvt);
@@ -209,8 +227,8 @@ export class UdpTunnelHandle extends LifecycleEmitter {
             }
         });
         let requestId = '';
-        const { getFpHash } = await import('../lib/fingerprint.js');
-        const fingerprint = await getFpHash(credentials.clientId);
+        const { getOpenFields } = await import('../lib/open-fields.js');
+        const openFields = getOpenFields(credentials.clientId);
         const openPayload = {
             instanceId,
             tunnelSession: this.tunnelSession,
@@ -221,7 +239,7 @@ export class UdpTunnelHandle extends LifecycleEmitter {
             targetPort,
             clientId: credentials.clientId,
             tenantId: 'tunnel',
-            ...fingerprint,
+            ...openFields,
         };
         if (this.opts.replace === true)
             openPayload.replace = true;
@@ -233,17 +251,17 @@ export class UdpTunnelHandle extends LifecycleEmitter {
         let reassignSamePort;
         try {
             const { openUntilFree } = await import('./in-use.js');
-            const opened = await openUntilFree({
-                send: async (rid) => {
-                    requestId = rid;
-                    setExpectedRequestId(instanceId, rid);
-                    await core.publish({ topic: cmdOpenTopic, payload: JSON.stringify({ requestId: rid, ...openPayload }), qos: 1, retain: false });
-                    logger.info('cli.cmd.open.sent', { requestId: rid, instanceId, tunnelType: 'udp', protocol: 'udp', tunnelMode: 'udpWs-v1' });
-                },
-                wait: (rid) => waitForAssignment(rid, ACK_TIMEOUT_MS),
-                waitIfInUse: this.opts.waitIfInUse === true,
-                onWaiting: (info) => this.emit('notice', { code: 'address_in_use_waiting', ...info }),
-            });
+            const opened = await Promise.race([openUntilFree({
+                    send: async (rid) => {
+                        requestId = rid;
+                        setExpectedRequestId(instanceId, rid);
+                        await core.publish({ topic: cmdOpenTopic, payload: JSON.stringify({ requestId: rid, ...openPayload }), qos: 1, retain: false });
+                        logger.info('cli.cmd.open.sent', { requestId: rid, instanceId, tunnelType: 'udp', protocol: 'udp', tunnelMode: 'udpWs-v1' });
+                    },
+                    wait: (rid) => waitForAssignment(rid, ACK_TIMEOUT_MS),
+                    waitIfInUse: this.opts.waitIfInUse === true,
+                    onWaiting: (info) => this.emit('notice', { code: 'address_in_use_waiting', ...info }),
+                }), clockEnded]);
             assignment = opened.assignment;
             logger.info('cli.ack.wait.resolved', { requestId, instanceId, tunnelType: 'udp' });
             logger.info('cli.assignment.received', { relayId: assignment.relayId, leaseId: assignment.leaseId, instanceId, tunnelType: 'udp', publicPort: assignment.publicPort });
@@ -268,6 +286,8 @@ export class UdpTunnelHandle extends LifecycleEmitter {
                 logger.debug('udp.assignment.jwt_verified', { relayId: assignment.relayId, leaseId: assignment.leaseId });
             }
             catch (jwtError) {
+                if (clockErrorFor(jwtError))
+                    throw clockErrorFor(jwtError);
                 logger.error('udp.assignment.jwt_verification_failed', { error: jwtError.message, code: jwtError.code, relayId: assignment.relayId, leaseId: assignment.leaseId });
                 throw relayUnavailable(`UDP_RELAY_UNAVAILABLE: JWT verification failed: ${jwtError.message}`);
             }
@@ -306,6 +326,13 @@ export class UdpTunnelHandle extends LifecycleEmitter {
         }
         catch (error) {
             if (error?.code === 'address_in_use') {
+                try {
+                    await core.end();
+                }
+                catch { }
+                throw error;
+            }
+            if (error?.code === 'computer_clock_wrong') {
                 try {
                     await core.end();
                 }
@@ -357,11 +384,11 @@ export class UdpTunnelHandle extends LifecycleEmitter {
             getForceReconnect,
             controlPlaneTimeoutMs: CONTROL_PLANE_TIMEOUT_MS,
             log: adaptLogger(logger),
-            exit: (code) => this.setState('closed', { error: new ConnectionError('tunnel_ended', `tunnel ended (exit code ${code})`, { details: { exitCode: code } }) }),
+            exit: (code, clockError) => this.setState('closed', { error: clockError ?? new ConnectionError('tunnel_ended', `tunnel ended (exit code ${code})`, { details: { exitCode: code } }) }),
         });
         this.tunnel = tunnel;
         try {
-            await tunnel.open();
+            await Promise.race([tunnel.open(), clockEnded]);
             const firstExp = jwtExpOf(assignment.assignmentJwt || assignment.jwt);
             if (mqttClient && firstExp && assignment.leaseId) {
                 mqttClient.scheduleRefresh(firstExp * 1000, assignment.leaseId);
@@ -370,7 +397,8 @@ export class UdpTunnelHandle extends LifecycleEmitter {
             logger.info('tunnel.active', { target: `udp://${targetHost}:${targetPort}`, relayId: assignment.relayId, leaseMs: assignment.leaseMs, publicPort: assignment.publicPort });
         }
         catch (error) {
-            logger.error('tunnel.open.failed', { error: error.message });
+            const clockError = clockErrorFor(error);
+            logger[clockError ? 'debug' : 'error']('tunnel.open.failed', { error: error.message });
             try {
                 tunnel.close();
             }
@@ -383,6 +411,8 @@ export class UdpTunnelHandle extends LifecycleEmitter {
             catch (e) {
                 logger.debug('mqtt.control_plane.disconnect.error', { error: e.message });
             }
+            if (clockError)
+                throw clockError;
             if (error.code === 'UDP_RELAY_UNAVAILABLE')
                 throw relayUnavailable(error.message);
             throw new ConnectionError('tunnel_connect_failed', error.message, { cause: error });

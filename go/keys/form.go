@@ -28,12 +28,10 @@ const (
 	codeNoKey        = "no_key" // since form 2
 )
 
+// The sentences that name the computer or its chip are the system's own: words_mac.go and words_windows.go.
 const (
-	sayTryAgain     = "The Mac's chip does not answer now: try again."
-	sayRunSetup     = "This key does not work on this Mac: run asyx setup."
 	sayInstallAgain = "The asyx key helper is missing or does not start: install asyx again."
 	sayTooOld       = "This asyx key helper is too old for message form %d: install asyx again."
-	sayNoChip       = "This Mac has no Secure Enclave, so its keys are kept in files."
 	sayKeysInFiles  = "Keys are kept in files on this computer, so no key is made in the chip."
 	sayNotAWSIoT    = "The asyx key helper connects only to AWS IoT."
 	sayNotInAsyx    = "The asyx key helper works only for an identity in the asyx folder."
@@ -55,6 +53,21 @@ func (r refusal) Error() string {
 	}
 	return fmt.Sprintf("%s (%s)", r.say, r.why)
 }
+
+// refusedCertificate is the refusal of a server whose certificate is refused for its dates: the same code and sentence as
+// any other server that cannot be reached, and which of the two dates. A computer whose clock is wrong refuses a good certificate so.
+type refusedCertificate struct {
+	refusal
+	dates string
+}
+
+func (r refusedCertificate) Unwrap() error { return r.refusal }
+
+// What the field certificate of a refusal says.
+const (
+	certificateEnded    = "ended"
+	certificateNotBegun = "not_begun"
+)
 
 func tooOld(asked int) refusal { return refusal{codeInstallAgain, fmt.Sprintf(sayTooOld, asked), ""} }
 

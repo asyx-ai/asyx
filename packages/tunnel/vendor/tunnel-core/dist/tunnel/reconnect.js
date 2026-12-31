@@ -1,3 +1,4 @@
+import { steadyNow, clockErrorFor } from '../lib/server-clock.js';
 export const DEFAULT_INITIAL_DELAY_MS = 250;
 export const DEFAULT_MAX_DELAY_MS = 5000;
 export const DEFAULT_MAX_OUTAGE_MS = 15 * 60 * 1000;
@@ -52,7 +53,7 @@ export function jwtExp(jwt) {
     }
 }
 export class Reconnector {
-    constructor({ kind, log, connect, onGiveUp, env = process.env, initialDelayMs = DEFAULT_INITIAL_DELAY_MS, maxDelayMs = envInt(env, 'ASYX_TUNNEL_RECONNECT_MAX_DELAY_MS', DEFAULT_MAX_DELAY_MS), maxOutageMs = envInt(env, 'ASYX_TUNNEL_RECONNECT_MAX_MS', DEFAULT_MAX_OUTAGE_MS), maxAuthFailures = DEFAULT_MAX_AUTH_FAILURES, onAuthFailure = null, now = () => Date.now(), sleep = (ms) => new Promise((r) => setTimeout(r, ms)), }) {
+    constructor({ kind, log, connect, onGiveUp, env = process.env, initialDelayMs = DEFAULT_INITIAL_DELAY_MS, maxDelayMs = envInt(env, 'ASYX_TUNNEL_RECONNECT_MAX_DELAY_MS', DEFAULT_MAX_DELAY_MS), maxOutageMs = envInt(env, 'ASYX_TUNNEL_RECONNECT_MAX_MS', DEFAULT_MAX_OUTAGE_MS), maxAuthFailures = DEFAULT_MAX_AUTH_FAILURES, onAuthFailure = null, now = steadyNow, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), }) {
         this.kind = kind;
         this.log = log;
         this.connect = connect;
@@ -67,6 +68,7 @@ export class Reconnector {
         this.running = false;
         this.stopped = false;
         this.reconnects = 0;
+        this.clockError = null;
     }
     stop() {
         this.stopped = true;
@@ -78,6 +80,7 @@ export class Reconnector {
         if (this.running || this.stopped)
             return;
         this.running = true;
+        this.clockError = null;
         const started = this.now();
         let authFailures = 0;
         let reassigned = false;
@@ -103,6 +106,7 @@ export class Reconnector {
                 catch (err) {
                     if (this.stopped)
                         return;
+                    this.clockError = clockErrorFor(err);
                     const verdict = classifyFailure(err);
                     this.log.warn({ kind: this.kind, attempt: attempt + 1, reason: verdict.reason, error: err?.message }, `${this.kind}.reconnect.attempt_failed`);
                     if (verdict.fatal) {
@@ -137,7 +141,10 @@ export class Reconnector {
         }
     }
     giveUp(reason, extra = {}) {
-        this.log.error({ kind: this.kind, reason, ...extra }, `${this.kind}.reconnect.gave_up`);
-        this.onGiveUp(reason);
+        this.log[this.clockError ? 'debug' : 'error']({ kind: this.kind, reason, ...extra }, `${this.kind}.reconnect.gave_up`);
+        if (this.clockError)
+            this.onGiveUp(reason, this.clockError);
+        else
+            this.onGiveUp(reason);
     }
 }
