@@ -1,6 +1,6 @@
 {
   "name": "asyx",
-  "version": "0.22.0",
+  "version": "0.22.1",
   "description": "Give an AI agent its own Asyx identity, and share what it builds through HTTP, TCP and UDP tunnels",
   "license": "Apache-2.0",
   "repository": {
@@ -55,6 +55,7 @@
     "src/commands/validate-target-host.js",
     "src/lib/.gitkeep",
     "src/lib/agents-request.js",
+    "src/lib/approval-page.js",
     "src/lib/aws-iot-config.js",
     "src/lib/certs.js",
     "src/lib/computer-key.js",
@@ -122,6 +123,6 @@
     "#tunnel-core/*": "./vendor/tunnel-core/dist/*"
   },
   "optionalDependencies": {
-    "@asyx/keys-darwin-arm64": "0.22.0"
+    "@asyx/keys-darwin-arm64": "0.22.1"
   }
 }

@@ -1,3 +1,4 @@
+import { atTerminal, codeInWords, openPage } from '../lib/approval-page.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -159,13 +160,14 @@ async function approvalLink(ask, version, requestId) {
         stop(error, message || 'Asyx refused the request.', more);
     return null;
 }
-async function waitForApproval(ask, { link, code, expiresInSeconds }, { say, now, sleep, newRequestId, onNoAnswer, answered = false }) {
+async function waitForApproval(ask, { link, code, expiresInSeconds }, { say, now, sleep, newRequestId, onNoAnswer, openImpl, answered = false }) {
     const ticket = ticketOf(link);
     const until = now() + expiresInSeconds * 1000;
     say('Approve Onty on this computer in your browser:');
     say(`  ${link}`);
-    say(`The page will ask for this code: ${code}`);
+    say(codeInWords(code));
     say(`The code works for ${minutes(expiresInSeconds)}.`);
+    await openPage(link, openImpl);
     if (!ticket)
         return onNoAnswer();
     say('⏳ Waiting for approval…');
@@ -329,7 +331,7 @@ async function takeBack(P, { say, start, note = () => { } }) {
         `The record ${P.record} stays: asyx never deletes it.`,
     ].join('\n'), { oldFolder: r.old_folder ?? null, loginEntrySaved: r.login_entry_saved ?? null, record: P.record });
 }
-export default async function cmdGet(argv, { keys = SIGNING_KEYS, testKeys = false, fetchImpl = fetch, home = os.homedir(), now = () => Date.now(), cwd = process.cwd(), channel = undefined, start = startWithTerminal, newId = () => `onty-${randomUUID()}`, noPlan = planSentence, out = console.log, err = console.error, ask: askOn = askOverTopics, terminal = () => Boolean(process.stdin.isTTY && process.stderr.isTTY), sleep = (ms) => new Promise((r) => setTimeout(r, ms)), launcher = ensureLauncher, } = {}) {
+export default async function cmdGet(argv, { keys = SIGNING_KEYS, testKeys = false, fetchImpl = fetch, home = os.homedir(), now = () => Date.now(), cwd = process.cwd(), channel = undefined, start = startWithTerminal, newId = () => `onty-${randomUUID()}`, noPlan = planSentence, out = console.log, err = console.error, ask: askOn = askOverTopics, terminal = atTerminal, openImpl, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), launcher = ensureLauncher, } = {}) {
     const o = read(argv);
     if (o.error) {
         err(`${o.error}\n${USAGE}`);
@@ -389,7 +391,7 @@ export default async function cmdGet(argv, { keys = SIGNING_KEYS, testKeys = fal
                     }
                     if (!waits)
                         stop('not_confirmed', `${l.message || 'Agents are off for this computer.'}\nOpen ${l.link} and enter the code ${l.code} on the approval page (it works for ${minutes(l.expiresInSeconds)}), then run asyx get onty again.`, { link: l.link, code: l.code, expiresInSeconds: l.expiresInSeconds });
-                    await waitForApproval(ask, l, { say, now, sleep, newRequestId, onNoAnswer: () => stop('agents_off', e.message), answered: true });
+                    await waitForApproval(ask, l, { say, now, sleep, newRequestId, openImpl, onNoAnswer: () => stop('agents_off', e.message), answered: true });
                     approvedAt = now();
                     continue;
                 }
@@ -401,7 +403,7 @@ export default async function cmdGet(argv, { keys = SIGNING_KEYS, testKeys = fal
                     const again = `${message || "Onty's licence is not yet accepted for your account."}${more.link ? `\nOpen ${more.link}${more.code ? ` and check the code ${more.code}` : ''}, accept the licence there, then run asyx get onty again.` : ''}`;
                     if (waits && more.link && more.code && round < 3) {
                         const expiresInSeconds = Number.isSafeInteger(more.expiresInSeconds) ? more.expiresInSeconds : LINK_SECONDS;
-                        await waitForApproval(ask, { link: more.link, code: more.code, expiresInSeconds }, { say, now, sleep, newRequestId, onNoAnswer: () => stop(error, again, more) });
+                        await waitForApproval(ask, { link: more.link, code: more.code, expiresInSeconds }, { say, now, sleep, newRequestId, openImpl, onNoAnswer: () => stop(error, again, more) });
                         continue;
                     }
                     stop(error, again, more);

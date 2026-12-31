@@ -371,7 +371,7 @@ async function agentsApps({ home, transport, timeoutMs }) {
         return [];
     }
 }
-export async function cmdAppCreateAccepting(args, { home = os.homedir(), transport, timeoutMs, waitForAgentsMs, out = console.log, err = console.error } = {}) {
+export async function cmdAppCreateAccepting(args, { home = os.homedir(), transport, timeoutMs, waitForAgentsMs, out = console.log, err = console.error, terminal, openImpl } = {}) {
     const own = args.includes('--own');
     const o = parseOptions(args.filter((a) => a !== '--accepts-agents' && a !== '--own'), ['ref', 'name', 'key']);
     if (!o.error && !o.ref)
@@ -399,10 +399,10 @@ export async function cmdAppCreateAccepting(args, { home = os.homedir(), transpo
         return EXIT.OK;
     }
     catch (e) {
-        return failed(e, o.json, { out, err }, true);
+        return failed(e, o.json, { out, err, terminal, openImpl }, true);
     }
 }
-export async function cmdAppRemove(args, { home = os.homedir(), transport, timeoutMs, out = console.log, err = console.error } = {}) {
+export async function cmdAppRemove(args, { home = os.homedir(), transport, timeoutMs, out = console.log, err = console.error, terminal, openImpl } = {}) {
     const o = parseOptions(args, ['app']);
     if (!o.error && !o.app)
         o.error = '--app is needed: asyx app list shows the ids';
@@ -432,7 +432,7 @@ export async function cmdAppRemove(args, { home = os.homedir(), transport, timeo
         return EXIT.OK;
     }
     catch (e) {
-        return failed(e, o.json, { out, err }, true);
+        return failed(e, o.json, { out, err, terminal, openImpl }, true);
     }
 }
 export default async function cmdApp(argv, opts) {

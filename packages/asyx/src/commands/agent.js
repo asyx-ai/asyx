@@ -1,4 +1,5 @@
 import { EXIT } from '../lib/naming.js';
+import { atTerminal, codeInWords, openPage } from '../lib/approval-page.js';
 import { keepPrivate } from '../lib/private-modes.js';
 import { keyStorageOf } from '../lib/keys.js';
 const USAGE = 'Usage: asyx agent create [--slug <slug>] [--app <id>] [--request-id <id>] [--json]\n       asyx agent list [--json]\n       asyx agent rename <id|slug|name> (<slug> | --clear) [--json]\n       asyx agent renew <id|slug|name> [--json]\n       asyx agent rekey <id|slug|name> [--json]';
@@ -30,16 +31,17 @@ export function partBCode(e) {
         return 'app_exists';
     return { not_approved: 'not_an_active_computer', bad_answer: 'internal_error' }[e.code] || e.code || 'internal_error';
 }
-export function failed(e, json, { out, err }, partB = false) {
+export function failed(e, json, { out, err, terminal = atTerminal, openImpl }, partB = false) {
     const { appId, ontys, computerId, computerName, limit, plan, planKind } = e;
     const error = partB ? partBCode(e) : e.code || 'failed';
     const reason = e.reason && e.reason !== error ? { reason: e.reason } : {};
     const approval = partB && e.link ? { link: e.link, code: e.approvalCode } : {};
+    const seen = !json && Boolean(e.link) && terminal();
     if (json)
         out(JSON.stringify({ ok: false, error, ...reason, message: e.message, ...approval, ...(partB ? { limit, plan } : {}), ...(planKind ? { kind: planKind } : {}), appId, ontys, computerId, computerName }));
     else
-        err([e.message, ...(e.link ? [`  ${e.link}`, ...(e.approvalCode ? [`  code ${e.approvalCode}`] : [])] : []), ...(e.code === 'app_needed' && Array.isArray(ontys) ? ontys.map((s) => `  ${s.appId}  ${s.name}`) : [])].join('\n'));
-    return EXIT.FAILED;
+        err([e.message, ...(e.link ? [`  ${e.link}`, ...(e.approvalCode ? [seen ? codeInWords(e.approvalCode) : `  code ${e.approvalCode}`] : [])] : []), ...(e.code === 'app_needed' && Array.isArray(ontys) ? ontys.map((s) => `  ${s.appId}  ${s.name}`) : [])].join('\n'));
+    return seen ? openPage(e.link, openImpl).then(() => EXIT.FAILED) : EXIT.FAILED;
 }
 const called = (a) => (a.slug ? `${a.slug}  ${a.name ?? '-'}` : a.name ?? '-');
 const calledInWords = (a) => (a.slug ? `${a.slug} (${a.name})` : a.name);
@@ -70,7 +72,7 @@ function independentInWords({ appId, place }) {
         return ' It is an independent agent and belongs to the plan Agents & Apps.';
     return ` It is an independent agent and belongs to the plan ${place.plan}: number ${place.number}${place.of === 'unlimited' ? '' : ` of ${place.of}`}.`;
 }
-export async function cmdAgentCreate(args, { home, transport, timeoutMs, waitForAgentsMs, out = console.log, err = console.error } = {}) {
+export async function cmdAgentCreate(args, { home, transport, timeoutMs, waitForAgentsMs, out = console.log, err = console.error, terminal, openImpl } = {}) {
     const o = parse(args, ['slug', 'app', 'request-id']);
     const requestId = o['request-id'];
     if (!o.error && requestId !== undefined && !/^[A-Za-z0-9_.:-]{1,80}$/.test(requestId))
@@ -90,7 +92,7 @@ export async function cmdAgentCreate(args, { home, transport, timeoutMs, waitFor
         return EXIT.OK;
     }
     catch (e) {
-        return failed(e, o.json, { out, err }, requestId !== undefined);
+        return failed(e, o.json, { out, err, terminal, openImpl }, requestId !== undefined);
     }
 }
 const day = (time) => time.slice(0, 10);
@@ -122,7 +124,7 @@ const KINDS = {
 };
 const stillRefused = (err) => ({ seconds }) => err(`Asyx does not accept the certificate at this moment: trying for ${seconds} more seconds…`);
 export const wrongKeyWord = ({ key }) => (key === undefined || key === 'file' || key === 'chip' ? undefined : '--key is file or chip');
-export async function cmdNewCertificate(word, what, usage, args, { home, transport, timeoutMs, waitForAgentsMs, out = console.log, err = console.error } = {}) {
+export async function cmdNewCertificate(word, what, usage, args, { home, transport, timeoutMs, waitForAgentsMs, out = console.log, err = console.error, terminal, openImpl } = {}) {
     const valued = word === 'app' ? ['key'] : [];
     const at = args.findIndex((a, i) => !a.startsWith('--') && !(i > 0 && valued.some((v) => args[i - 1] === `--${v}`)));
     const named = args[at];
@@ -151,10 +153,10 @@ export async function cmdNewCertificate(word, what, usage, args, { home, transpo
         return EXIT.OK;
     }
     catch (e) {
-        return failed(word === 'app' ? await appKeyRefusal(e, home, named) : e, o.json, { out, err });
+        return failed(word === 'app' ? await appKeyRefusal(e, home, named) : e, o.json, { out, err, terminal, openImpl });
     }
 }
-export async function cmdAgentRename(args, { home, transport, timeoutMs, waitForAgentsMs, out = console.log, err = console.error } = {}) {
+export async function cmdAgentRename(args, { home, transport, timeoutMs, waitForAgentsMs, out = console.log, err = console.error, terminal, openImpl } = {}) {
     const words = args.filter((a) => !a.startsWith('--'));
     const clear = args.includes('--clear');
     const o = parse(args.filter((a) => a.startsWith('--') && a !== '--clear'));
@@ -176,7 +178,7 @@ export async function cmdAgentRename(args, { home, transport, timeoutMs, waitFor
         return EXIT.OK;
     }
     catch (e) {
-        return failed(e, o.json, { out, err });
+        return failed(e, o.json, { out, err, terminal, openImpl });
     }
 }
 async function appKeyRefusal(e, home, id) {

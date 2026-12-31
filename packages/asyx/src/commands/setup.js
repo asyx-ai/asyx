@@ -1,4 +1,4 @@
-import open from 'open';
+import { codeInWords, openPage } from '../lib/approval-page.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
@@ -34,7 +34,7 @@ function isJsonResponse(res) {
     return ct.toLowerCase().includes('application/json');
 }
 export async function runSetup(argv = [], deps = {}) {
-    const { fetchImpl = fetch, openImpl = open, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = () => Date.now(), stdout = (s) => process.stdout.write(s + '\n'), stderr = (s) => process.stderr.write(s + '\n'), clientIdImpl = loadOrCreateClientId, csrImpl = ensureKeyAndCsr, writeFiles = writeCertificateFiles, deadlineMs = APPROVAL_DEADLINE_MS, system = `${process.platform}-${process.arch}`, getOnty = async (args, io) => (await import('./get.js')).default(args, io), home = os.homedir(), chipKeysImpl = chipKeys, chipKeyImpl = chipKeyAndRequest, tunnelsImpl = () => openTunnels({ home }), firstConnectionImpl = firstConnection, askImpl = askTerminal, interactive = Boolean(process.stdin.isTTY && process.stderr.isTTY), onMac = process.platform === 'darwin', agentKeysImpl = async (o) => (await import('@asyx/agent')).newKeysForAgents(o), appKeysImpl = async (o) => (await import('@asyx/agent')).newKeysForApps(o), recordHelperImpl = recordHelper, } = deps;
+    const { fetchImpl = fetch, openImpl, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = () => Date.now(), stdout = (s) => process.stdout.write(s + '\n'), stderr = (s) => process.stderr.write(s + '\n'), clientIdImpl = loadOrCreateClientId, csrImpl = ensureKeyAndCsr, writeFiles = writeCertificateFiles, deadlineMs = APPROVAL_DEADLINE_MS, system = `${process.platform}-${process.arch}`, getOnty = async (args, io) => (await import('./get.js')).default(args, io), home = os.homedir(), chipKeysImpl = chipKeys, chipKeyImpl = chipKeyAndRequest, tunnelsImpl = () => openTunnels({ home }), firstConnectionImpl = firstConnection, askImpl = askTerminal, interactive = Boolean(process.stdin.isTTY && process.stderr.isTTY), onMac = process.platform === 'darwin', agentKeysImpl = async (o) => (await import('@asyx/agent')).newKeysForAgents(o), appKeysImpl = async (o) => (await import('@asyx/agent')).newKeysForApps(o), recordHelperImpl = recordHelper, } = deps;
     const opts = parseSetupArgs(argv);
     const say = (s) => (opts.json ? stderr(s) : stdout(s));
     const emit = (o) => { if (opts.json)
@@ -125,12 +125,9 @@ export async function runSetup(argv = [], deps = {}) {
     emit({ event: 'approval_required', url, code, clientId, expiresInSeconds: Math.round(deadlineMs / 1000) });
     say('Approve this device in your browser:');
     say(`  ${url}`);
-    say(`The page will ask for this code: ${code}`);
+    say(codeInWords(code));
     say('Only approve it if you started this setup yourself.');
-    try {
-        await openImpl(url);
-    }
-    catch { }
+    await openPage(url, openImpl);
     say('⏳ Waiting for approval…');
     let csrPem;
     let keyStorage = 'file';

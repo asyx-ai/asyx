@@ -408,14 +408,10 @@ asyx tunnel --minecraft --to <hostname> [--port <n>] [--name <alias>]
 
 ---
 
-## What's new in 0.22.0
+## What's new in 0.22.1
 
-- Your visitors' WebSockets work through a web tunnel: the live refresh of a dev server such as Vite, chat pages and live updates.
-- An answer that your app writes little by little, such as the chat of an AI model, appears for the visitor as it is written.
-- A visitor can upload a file of any size. A big upload goes at the tunnel's speed and is never refused for its size.
-- When your app breaks off in the middle of an answer, the visitor sees it at once; when a visitor leaves, your computer stops sending.
-- An answer of your app with headers of up to 32 KB reaches the visitor.
-- `asyx agent create` without `--app` makes an independent agent, and `asyx app create --accepts-agents --own` an app of your own that agents can visit. Both need the plan Agents & Apps: see [Give your agent an identity](#give-your-agent-an-identity).
+- When `asyx get onty` asks you to approve something, the page opens in your browser by itself. The link is still printed.
+- The code that the approval page asks for stands alone on its line, where it is easy to see.
 
 Every release: [CHANGELOG.md](./CHANGELOG.md).
 

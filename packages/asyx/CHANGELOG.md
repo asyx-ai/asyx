@@ -2,6 +2,14 @@
 
 Every release of the `asyx` package, newest first. How to use the CLI: [README](./README.md).
 
+## What's new in 0.22.1
+
+**The approval page opens by itself** — when `asyx get onty` asks you to approve something, the page now opens in your browser, as it
+does with `asyx setup`. The link is still printed, for a computer where no browser opens. A refusal of `asyx app` or `asyx agent` that
+gives a link opens it too, when you are at a terminal. With `--json` nothing opens.
+
+**The code is easy to see** — the code that the approval page asks for stands alone on its line.
+
 ## What's new in 0.22.0
 
 **Answers that come little by little** — a page that writes its answer piece by piece, such as the chat of an AI model or live
