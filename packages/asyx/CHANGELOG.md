@@ -2,6 +2,26 @@
 
 Every release of the `asyx` package, newest first. How to use the CLI: [README](./README.md).
 
+## What's new in 0.24.0
+
+**The install line opens a page on a Mac** — on a Mac with Apple silicon, `/usr/bin/curl -fsSL https://www.asyx.ai/install/asyx.sh | /bin/bash` now
+opens a page in your browser that looks at the computer, gets `asyx`, shows the button and the code for the approval, and puts a first
+page at your address. The page is on your own computer and only for you. With ` -s terminal` after the line, over SSH and on Linux,
+everything stays in the terminal as before.
+
+**The same page leads to Onty** — with ` -s onty` after the install line, the page also gets Claude Code and git when they are missing, has the Mac
+and Onty approved with one code, shows how far Onty's download and its installation are, and opens Onty with the name of your first project. With
+` -s onty terminal`, everything stays in the terminal as before.
+
+**A program can lead a person through the setup** — `asyx setup --no-open` opens no browser, so a program that starts `asyx setup --json --no-open` shows the link itself.
+`asyx get onty --json --wait` waits for the approval, opens no browser and prints each step as a line of JSON while it happens, with how much
+of the download is there. Without the new words nothing changes. The lines are in the manual for developers.
+
+**The install line works in a Terminal that does not find `curl`** — on a Mac the line is now
+`/usr/bin/curl -fsSL https://www.asyx.ai/install/asyx.sh | /bin/bash`, with ` -s onty` after it for Onty. The script then finds the
+system's own programs whatever the Terminal's search path is, and changes no file of your shell. The short line goes on working, and on
+Linux it stays as it is.
+
 ## What's new in 0.23.0
 
 **A wrong clock no longer ends a tunnel** — when your computer's date or time is wrong, tunnels now open, renew and keep working. If a

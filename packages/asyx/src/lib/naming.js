@@ -23,6 +23,8 @@ export function parseSetupArgs(argv) {
             out.random = true;
         else if (a === '--yes')
             out.yes = true;
+        else if (a === '--no-open')
+            out.noOpen = true;
         else if (a === '--onty')
             out.onty = true;
         else if (a === '--hostname' || a.startsWith('--hostname=')) {

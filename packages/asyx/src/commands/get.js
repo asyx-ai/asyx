@@ -13,8 +13,9 @@ import { SignatureRefused, VERSION_RE, checkChannel, checkSigned, sha256 } from 
 import { SIGNING_KEYS } from '../lib/onty-signing-keys.js';
 import { ArchiveRefused, checkArchive, unpack } from '../lib/onty-archive.js';
 import { installOf, newer, settingsOf } from '../lib/upgrade.js';
+import { startInstaller, stepLines, stopper, watchStarter, written } from '../lib/guided.js';
 import { parse } from './agent.js';
-const USAGE = 'Usage: asyx get onty [--version <v>] [--json]\n       asyx get onty --for-upgrade [--version <v>] [--json]\n       asyx get onty --out <folder> [--version <v>] [--json]';
+const USAGE = 'Usage: asyx get onty [--version <v>] [--json [--wait]]\n       asyx get onty --for-upgrade [--version <v>] [--json]\n       asyx get onty --out <folder> [--version <v>] [--json]';
 export const SYSTEM = 'darwin-arm64';
 export const archiveName = (version) => `onty-${version}-${SYSTEM}.tar.gz`;
 const CONSOLE_APPS = 'the Asyx console, on the Computers page, under this computer\'s apps';
@@ -27,14 +28,17 @@ function read(argv) {
     if (what !== 'onty')
         return { error: what ? `asyx get knows only onty, not ${what}` : 'say what to get: onty' };
     const forUpgrade = rest.includes('--for-upgrade');
-    const o = parse(rest.filter((a) => a !== '--for-upgrade'), ['version', 'out']);
+    const wait = rest.includes('--wait');
+    const o = parse(rest.filter((a) => a !== '--for-upgrade' && a !== '--wait'), ['version', 'out']);
     if (o.error)
         return o;
+    if (wait && (!o.json || forUpgrade || o.out !== undefined))
+        return { error: '--wait goes with --json, and not with --for-upgrade or --out' };
     if (o.version !== undefined && !VERSION_RE.test(o.version))
         return { error: '--version needs a version such as 1.2.3' };
     if (forUpgrade && o.out !== undefined)
         return { error: '--for-upgrade and --out do not go together' };
-    return { ...o, forUpgrade };
+    return { ...o, forUpgrade, wait };
 }
 export function placesOf(home) {
     const onty = path.join(home, '.onty');
@@ -242,7 +246,19 @@ function checkAnswer(data, { asked, channel, lastNumber, now, keys, testKeys }) 
         stop('version_not_found', `Onty ${version} has no archive for this computer (${SYSTEM}).`);
     return { version, archive, number };
 }
-async function keepArchive(P, version, archive, url, fetchImpl) {
+async function readBody(res, most, told) {
+    const parts = [];
+    let bytes = 0;
+    for await (const part of res.body) {
+        parts.push(part);
+        bytes += part.length;
+        if (bytes > most)
+            break;
+        told(bytes);
+    }
+    return Buffer.concat(parts);
+}
+async function keepArchive(P, version, archive, url, fetchImpl, { told = null, during = (p) => p, checking = () => { } } = {}) {
     userOnly(P.keep);
     userOnly(path.dirname(P.archive(version)));
     const file = P.archive(version);
@@ -252,20 +268,23 @@ async function keepArchive(P, version, archive, url, fetchImpl) {
     catch {
         return null;
     } };
-    if (hashOf(file) === archive.sha256)
+    if (hashOf(file) === archive.sha256) {
+        checking(archive.size);
         return { file, downloaded: false };
+    }
     if (!/^https:\/\//.test(url || ''))
         stop('internal_error', 'Asyx gave an answer without a link. Nothing was kept. Try again.');
     let bytes;
     try {
-        const res = await fetchImpl(url);
+        const res = await during(fetchImpl(url));
         if (!res.ok)
             throw new Error(`HTTP ${res.status}`);
-        bytes = Buffer.from(await res.arrayBuffer());
+        bytes = told ? await during(readBody(res, archive.size, told)) : Buffer.from(await res.arrayBuffer());
     }
     catch (e) {
         stop('download_failed', `The download did not finish (${e.cause?.code || e.message}). Nothing was kept. Run the same command again.`);
     }
+    checking(bytes.length);
     if (bytes.length !== archive.size || sha256(bytes) !== archive.sha256)
         stop('file_differs', `The archive of Onty ${version} is not the file Asyx signed. Nothing was kept.`);
     withFolderLock(() => writeSafely(file, bytes, { mode: 0o600 }), { dir: path.dirname(P.keep) });
@@ -293,7 +312,7 @@ function installedVersion(P) {
         return null;
     }
 }
-async function takeBack(P, { say, start, note = () => { } }) {
+async function takeBack(P, { say, start, note = () => { }, lines = QUIET }) {
     if (!exists(P.record))
         return { goOn: true };
     const r = readJson(P.record);
@@ -302,8 +321,10 @@ async function takeBack(P, { say, start, note = () => { } }) {
     const installer = typeof r.installer === 'string' && path.isAbsolute(r.installer) ? r.installer : null;
     if (installer && exists(installer)) {
         say('An install or a move of Onty did not finish. Taking it back first…');
+        lines.began('taken_back');
         const { code, line } = await start(installer, ['install', '--back', '--json'], path.dirname(path.dirname(installer)));
-        const a = installAnswer(code, line, { mode: r.mode, back: true });
+        const its = installAnswer(code, line, { mode: r.mode, back: true });
+        const a = lines === QUIET ? its : saidOnce(its, code);
         if (a.more?.identityMade)
             note({ identityMade: true });
         if (a.ok && a.more.identityMade)
@@ -311,6 +332,7 @@ async function takeBack(P, { say, start, note = () => { } }) {
         if (!a.ok)
             stop(a.error, a.message, a.more);
         say(a.message);
+        lines.done('taken_back');
         if (a.status === 'moved')
             return { goOn: false, moved: a };
         note({ takenBack: true });
@@ -332,9 +354,30 @@ async function takeBack(P, { say, start, note = () => { } }) {
         `The record ${P.record} stays: asyx never deletes it.`,
     ].join('\n'), { oldFolder: r.old_folder ?? null, loginEntrySaved: r.login_entry_saved ?? null, record: P.record });
 }
-export default async function cmdGet(argv, { keys = SIGNING_KEYS, testKeys = false, fetchImpl = fetch, home = os.homedir(), now = () => Date.now(), cwd = process.cwd(), channel = undefined, start = startWithTerminal, newId = () => `onty-${randomUUID()}`, noPlan = planSentence, out = console.log, err = console.error, ask: askOn = askOverTopics, terminal = atTerminal, openImpl, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), launcher = ensureLauncher, } = {}) {
+const QUIET = { began() { }, done() { }, approval() { }, progress() { } };
+const withoutLink = ({ link: _link, code: _code, expiresInSeconds: _seconds, ...rest }) => rest;
+const STOPPED = () => new Stop('interrupted', 'asyx get onty was stopped before it was done. Run the same command again, and it goes on.');
+const answered = (line, steps) => Boolean(line) && typeof line === 'object' && (!steps || line.line === 'answer') && !/refus|fail|not_/.test(String(line.status ?? ''));
+function saidOnce(a, code) {
+    const { line: _line, ...more } = a.more;
+    if (more.identity && typeof more.identity === 'object')
+        more.identity = withoutLink(more.identity);
+    return { ...a, more, message: a.error === 'install_fault' ? `Onty's installer stopped with a fault (exit ${code}).${more.log ? ` The log is at ${more.log}.` : ''}` : a.message };
+}
+async function startWithSteps(start, file, args, folder, { stop: halt = null, ...options }) {
+    const r = await start(file, [...args, '--steps'], folder, { stop: halt, ...options });
+    if (!r.refusedSteps)
+        return { ...r, steps: true };
+    halt?.check();
+    return { ...await start(file, args, folder, { stop: halt, ...options }), steps: false };
+}
+export default async function cmdGet(argv, { keys = SIGNING_KEYS, testKeys = false, fetchImpl = fetch, home = os.homedir(), now = () => Date.now(), cwd = process.cwd(), channel = undefined, start = startWithTerminal, newId = () => `onty-${randomUUID()}`, noPlan = planSentence, out = console.log, err = console.error, ask: askOn = askOverTopics, terminal = atTerminal, openImpl, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), launcher = ensureLauncher, noOpen = false, write = (bytes) => process.stdout.write(bytes), flush = written, watch = watchStarter, startSteps = startInstaller, } = {}) {
     const o = read(argv);
     if (o.error) {
+        if (argv.includes('--json') && argv.includes('--wait')) {
+            stepLines({ write }).answer({ ok: false, error: 'usage', message: o.error });
+            await flush();
+        }
         err(`${o.error}\n${USAGE}`);
         return EXIT.USAGE;
     }
@@ -342,13 +385,19 @@ export default async function cmdGet(argv, { keys = SIGNING_KEYS, testKeys = fal
     const say = (s) => err(s);
     const sayLauncher = (r) => { if (r?.words && !o.json)
         say(r.words); };
-    const done = (answer, words) => { if (o.json)
+    const lines = o.wait ? stepLines({ write, now }) : QUIET;
+    const halt = o.wait ? stopper(STOPPED) : { stopped: false, during: (p) => p, check() { } };
+    const done = (answer, words) => { if (o.wait)
+        lines.answer({ ok: true, error: null, ...answer, ...takenBack });
+    else if (o.json)
         out(JSON.stringify({ ok: true, error: null, ...answer, ...takenBack }));
     else
         out(words); return EXIT.OK; };
     const requestId = newId();
     let takenBack = {};
     let gotVersion = null;
+    let installerSaid = false;
+    const unwatch = o.wait ? watch(halt.stop) : () => { };
     try {
         let place = null;
         if (o.forUpgrade) {
@@ -356,18 +405,33 @@ export default async function cmdGet(argv, { keys = SIGNING_KEYS, testKeys = fal
                 stop('install_in_progress', 'An install or a move of Onty is under way or did not finish. Run asyx get onty, which takes it back first.');
         }
         else if (o.out === undefined) {
-            const t = await takeBack(P, { say, start, note: (n) => { takenBack = { ...takenBack, ...n }; } });
+            const t = await takeBack(P, { say, lines, start: o.wait ? (file, args, dir) => startSteps(file, args, dir, { pass: write }) : start, note: (n) => { takenBack = { ...takenBack, ...n }; } });
             if (!t.goOn)
                 return done({ status: 'moved', message: t.moved.message, request: requestId, ...t.moved.more }, t.moved.message);
+            halt.check();
             place = placeOf(P, { recordGone: t.recordGone });
         }
         const ch = channel ?? settingsOf(installOf().runtime).channel;
-        const ask = askOn;
-        const waits = !o.json && terminal();
+        const ask = o.wait ? (r) => halt.during(askOn(r)) : askOn;
+        const rest = o.wait ? (ms) => halt.during(sleep(ms)) : sleep;
+        const waits = o.wait || (!o.json && terminal());
         let ids = 0;
         const newRequestId = () => `${requestId}-${ids += 1}`;
         let data;
         let approvedAt = null;
+        let asking = true;
+        let approvals = 0;
+        const answeredNow = () => { if (asking)
+            lines.done('asked'); asking = false; };
+        const approve = async (l, more) => {
+            approvals += 1;
+            answeredNow();
+            lines.began('approved');
+            lines.approval(l);
+            await waitForApproval(ask, l, { say, now, sleep: rest, newRequestId, openImpl: o.wait || noOpen ? async () => { } : openImpl, ...more });
+            lines.done('approved');
+        };
+        lines.began('asked');
         for (let round = 0;; round += 1) {
             try {
                 data = await askAsyx(ask, { version: o.version, channel: o.version ? undefined : ch, system: SYSTEM }, requestId);
@@ -377,13 +441,14 @@ export default async function cmdGet(argv, { keys = SIGNING_KEYS, testKeys = fal
                     throw e;
                 if (e.code === 'agents_off' && approvedAt !== null) {
                     if (now() - approvedAt < SETTLE_MS) {
-                        await sleep(POLL_MS);
+                        await rest(POLL_MS);
                         continue;
                     }
                     stop('agents_off', e.message);
                 }
                 if (e.code === 'agents_off') {
                     const l = await approvalLink(ask, o.version, newRequestId());
+                    halt.check();
                     if (!l) {
                         const words = await noPlan();
                         if (words)
@@ -392,7 +457,7 @@ export default async function cmdGet(argv, { keys = SIGNING_KEYS, testKeys = fal
                     }
                     if (!waits)
                         stop('not_confirmed', `${l.message || 'Agents are off for this computer.'}\nOpen ${l.link} and enter the code ${l.code} on the approval page (it works for ${minutes(l.expiresInSeconds)}), then run asyx get onty again.`, { link: l.link, code: l.code, expiresInSeconds: l.expiresInSeconds });
-                    await waitForApproval(ask, l, { say, now, sleep, newRequestId, openImpl, onNoAnswer: () => stop('agents_off', e.message), answered: true });
+                    await approve(l, { onNoAnswer: () => stop('agents_off', e.message), answered: true });
                     approvedAt = now();
                     continue;
                 }
@@ -401,10 +466,10 @@ export default async function cmdGet(argv, { keys = SIGNING_KEYS, testKeys = fal
             if (!data?.ok) {
                 const { op: _op, ok: _ok, error, message, ...more } = data || {};
                 if (error === 'licence_not_accepted') {
-                    const again = `${message || "Onty's licence is not yet accepted for your account."}${more.link ? `\nOpen ${more.link}${more.code ? ` and check the code ${more.code}` : ''}, accept the licence there, then run asyx get onty again.` : ''}`;
-                    if (waits && more.link && more.code && round < 3) {
+                    const again = `${message || "Onty's licence is not yet accepted for your account."}${more.link && !o.wait ? `\nOpen ${more.link}${more.code ? ` and check the code ${more.code}` : ''}, accept the licence there, then run asyx get onty again.` : ''}`;
+                    if (waits && more.link && more.code && (o.wait ? approvals : round) < 3) {
                         const expiresInSeconds = Number.isSafeInteger(more.expiresInSeconds) ? more.expiresInSeconds : LINK_SECONDS;
-                        await waitForApproval(ask, { link: more.link, code: more.code, expiresInSeconds }, { say, now, sleep, newRequestId, openImpl, onNoAnswer: () => stop(error, again, more) });
+                        await approve({ link: more.link, code: more.code, expiresInSeconds }, { onNoAnswer: () => stop(error, again, more) });
                         continue;
                     }
                     stop(error, again, more);
@@ -413,6 +478,7 @@ export default async function cmdGet(argv, { keys = SIGNING_KEYS, testKeys = fal
             }
             break;
         }
+        answeredNow();
         const numbers = readJson(P.numbers) || {};
         const { version, archive, number } = checkAnswer(data, { asked: o.version, channel: ch, lastNumber: Number.isSafeInteger(numbers[ch]) ? numbers[ch] : 0, now: now(), keys, testKeys });
         gotVersion = version;
@@ -427,7 +493,12 @@ export default async function cmdGet(argv, { keys = SIGNING_KEYS, testKeys = fal
         }
         if (!o.json)
             say(`Getting Onty ${version}…`);
-        const kept = await keepArchive(P, version, archive, data.archive?.url, fetchImpl);
+        lines.began('downloading', { bytes: 0, total: archive.size });
+        const kept = await keepArchive(P, version, archive, data.archive?.url, fetchImpl, {
+            told: o.wait ? (bytes) => lines.progress('downloading', bytes, archive.size) : null, during: halt.during,
+            checking: (bytes) => { lines.done('downloading', { bytes, total: archive.size }); lines.began('checked'); },
+        });
+        lines.done('checked');
         if (number !== null)
             withFolderLock(() => writeSafely(P.numbers, `${JSON.stringify({ ...numbers, [ch]: number }, null, 2)}\n`, { mode: 0o600 }), { dir: path.dirname(P.keep) });
         if (o.forUpgrade) {
@@ -442,6 +513,8 @@ export default async function cmdGet(argv, { keys = SIGNING_KEYS, testKeys = fal
             return done({ version, folder, archive: kept.file, ...licence }, `Onty ${version} is unpacked for reading in ${folder}. Nothing was started.`);
         }
         let folder;
+        halt.check();
+        lines.began('unpacked');
         if (place === 'move')
             folder = await unpackAnew(kept.file, P.moveRelease(version));
         else {
@@ -449,14 +522,32 @@ export default async function cmdGet(argv, { keys = SIGNING_KEYS, testKeys = fal
             userOnly(P.releases);
             folder = await unpackWhole(kept.file, P.release(version));
         }
+        lines.done('unpacked');
+        halt.check();
         sayLauncher(launcher({ home }));
         say(`Starting Onty's installer from ${folder}…`);
-        const { code, line } = await start(path.join(folder, 'bin', 'onty'), ['install', '--licence', data.licence, '--licence-at', data.licenceAt, '--request', requestId, '--json'], folder);
-        const a = installAnswer(code, line, { mode: place });
+        lines.began('installing');
+        const installer = [path.join(folder, 'bin', 'onty'), ['install', '--licence', data.licence, '--licence-at', data.licenceAt, '--request', requestId, '--json'], folder];
+        const { code, line, steps } = o.wait ? await startWithSteps(startSteps, ...installer, { pass: write, stop: halt })
+            : noOpen ? await startWithSteps(startSteps, ...installer, { attended: true }) : await start(...installer);
+        let a = installAnswer(code, line, { mode: place });
+        if (o.wait)
+            a = saidOnce(a, code);
+        installerSaid = [0, 10, 20, 21].includes(code);
+        if (steps !== undefined && a.ok && !answered(line, steps))
+            stop('install_fault', "Onty's installer ended without saying that Onty is installed. Run asyx get onty again.", { ...a.more, version, request: requestId });
+        if (o.wait) {
+            for (const [name, type] of [['opened', 'boolean'], ['address', 'string']])
+                if (typeof line?.[name] === type)
+                    a.more[name] = line[name];
+        }
+        else if (noOpen && a.ok && typeof line?.address === 'string')
+            say(`Onty's page is at ${line.address}`);
         if (!a.ok)
             stop(a.error, a.message, { ...a.more, version, request: requestId });
         const id = a.more.identity;
         const idWords = id && id.made === false ? `\nOnty could not be made at Asyx yet${id.error ? ` (${id.error})` : ''}.${id.link ? ` Open ${id.link}${id.code ? ` and check the code ${id.code}` : ''}.` : ''} Onty asks again when it next starts or opens.` : '';
+        lines.done('installing');
         return done({ version, status: a.status, message: a.message, request: requestId, ...a.more }, `${a.message}${idWords}`);
     }
     catch (e) {
@@ -472,7 +563,15 @@ export default async function cmdGet(argv, { keys = SIGNING_KEYS, testKeys = fal
             message = `Something went wrong: ${e.message}`;
             more = {};
         }
-        if (o.json)
+        if (halt.stopped && !installerSaid) {
+            const s = STOPPED();
+            code = s.code;
+            message = s.message;
+            more = {};
+        }
+        if (o.wait)
+            lines.answer({ ok: false, error: code, message, ...withoutLink(more), ...takenBack });
+        else if (o.json)
             out(JSON.stringify({ ok: false, error: code, message, ...more, ...takenBack }));
         if (gotVersion) {
             try {
@@ -482,5 +581,10 @@ export default async function cmdGet(argv, { keys = SIGNING_KEYS, testKeys = fal
         }
         err(message);
         return EXIT.FAILED;
+    }
+    finally {
+        if (o.wait)
+            await flush();
+        unwatch();
     }
 }

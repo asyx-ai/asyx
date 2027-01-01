@@ -16,7 +16,7 @@ import { parseSetupArgs, approvalUrl, checkName, describeAnswer, setupCode, EXIT
 const CONSOLE_URL = process.env.ASYX_CONSOLE_URL || 'https://www.asyx.ai/console/devices';
 const STS_URL = process.env.ASYX_STS_URL || 'https://www.asyx.ai/www/sts';
 const APPROVAL_DEADLINE_MS = Number(process.env.ASYX_SETUP_TIMEOUT_MS || 10 * 60_000);
-const USAGE = 'Usage: asyx setup [--hostname <name> | --random | --address <name>] [--onty] [--yes] [--json]';
+const USAGE = 'Usage: asyx setup [--hostname <name> | --random | --address <name>] [--onty] [--yes] [--json] [--no-open]';
 const IN_A_FILE = here("This Mac's chip did not make the key, so it is kept in a file; the next asyx setup tries the chip again.");
 async function askTerminal(question) {
     const { createInterface } = await import('node:readline/promises');
@@ -129,7 +129,8 @@ export async function runSetup(argv = [], deps = {}) {
     say(`  ${url}`);
     say(codeInWords(code));
     say('Only approve it if you started this setup yourself.');
-    await openPage(url, openImpl);
+    if (!opts.noOpen)
+        await openPage(url, openImpl);
     say('⏳ Waiting for approval…');
     let csrPem;
     let keyStorage = 'file';
@@ -231,7 +232,7 @@ export async function runSetup(argv = [], deps = {}) {
     await newAppKeys();
     if (issued.onty === 'approved' && !opts.onty) {
         say('Onty was approved for this computer. Installing it: asyx get onty');
-        return getOnty(['onty', ...(opts.json ? ['--json'] : [])], { out: stdout, err: stderr });
+        return getOnty(['onty', ...(opts.json ? ['--json'] : [])], { out: stdout, err: stderr, ...(opts.noOpen ? { noOpen: true } : {}) });
     }
     if (ontyHint)
         say(ontyHint);

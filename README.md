@@ -1,6 +1,6 @@
 # Asyx
 
-**Give an AI agent its own Asyx identity, and share what it builds through a tunnel.**
+**The command line of asyx.ai: give your computer its own identity and use Asyx's services from your terminal.**
 
 This repository mirrors the Asyx packages published on npm, and holds the Go module, so anyone can read the code and compare
 releases. Each folder in `packages` holds a package exactly as npm serves it. Development happens privately, and
@@ -11,7 +11,7 @@ see [SECURITY.md](SECURITY.md).
 
 | Folder | npm package | What it is |
 | --- | --- | --- |
-| [packages/asyx](packages/asyx) | [`asyx`](https://www.npmjs.com/package/asyx) | The command-line client: give an AI agent its own Asyx identity (`asyx agent create`), and share what it builds through HTTP, TCP and UDP tunnels (`asyx tunnel`) |
+| [packages/asyx](packages/asyx) | [`asyx`](https://www.npmjs.com/package/asyx) | The command line of asyx.ai: give your computer its own identity (`asyx setup`) and use Asyx's services from your terminal, such as tunnels (`asyx tunnel`) and agent identities (`asyx agent create`) |
 | [packages/agent](packages/agent) | [`@asyx/agent`](https://www.npmjs.com/package/@asyx/agent) | The library for agent identities: give an AI agent its own Asyx identity from your Node.js code |
 | [packages/tunnel](packages/tunnel) | [`@asyx/tunnel`](https://www.npmjs.com/package/@asyx/tunnel) | Node.js SDK: open a tunnel from your own app |
 | [packages/mqtt-core](packages/mqtt-core) | [`@asyx/mqtt-core`](https://www.npmjs.com/package/@asyx/mqtt-core) | MQTT building blocks used by the client |

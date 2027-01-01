@@ -35,6 +35,7 @@ Usage: asyx <command>
 
   Commands:
     setup                Enroll this machine (prints an approval link; opens your browser)
+                         --no-open: opens no browser (with --json, for a program that shows the link itself)
     name check <name>    Is <name>.tunnel.asyx.ai available? (works before setup)
     name add <name>      Add <name>.tunnel.asyx.ai to your account as a new address
     port release --tcp|--udp <port>
@@ -59,6 +60,7 @@ Usage: asyx <command>
     agent renew <id>     Give an agent a new key and certificate
     agent rekey <id>     The same for an agent whose key file is missing on this computer
     get onty             Download Onty, check it and start its installer (--version <v>; --out <folder>)
+                         --json --wait: for a program: waits for the approval, opens no browser and says each step in a line of JSON
     status               Is this computer approved, and are agents on for it? (--json for scripts)
     upgrade              Upgrade asyx now (<version>, stable or latest; --back, --auto on|off, --dry-run)
     uninstall            Remove asyx from this computer; asks first (--yes, --remove-keys, --json)

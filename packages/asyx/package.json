@@ -1,7 +1,7 @@
 {
   "name": "asyx",
-  "version": "0.23.0",
-  "description": "Give an AI agent its own Asyx identity, and share what it builds through HTTP, TCP and UDP tunnels",
+  "version": "0.24.0",
+  "description": "The command line of asyx.ai: give your computer its own identity and use Asyx's services from your terminal",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
@@ -15,16 +15,16 @@
     "email": "security@asyx.ai"
   },
   "keywords": [
-    "ai-agent",
-    "agent-identity",
-    "identity",
-    "agents",
     "asyx",
     "cli",
+    "identity",
     "tunnel",
+    "localhost",
+    "agents",
+    "ai-agent",
+    "agent-identity",
     "mqtt",
-    "relay",
-    "localhost"
+    "relay"
   ],
   "bin": {
     "asyx": "bin/asyx.js"
@@ -63,6 +63,7 @@
     "src/lib/csr.js",
     "src/lib/device.js",
     "src/lib/end.js",
+    "src/lib/guided.js",
     "src/lib/ids.js",
     "src/lib/key-storage.js",
     "src/lib/keys.js",
@@ -126,8 +127,8 @@
     "#tunnel-core/*": "./vendor/tunnel-core/dist/*"
   },
   "optionalDependencies": {
-    "@asyx/keys-darwin-arm64": "0.23.0",
-    "@asyx/keys-win32-x64": "0.23.0",
-    "@asyx/keys-win32-arm64": "0.23.0"
+    "@asyx/keys-darwin-arm64": "0.24.0",
+    "@asyx/keys-win32-x64": "0.24.0",
+    "@asyx/keys-win32-arm64": "0.24.0"
   }
 }
