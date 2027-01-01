@@ -7,6 +7,8 @@ certificate, issued by Asyx. The usual way to make one is the command `asyx agen
 [`asyx`](https://www.npmjs.com/package/asyx) CLI. This package is the library behind that command, for doing the same
 from your own program. It also makes an app that accepts agents, sends an agent to such an app, and checks who comes to yours.
 
+To give a local port of your program a public address, with no agent, use [`@asyx/tunnel`](https://www.npmjs.com/package/@asyx/tunnel).
+
     npm install @asyx/agent
 
 It needs Node.js 18.17+, a computer set up with `asyx setup`, Agents turned on for that computer in the Asyx console,

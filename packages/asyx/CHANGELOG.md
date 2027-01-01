@@ -2,6 +2,13 @@
 
 Every release of the `asyx` package, newest first. How to use the CLI: [README](./README.md).
 
+## What's new in 0.24.1
+
+**The install page helps when your passkey is on another computer or phone** — where the page asks for the approval, **Copy the link** copies the
+approval's link. Open it on the computer or phone that has your passkey, and type the code there. The page goes on by itself.
+
+**The way back from Claude's sign-in** — with ` -s onty` after the install line, the page says when to close Claude's tab and come back.
+
 ## What's new in 0.24.0
 
 **The install line opens a page on a Mac** — on a Mac with Apple silicon, `/usr/bin/curl -fsSL https://www.asyx.ai/install/asyx.sh | /bin/bash` now

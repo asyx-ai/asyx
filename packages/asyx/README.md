@@ -512,12 +512,10 @@ asyx tunnel --minecraft --to <hostname> [--port <n>] [--name <alias>]
 
 ---
 
-## What's new in 0.24.0
+## What's new in 0.24.1
 
-- On a Mac with Apple silicon, the install line opens a page in your browser that leads you through the setup. With ` -s terminal` after the line, over SSH, on Linux and on Windows, everything stays in the terminal.
-- With ` -s onty` after the line, the same page leads on to Onty and your first project.
-- The install line for a Mac also works in a Terminal that does not find `curl`.
-- A program can lead a person through the setup: `asyx setup --json --no-open` and `asyx get onty --json --wait`.
+- The page of the install line has the approval's link to copy, for when your passkey is on another computer or phone.
+- With ` -s onty` after the line, the page also says how to come back from Claude's sign-in.
 
 Every release: [CHANGELOG.md](./CHANGELOG.md).
 

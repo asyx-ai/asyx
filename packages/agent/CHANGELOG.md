@@ -2,6 +2,10 @@
 
 Every release of the `@asyx/agent` package, newest first. How to use it: [README](./README.md).
 
+## 0.12.1
+
+**The README names `@asyx/tunnel`** — for an app that opens tunnels. Nothing else changed.
+
 ## 0.12.0
 
 **The README names the Go module** — a program in Go uses `asyx.ai/agent`: `go get asyx.ai/agent`.
