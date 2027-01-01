@@ -512,10 +512,9 @@ asyx tunnel --minecraft --to <hostname> [--port <n>] [--name <alias>]
 
 ---
 
-## What's new in 0.24.1
+## What's new in 0.24.2
 
-- The page of the install line has the approval's link to copy, for when your passkey is on another computer or phone.
-- With ` -s onty` after the line, the page also says how to come back from Claude's sign-in.
+- With ` -s onty` after the install line, the page shows Claude Code's two safety notes, with a link to Claude's security page.
 
 Every release: [CHANGELOG.md](./CHANGELOG.md).
 

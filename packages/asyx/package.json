@@ -1,6 +1,6 @@
 {
   "name": "asyx",
-  "version": "0.24.1",
+  "version": "0.24.2",
   "description": "The command line of asyx.ai: give your computer its own identity and use Asyx's services from your terminal",
   "license": "Apache-2.0",
   "repository": {
@@ -127,8 +127,8 @@
     "#tunnel-core/*": "./vendor/tunnel-core/dist/*"
   },
   "optionalDependencies": {
-    "@asyx/keys-darwin-arm64": "0.24.1",
-    "@asyx/keys-win32-x64": "0.24.1",
-    "@asyx/keys-win32-arm64": "0.24.1"
+    "@asyx/keys-darwin-arm64": "0.24.2",
+    "@asyx/keys-win32-x64": "0.24.2",
+    "@asyx/keys-win32-arm64": "0.24.2"
   }
 }

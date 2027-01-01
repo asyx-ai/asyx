@@ -2,6 +2,11 @@
 
 Every release of the `asyx` package, newest first. How to use the CLI: [README](./README.md).
 
+## What's new in 0.24.2
+
+**Claude Code's two safety notes on the install page** — with ` -s onty` after the install line, the page shows them where you sign in to Claude,
+or while Onty is fetched when you were signed in already, with a link to Claude's security page.
+
 ## What's new in 0.24.1
 
 **The install page helps when your passkey is on another computer or phone** — where the page asks for the approval, **Copy the link** copies the
